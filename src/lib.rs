@@ -9,4 +9,5 @@ pub mod historial;
 pub mod proceso;
 pub mod red;
 pub mod reintentos;
+pub mod sistema;
 pub mod texto;
