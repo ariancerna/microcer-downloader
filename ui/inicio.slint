@@ -74,19 +74,19 @@ component Opciones inherits VerticalLayout {
     HorizontalLayout {
         spacing: 10px;
         Alternativa {
-            nombre: "Video";
-            pie: "Archivo " + Estado.contenedores[Estado.contenedor];
+            nombre: @tr("Video");
+            pie: @tr("Archivo {}", Estado.contenedores[Estado.contenedor]);
             elegida: !Estado.musica;
             pulsado => { Estado.musica = false; }
         }
         Alternativa {
-            nombre: "Solo música";
-            pie: "Archivo " + Estado.sonidos[Estado.sonido];
+            nombre: @tr("Solo música");
+            pie: @tr("Archivo {}", Estado.sonidos[Estado.sonido]);
             elegida: Estado.musica;
             pulsado => { Estado.musica = true; }
         }
     }
-    Rotulo { text: "Calidad"; }
+    Rotulo { text: @tr("Calidad"); }
     if !Estado.musica: Rejilla {
         opciones: Estado.videos;
         elegida <=> Estado.video-elegido;
@@ -100,11 +100,11 @@ component Opciones inherits VerticalLayout {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            Rotulo { text: "Se guardará en"; }
+            Rotulo { text: @tr("Se guardará en"); }
             Nota { text: Estado.carpeta; overflow: elide; }
         }
         Boton {
-            texto: "Cambiar";
+            texto: @tr("Cambiar");
             y: 6px;
             pulsado => { Estado.cambiar-carpeta(); }
         }
@@ -164,7 +164,7 @@ component Resultado inherits Superficie {
                 if Estado.ofrece-lista: HorizontalLayout {
                     alignment: start;
                     Boton {
-                        texto: "Ver la lista completa";
+                        texto: @tr("Ver la lista completa");
                         pulsado => { Estado.buscar-lista(); }
                     }
                 }
@@ -180,7 +180,7 @@ component Resultado inherits Superficie {
                     grande: true;
                     tipo: TipoBoton.principal;
                     activo: !Estado.recortar || !Estado.admite-recorte || Estado.recorte-valido;
-                    texto: Estado.resumen.en-curso > 0 ? "Agregar a la cola" : "Descargar";
+                    texto: Estado.resumen.en-curso > 0 ? @tr("Agregar a la cola") : @tr("Descargar");
                     pulsado => { Estado.descargar(); }
                 }
             }
@@ -215,7 +215,7 @@ component ResultadoLista inherits Superficie {
                     }
                     Boton {
                         tipo: TipoBoton.texto;
-                        texto: Estado.elegidos == Estado.lista.length ? "Quitar todos" : "Elegir todos";
+                        texto: Estado.elegidos == Estado.lista.length ? @tr("Quitar todos") : @tr("Elegir todos");
                         pulsado => { Estado.elegir-todos(Estado.elegidos != Estado.lista.length); }
                     }
                 }
@@ -265,7 +265,7 @@ component ResultadoLista inherits Superficie {
                 spacing: 12px;
                 Opciones { }
                 Nota {
-                    text: "La lista tendrá su propia carpeta dentro de esa.";
+                    text: @tr("La lista tendrá su propia carpeta dentro de esa.");
                     overflow: elide;
                 }
                 Boton {
@@ -273,8 +273,8 @@ component ResultadoLista inherits Superficie {
                     grande: true;
                     tipo: TipoBoton.principal;
                     activo: Estado.elegidos > 0;
-                    texto: Estado.elegidos == 0 ? "Elige algún video"
-                        : Estado.elegidos == 1 ? "Descargar 1 video" : "Descargar " + Estado.elegidos + " videos";
+                    texto: Estado.elegidos == 0 ? @tr("Elige algún video")
+                        : Estado.elegidos == 1 ? @tr("Descargar 1 video") : @tr("Descargar {} videos", Estado.elegidos);
                     pulsado => { Estado.descargar-lista(); }
                 }
             }
@@ -311,11 +311,11 @@ component PanelFallo inherits Rectangle {
             alignment: start;
             if Estado.fallo.reintentable: Boton {
                 tipo: TipoBoton.principal;
-                texto: "Reintentar";
+                texto: @tr("Reintentar");
                 pulsado => { Estado.reintentar(); }
             }
             Boton {
-                texto: "Ver detalles";
+                texto: @tr("Ver detalles");
                 pulsado => { Estado.detalles = Estado.fallo.detalles; }
             }
         }
@@ -340,14 +340,14 @@ export component Inicio inherits ScrollView {
         if root.portada: VerticalLayout {
             spacing: 4px;
             Text {
-                text: "Pega un enlace y listo";
+                text: @tr("Pega un enlace y listo");
                 color: Tema.tinta;
                 font-size: 38px;
                 font-weight: 800;
                 horizontal-alignment: center;
             }
             Nota {
-                text: "YouTube, TikTok, Instagram, Facebook, X y muchos sitios más";
+                text: @tr("YouTube, TikTok, Instagram, Facebook, X y muchos sitios más");
                 font-size: 15px;
                 horizontal-alignment: center;
             }
@@ -359,7 +359,7 @@ export component Inicio inherits ScrollView {
             spacing: 8px;
             BarraAvance { medida: false; }
             Nota {
-                text: Estado.preparando ? "Buscaré el video en cuanto termine la preparación" : "Buscando el video…";
+                text: Estado.preparando ? @tr("Buscaré el video en cuanto termine la preparación") : @tr("Buscando el video…");
                 horizontal-alignment: center;
             }
         }
@@ -367,7 +367,7 @@ export component Inicio inherits ScrollView {
             spacing: 8px;
             BarraAvance { avance: Estado.preparado; medida: true; }
             Nota {
-                text: "Preparando la app por primera vez · \{round(Estado.preparado * 100)} % de unos 100 MB";
+                text: @tr("Preparando la app por primera vez · {} % de unos 100 MB", round(Estado.preparado * 100));
                 horizontal-alignment: center;
             }
         }

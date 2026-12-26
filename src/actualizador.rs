@@ -13,8 +13,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::almacen;
 use crate::errores::{Causa, ErrorApp, Resultado};
+use crate::idioma::es_ingles;
 use crate::proceso::Cancelacion;
 use crate::red;
+use crate::{tr, trf};
 
 /// Página que se abre cuando la app no puede actualizarse sola.
 pub const PAGINA: &str = "https://github.com/ariancerna/microcer-downloader/releases/latest";
@@ -29,10 +31,23 @@ pub struct Version {
     pub version: String,
     /// Novedades, tal como las lee el usuario.
     pub cambios: String,
+    /// Las mismas en inglés. La 1.0.0 no lo conoce y lo pasa por alto.
+    #[serde(default)]
+    pub cambios_en: String,
     /// Nombre del instalador dentro de la publicación.
     pub instalador: String,
     pub bytes: u64,
     pub sha256: String,
+}
+
+impl Version {
+    pub fn novedades(&self) -> &str {
+        if es_ingles() && !self.cambios_en.is_empty() {
+            &self.cambios_en
+        } else {
+            &self.cambios
+        }
+    }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -133,7 +148,12 @@ fn leer_version(json: &[u8], firma: &[u8], clave: &str) -> Resultado<Version> {
     let firma = String::from_utf8_lossy(firma);
     PublicKey::from_base64(clave)
         .and_then(|clave| clave.verify(json, &Signature::decode(&firma)?, false))
-        .map_err(|e| no_sirve(format!("La firma de la versión no es válida: {e}")))?;
+        .map_err(|e| {
+            no_sirve(trf!(
+                "La firma de la versión no es válida: {e}",
+                "The signature of the version is not valid: {e}"
+            ))
+        })?;
     let version: Version =
         serde_json::from_slice(json).map_err(|e| no_sirve(format!("version.json: {e}")))?;
     // El nombre acaba en una ruta de disco: no puede salir de su carpeta.
@@ -143,7 +163,13 @@ fn leer_version(json: &[u8], firma: &[u8], clave: &str) -> Resultado<Version> {
             .chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
     if !nombre_valido || numeros(&version.version).is_none() {
-        return Err(no_sirve("version.json tiene datos no válidos".to_owned()));
+        return Err(no_sirve(
+            tr!(
+                "version.json tiene datos no válidos",
+                "version.json has invalid data"
+            )
+            .to_owned(),
+        ));
     }
     Ok(version)
 }
@@ -169,6 +195,7 @@ mod pruebas {
         Version {
             version: "9.0.0".to_owned(),
             cambios: "Más rápida".to_owned(),
+            cambios_en: "Faster".to_owned(),
             instalador: "Microcer-9.0.0.exe".to_owned(),
             bytes: 10,
             sha256: "a".repeat(64),

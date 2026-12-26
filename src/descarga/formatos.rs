@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::tr;
+
 /// Formato tal como lo describe yt-dlp, ordenado de peor a mejor.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -94,9 +96,15 @@ impl Contenedor {
 
     pub fn nota(self) -> &'static str {
         match self {
-            Self::Mp4 => "Abre en cualquier dispositivo.",
-            Self::Mkv => "Guarda la mejor versión del sitio. Algunos televisores no lo abren.",
-            Self::Webm => "Formato libre y ligero. Algunos televisores no lo abren.",
+            Self::Mp4 => tr!("Abre en cualquier dispositivo.", "Plays on any device."),
+            Self::Mkv => tr!(
+                "Guarda la mejor versión del sitio. Algunos televisores no lo abren.",
+                "Keeps the best version the site has. Some TVs can't play it."
+            ),
+            Self::Webm => tr!(
+                "Formato libre y ligero. Algunos televisores no lo abren.",
+                "Free, lightweight format. Some TVs can't play it."
+            ),
         }
     }
 
@@ -120,10 +128,19 @@ impl Sonido {
 
     pub fn nota(self) -> &'static str {
         match self {
-            Self::Mp3 => "Suena en cualquier dispositivo.",
-            Self::M4a => "Conserva el sonido del sitio, sin reconvertirlo.",
-            Self::Opus => "Conserva el sonido del sitio, sin reconvertirlo. Pesa menos.",
-            Self::Wav | Self::Flac => "Pesa mucho más, pero no suena mejor que el original.",
+            Self::Mp3 => tr!("Suena en cualquier dispositivo.", "Plays on any device."),
+            Self::M4a => tr!(
+                "Conserva el sonido del sitio, sin reconvertirlo.",
+                "Keeps the site's sound, without converting it."
+            ),
+            Self::Opus => tr!(
+                "Conserva el sonido del sitio, sin reconvertirlo. Pesa menos.",
+                "Keeps the site's sound, without converting it. Smaller files."
+            ),
+            Self::Wav | Self::Flac => tr!(
+                "Pesa mucho más, pero no suena mejor que el original.",
+                "Much larger, but doesn't sound better than the original."
+            ),
         }
     }
 
@@ -265,7 +282,7 @@ pub fn calidades(
     // Hay sitios que no indican la resolución.
     if lista.is_empty() {
         lista.push(Calidad {
-            nombre: "Mejor disponible".into(),
+            nombre: tr!("Mejor disponible", "Best available").into(),
             altura: 0,
             bytes: videos.last().and_then(|f| f.bytes(duracion)),
             pedido: Pedido::Video {
@@ -385,9 +402,9 @@ pub fn calidades_audio(
             .collect(),
         Sonido::M4a => unica("Original", original("mp4a")),
         Sonido::Opus => unica("Original", original("opus")),
-        Sonido::Wav => unica("Sin comprimir", con_kbps(1536)),
+        Sonido::Wav => unica(tr!("Sin comprimir", "Uncompressed"), con_kbps(1536)),
         // Lo que suele ocupar la música una vez comprimida sin pérdida.
-        Sonido::Flac => unica("Sin pérdida", con_kbps(900)),
+        Sonido::Flac => unica(tr!("Sin pérdida", "Lossless"), con_kbps(900)),
     }
 }
 

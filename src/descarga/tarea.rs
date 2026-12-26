@@ -21,6 +21,7 @@ use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::{Actualizacion, Herramientas, Programas};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
 use crate::reintentos::Reintentos;
+use crate::tr;
 
 /// Carpeta oculta, junto al destino, con lo que aún no termina.
 const PARCIALES: &str = ".microcer";
@@ -218,10 +219,12 @@ struct Intento<'a> {
 impl Intento<'_> {
     /// Un intento con yt-dlp. `None` si se canceló.
     fn correr(&mut self, al_cambiar: &mut impl FnMut(Evento)) -> Resultado<Option<PathBuf>> {
-        let programas = self
-            .entorno
-            .programas()
-            .ok_or_else(|| ErrorApp::nuevo(Causa::HerramientaFalla, "Falta un componente"))?;
+        let programas = self.entorno.programas().ok_or_else(|| {
+            ErrorApp::nuevo(
+                Causa::HerramientaFalla,
+                tr!("Falta un componente", "A component is missing"),
+            )
+        })?;
         let subtitulo = self.elegir_subtitulo(&programas)?;
         if self.cancelacion.cancelada() {
             return Ok(None);
@@ -294,7 +297,10 @@ impl Intento<'_> {
                     fs::remove_file(&archivo)?;
                     return Err(ErrorApp::nuevo(
                         Causa::SinConexion,
-                        "El fragmento llegó incompleto",
+                        tr!(
+                            "El fragmento llegó incompleto",
+                            "The clip arrived incomplete"
+                        ),
                     ));
                 }
                 Ok(Some(archivo))

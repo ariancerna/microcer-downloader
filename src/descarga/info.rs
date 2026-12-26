@@ -12,6 +12,7 @@ use crate::cookies::{Cookies, Preparadas};
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::Programas;
 use crate::proceso::{self, Cancelacion, Fin, Linea};
+use crate::{tr, trf};
 
 #[derive(Debug, Clone)]
 pub struct Video {
@@ -219,7 +220,10 @@ pub fn consultar(
         Fin::Cancelado => Ok(None),
         Fin::SinRespuesta => Err(ErrorApp::nuevo(
             Causa::SinConexion,
-            format!("yt-dlp dejó de responder\n{errores}"),
+            trf!(
+                "yt-dlp dejó de responder\n{errores}",
+                "yt-dlp stopped responding\n{errores}"
+            ),
         )),
         Fin::Terminado(estado) if estado.success() => interpretar(url, json).map(Some),
         Fin::Terminado(_) => Err(ErrorApp::de_ytdlp(&errores)),
@@ -228,7 +232,10 @@ pub fn consultar(
 
 fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
     let danado = |e: serde_json::Error| {
-        ErrorApp::nuevo(Causa::ExtractorAntiguo, format!("Respuesta ilegible: {e}"))
+        ErrorApp::nuevo(
+            Causa::ExtractorAntiguo,
+            trf!("Respuesta ilegible: {e}", "Unreadable response: {e}"),
+        )
     };
     let mut crudo: Crudo = serde_json::from_str(&json).map_err(danado)?;
 
@@ -246,7 +253,9 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
             }
             videos.truncate(MAXIMO_LISTA);
             return Ok(Hallado::Lista(Lista {
-                titulo: crudo.title.unwrap_or_else(|| "Lista".into()),
+                titulo: crudo
+                    .title
+                    .unwrap_or_else(|| tr!("Lista", "Playlist").into()),
                 autor: crudo.uploader.or(crudo.channel).unwrap_or_default(),
                 videos,
             }));
@@ -267,7 +276,7 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
         titulo: crudo
             .title
             .filter(|t| !t.trim().is_empty())
-            .unwrap_or_else(|| "Sin título".into()),
+            .unwrap_or_else(|| tr!("Sin título", "Untitled").into()),
         autor: crudo.uploader.or(crudo.channel).unwrap_or_default(),
         sitio: crudo.extractor_key.unwrap_or_default(),
         duracion,

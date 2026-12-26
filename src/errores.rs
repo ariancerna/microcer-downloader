@@ -3,6 +3,8 @@
 
 use std::io;
 
+use crate::tr;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Causa {
     SinConexion,
@@ -53,112 +55,253 @@ impl Causa {
     pub fn mensaje(self) -> (&'static str, &'static str) {
         match self {
             Self::SinConexion => (
-                "Se perdió la conexión a internet",
-                "Revisa tu wifi o cable de red. Lo descargado se conserva y podrás continuar donde quedó.",
+                tr!(
+                    "Se perdió la conexión a internet",
+                    "The internet connection was lost"
+                ),
+                tr!(
+                    "Revisa tu wifi o cable de red. Lo descargado se conserva y podrás continuar donde quedó.",
+                    "Check your Wi-Fi or network cable. What was downloaded is kept and you can continue where it stopped."
+                ),
             ),
             Self::ServidorOcupado => (
-                "El sitio no responde bien en este momento",
-                "Suele ser pasajero. Espera unos minutos y vuelve a intentarlo.",
+                tr!(
+                    "El sitio no responde bien en este momento",
+                    "The site is not responding properly right now"
+                ),
+                tr!(
+                    "Suele ser pasajero. Espera unos minutos y vuelve a intentarlo.",
+                    "This is usually temporary. Wait a few minutes and try again."
+                ),
             ),
             Self::EnlaceCaducado => (
-                "El sitio cortó la descarga",
-                "Vuelve a intentarlo: se pedirá un enlace nuevo y continuará donde quedó.",
+                tr!(
+                    "El sitio cortó la descarga",
+                    "The site cut off the download"
+                ),
+                tr!(
+                    "Vuelve a intentarlo: se pedirá un enlace nuevo y continuará donde quedó.",
+                    "Try again: a new link will be requested and it will continue where it stopped."
+                ),
             ),
             Self::ExtractorAntiguo => (
-                "El sitio cambió y yt-dlp aún no lo entiende",
-                "Abre Ajustes y pulsa «Buscar actualización». Si ya está al día, inténtalo de nuevo mañana.",
+                tr!(
+                    "El sitio cambió y yt-dlp aún no lo entiende",
+                    "The site changed and yt-dlp doesn't understand it yet"
+                ),
+                tr!(
+                    "Abre Ajustes y pulsa «Buscar actualización». Si ya está al día, inténtalo de nuevo mañana.",
+                    "Open Settings and press “Check for updates”. If it is already up to date, try again tomorrow."
+                ),
             ),
             Self::DemasiadasSolicitudes => (
-                "El sitio pide una pausa",
-                "Se hicieron demasiadas consultas seguidas. Espera entre 15 y 30 minutos antes de reintentar.",
+                tr!("El sitio pide una pausa", "The site is asking for a break"),
+                tr!(
+                    "Se hicieron demasiadas consultas seguidas. Espera entre 15 y 30 minutos antes de reintentar.",
+                    "Too many requests were made in a row. Wait 15 to 30 minutes before trying again."
+                ),
             ),
             Self::PareceRobot => (
-                "El sitio bloqueó tu conexión por un tiempo",
-                "Recibió muchas consultas desde tu red y sospecha que es un robot. El video está bien: espera unas horas o prueba con otra red, como los datos del celular. Si usas una VPN, desactívala. También puedes activar las cookies en Ajustes.",
+                tr!(
+                    "El sitio bloqueó tu conexión por un tiempo",
+                    "The site blocked your connection for a while"
+                ),
+                tr!(
+                    "Recibió muchas consultas desde tu red y sospecha que es un robot. El video está bien: espera unas horas o prueba con otra red, como los datos del celular. Si usas una VPN, desactívala. También puedes activar las cookies en Ajustes.",
+                    "It received many requests from your network and suspects a robot. The video is fine: wait a few hours or try another network, such as your phone's mobile data. If you use a VPN, turn it off. You can also turn on cookies in Settings."
+                ),
             ),
             Self::PideIniciarSesion => (
-                "El sitio pide iniciar sesión",
-                "Este video solo se ve con una cuenta. Si tienes una, activa las cookies en Ajustes.",
+                tr!(
+                    "El sitio pide iniciar sesión",
+                    "The site asks you to sign in"
+                ),
+                tr!(
+                    "Este video solo se ve con una cuenta. Si tienes una, activa las cookies en Ajustes.",
+                    "This video can only be watched with an account. If you have one, turn on cookies in Settings."
+                ),
             ),
             Self::CookiesNoValidas => (
-                "No se pudieron leer las cookies",
-                "Abre Ajustes y revisa esa opción: elige otra vez el archivo cookies.txt o entra al sitio desde Firefox. También puedes desactivarlas.",
+                tr!(
+                    "No se pudieron leer las cookies",
+                    "The cookies could not be read"
+                ),
+                tr!(
+                    "Abre Ajustes y revisa esa opción: elige otra vez el archivo cookies.txt o entra al sitio desde Firefox. También puedes desactivarlas.",
+                    "Open Settings and check that option: choose the cookies.txt file again or sign in to the site in Firefox. You can also turn them off."
+                ),
             ),
             Self::Edad => (
-                "El video tiene restricción de edad",
-                "El sitio exige una cuenta que confirme la edad. Si tienes una, activa las cookies en Ajustes.",
+                tr!(
+                    "El video tiene restricción de edad",
+                    "The video is age-restricted"
+                ),
+                tr!(
+                    "El sitio exige una cuenta que confirme la edad. Si tienes una, activa las cookies en Ajustes.",
+                    "The site requires an account that confirms your age. If you have one, turn on cookies in Settings."
+                ),
             ),
             Self::Privado => (
-                "El video es privado",
-                "Pide a quien lo publicó que lo haga público. Si tu cuenta tiene acceso, activa las cookies en Ajustes.",
+                tr!("El video es privado", "The video is private"),
+                tr!(
+                    "Pide a quien lo publicó que lo haga público. Si tu cuenta tiene acceso, activa las cookies en Ajustes.",
+                    "Ask whoever posted it to make it public. If your account has access, turn on cookies in Settings."
+                ),
             ),
             Self::SoloMiembros => (
-                "El video es solo para miembros",
-                "Está reservado a suscriptores de pago del canal. Si lo eres, activa las cookies en Ajustes.",
+                tr!(
+                    "El video es solo para miembros",
+                    "The video is for members only"
+                ),
+                tr!(
+                    "Está reservado a suscriptores de pago del canal. Si lo eres, activa las cookies en Ajustes.",
+                    "It is reserved for the channel's paying members. If you are one, turn on cookies in Settings."
+                ),
             ),
             Self::NoDisponible => (
-                "El video no está disponible",
-                "Ábrelo en tu navegador para comprobar que existe. Puede que lo hayan eliminado.",
+                tr!("El video no está disponible", "The video is not available"),
+                tr!(
+                    "Ábrelo en tu navegador para comprobar que existe. Puede que lo hayan eliminado.",
+                    "Open it in your browser to check that it exists. It may have been removed."
+                ),
             ),
             Self::Pais => (
-                "El video no está disponible en tu país",
-                "Quien lo publicó limitó los países donde se puede ver. Busca otra publicación del mismo video.",
+                tr!(
+                    "El video no está disponible en tu país",
+                    "The video is not available in your country"
+                ),
+                tr!(
+                    "Quien lo publicó limitó los países donde se puede ver. Busca otra publicación del mismo video.",
+                    "Whoever posted it limited the countries where it can be watched. Look for another post of the same video."
+                ),
             ),
             Self::EnVivo => (
-                "Es una transmisión en vivo o un estreno",
-                "Podrás descargarlo cuando termine y el sitio publique la grabación.",
+                tr!(
+                    "Es una transmisión en vivo o un estreno",
+                    "It is a live stream or a premiere"
+                ),
+                tr!(
+                    "Podrás descargarlo cuando termine y el sitio publique la grabación.",
+                    "You can download it once it ends and the site publishes the recording."
+                ),
             ),
             Self::Protegido => (
-                "El video está protegido contra copia",
-                "Usa DRM, como las plataformas de streaming de pago, y no se puede descargar.",
+                tr!(
+                    "El video está protegido contra copia",
+                    "The video is copy-protected"
+                ),
+                tr!(
+                    "Usa DRM, como las plataformas de streaming de pago, y no se puede descargar.",
+                    "It uses DRM, like paid streaming platforms, and can't be downloaded."
+                ),
             ),
             Self::EnlaceNoValido => (
-                "El enlace no es válido",
-                "Copia la dirección completa del video; debe empezar por https://",
+                tr!("El enlace no es válido", "The link is not valid"),
+                tr!(
+                    "Copia la dirección completa del video; debe empezar por https://",
+                    "Copy the full address of the video; it must start with https://"
+                ),
             ),
             Self::SitioNoCompatible => (
-                "No se encontró ningún video en ese enlace",
-                "Abre el video y copia su dirección, no la de la portada o el perfil. También puede que el sitio no sea compatible.",
+                tr!(
+                    "No se encontró ningún video en ese enlace",
+                    "No video was found at that link"
+                ),
+                tr!(
+                    "Abre el video y copia su dirección, no la de la portada o el perfil. También puede que el sitio no sea compatible.",
+                    "Open the video and copy its address, not the home page or profile. The site may also be unsupported."
+                ),
             ),
             Self::ListaVacia => (
-                "La lista no tiene videos disponibles",
-                "Puede estar vacía o ser privada. Pide a quien la creó que la haga pública.",
+                tr!(
+                    "La lista no tiene videos disponibles",
+                    "The playlist has no available videos"
+                ),
+                tr!(
+                    "Puede estar vacía o ser privada. Pide a quien la creó que la haga pública.",
+                    "It may be empty or private. Ask whoever created it to make it public."
+                ),
             ),
             Self::FormatoNoDisponible => (
-                "Esa calidad ya no está disponible",
-                "Vuelve a buscar el enlace y elige otra calidad.",
+                tr!(
+                    "Esa calidad ya no está disponible",
+                    "That quality is no longer available"
+                ),
+                tr!(
+                    "Vuelve a buscar el enlace y elige otra calidad.",
+                    "Search for the link again and choose another quality."
+                ),
             ),
             Self::DiscoLleno => (
-                "No queda espacio en el disco",
-                "Libera espacio o elige una carpeta en otro disco y continúa la descarga.",
+                tr!("No queda espacio en el disco", "The disk is full"),
+                tr!(
+                    "Libera espacio o elige una carpeta en otro disco y continúa la descarga.",
+                    "Free up space or choose a folder on another disk and resume the download."
+                ),
             ),
             Self::SinPermiso => (
-                "No se pudo guardar el archivo",
-                "Elige otra carpeta, como Descargas. Si el archivo está abierto en otro programa, ciérralo. El antivirus también puede bloquearlo.",
+                tr!(
+                    "No se pudo guardar el archivo",
+                    "The file could not be saved"
+                ),
+                tr!(
+                    "Elige otra carpeta, como Descargas. Si el archivo está abierto en otro programa, ciérralo. El antivirus también puede bloquearlo.",
+                    "Choose another folder, such as Downloads. If the file is open in another program, close it. Your antivirus may also be blocking it."
+                ),
             ),
             Self::CarpetaNoExiste => (
-                "La carpeta de descarga no existe",
-                "Elige otra carpeta. Si está en una memoria USB o disco externo, vuelve a conectarlo.",
+                tr!(
+                    "La carpeta de descarga no existe",
+                    "The download folder does not exist"
+                ),
+                tr!(
+                    "Elige otra carpeta. Si está en una memoria USB o disco externo, vuelve a conectarlo.",
+                    "Choose another folder. If it is on a USB drive or external disk, reconnect it."
+                ),
             ),
             Self::ArchivoNoExiste => (
-                "El archivo ya no está en su sitio",
-                "Puede que lo hayas movido, renombrado o borrado. Puedes descargarlo de nuevo.",
+                tr!(
+                    "El archivo ya no está en su sitio",
+                    "The file is no longer there"
+                ),
+                tr!(
+                    "Puede que lo hayas movido, renombrado o borrado. Puedes descargarlo de nuevo.",
+                    "You may have moved, renamed or deleted it. You can download it again."
+                ),
             ),
             Self::Conversion => (
-                "No se pudo preparar el archivo final",
-                "Inténtalo otra vez o elige otra calidad.",
+                tr!(
+                    "No se pudo preparar el archivo final",
+                    "The final file could not be prepared"
+                ),
+                tr!(
+                    "Inténtalo otra vez o elige otra calidad.",
+                    "Try again or choose another quality."
+                ),
             ),
             Self::DescargaDanada => (
-                "Un componente llegó dañado",
-                "No se instaló, por seguridad. Vuelve a intentarlo; si se repite, prueba con otra red.",
+                tr!("Un componente llegó dañado", "A component arrived damaged"),
+                tr!(
+                    "No se instaló, por seguridad. Vuelve a intentarlo; si se repite, prueba con otra red.",
+                    "It was not installed, for safety. Try again; if it keeps happening, try another network."
+                ),
             ),
             Self::HerramientaFalla => (
-                "No se pudo iniciar un componente",
-                "Puede que el antivirus lo haya bloqueado. Cierra la app, ábrela de nuevo y permite Microcer Downloader.",
+                tr!(
+                    "No se pudo iniciar un componente",
+                    "A component could not be started"
+                ),
+                tr!(
+                    "Puede que el antivirus lo haya bloqueado. Cierra la app, ábrela de nuevo y permite Microcer Downloader.",
+                    "Your antivirus may have blocked it. Close the app, open it again and allow Microcer Downloader."
+                ),
             ),
             Self::Desconocida => (
-                "Algo salió mal",
-                "Vuelve a intentarlo. Si se repite, copia los detalles para pedir ayuda.",
+                tr!("Algo salió mal", "Something went wrong"),
+                tr!(
+                    "Vuelve a intentarlo. Si se repite, copia los detalles para pedir ayuda.",
+                    "Try again. If it keeps happening, copy the details to ask for help."
+                ),
             ),
         }
     }

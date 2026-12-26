@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use crate::almacen;
 use crate::descarga::info::servidor;
 use crate::descarga::tarea::Tarea;
+use crate::idioma::Frase;
 use crate::proceso::Cancelacion;
+use crate::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Estado {
@@ -17,10 +19,10 @@ pub enum Estado {
 }
 
 /// Lo que se muestra de una descarga.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Clone, Default)]
 pub struct Vista {
-    pub detalle: String,
-    pub tecnico: String,
+    pub detalle: Frase,
+    pub tecnico: Frase,
     /// De 0 a 1.
     pub avance: f32,
     pub medida: bool,
@@ -65,17 +67,21 @@ impl Trabajo {
 
     fn pasar_a(&mut self, estado: Estado) {
         self.estado = estado;
+        let detalle = move || match estado {
+            Estado::EnEspera => tr!("En espera", "Waiting"),
+            Estado::Detenida => tr!(
+                "Descarga detenida. Puedes continuarla donde quedó.",
+                "Download stopped. You can continue where it left off."
+            ),
+            _ => tr!("Preparando la descarga…", "Preparing the download…"),
+        };
         match estado {
-            Estado::EnEspera => self.vista.detalle = "En espera".into(),
-            Estado::Detenida => {
-                self.vista.detalle = "Descarga detenida. Puedes continuarla donde quedó.".into();
-            }
-            Estado::Activa => {
-                self.vista.detalle = "Preparando la descarga…".into();
-                self.vista.medida = false;
-            }
-            Estado::Fallida | Estado::Completa => {}
+            // Quien la termina ya puso el resultado.
+            Estado::Fallida | Estado::Completa => return,
+            Estado::Activa => self.vista.medida = false,
+            Estado::EnEspera | Estado::Detenida => {}
         }
+        self.vista.detalle = Frase::nueva(move || detalle().to_owned());
     }
 
     fn se_puede_reanudar(&self) -> bool {
@@ -156,12 +162,12 @@ impl Cola {
     }
 
     /// Deja en pausa lo que espera del mismo sitio. Devuelve cuántas eran.
-    pub fn pausar_sitio(&mut self, url: &str, motivo: &str) -> usize {
+    pub fn pausar_sitio(&mut self, url: &str, motivo: &Frase) -> usize {
         let mut cuantas = 0;
         for t in &mut self.trabajos {
             if t.estado == Estado::EnEspera && servidor(&t.tarea.url) == servidor(url) {
                 t.pasar_a(Estado::Detenida);
-                t.vista.detalle = format!("En pausa: {motivo}");
+                t.vista.detalle = motivo.clone();
                 cuantas += 1;
             }
         }
@@ -330,9 +336,10 @@ mod pruebas {
             t.tarea.url = url.into();
         }
         c.tomar(1);
-        assert_eq!(c.pausar_sitio("https://youtube.com/watch?v=1", "x"), 2);
+        let motivo = Frase::nueva(|| "En pausa".to_owned());
+        assert_eq!(c.pausar_sitio("https://youtube.com/watch?v=1", &motivo), 2);
         assert_eq!(c.trabajos()[2].estado, Estado::EnEspera);
-        assert_eq!(c.trabajos()[3].vista.detalle, "En pausa: x");
+        assert_eq!(c.trabajos()[3].vista.detalle.leer(), "En pausa");
         std::fs::remove_dir_all(datos).unwrap();
     }
 }

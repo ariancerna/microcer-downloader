@@ -24,6 +24,7 @@ UninstallDisplayIcon={app}\{#Programa}
 UninstallDisplayName={#Nombre}
 SetupIconFile=..\assets\microcer_icono.ico
 WizardStyle=modern
+ShowLanguageDialog=no
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -35,7 +36,13 @@ OutputDir=..\dist
 OutputBaseFilename=MicrocerDownloader-{#Version}-instalador
 
 [Languages]
+; Igual que la app: español si Windows está en español; si no, inglés.
+Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[CustomMessages]
+es.BorrarDatos=¿Borrar también tus ajustes, el historial y los componentes que descargó la app?%n%nTus videos y tu música no se tocan.
+en.BorrarDatos=Also delete your settings, history and the components the app downloaded?%n%nYour videos and music are not touched.
 
 [Tasks]
 Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"
@@ -83,8 +90,7 @@ begin
   Datos := ExpandConstant('{localappdata}\{#Nombre}');
   if not DirExists(Datos) or UninstallSilent then
     Exit;
-  if MsgBox('¿Borrar también tus ajustes, el historial y los componentes que descargó la app?' + #13#10#13#10 +
-    'Tus videos y tu música no se tocan.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
+  if MsgBox(CustomMessage('BorrarDatos'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
     Exit;
   DelTree(Datos + '\herramientas', True, True, True);
   DelTree(Datos + '\miniaturas', True, True, True);

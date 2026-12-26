@@ -6,3 +6,13 @@ Si lo borras, los guardará en tu usuario de Windows, como la versión instalada
 
 Usa una carpeta donde puedas escribir, por ejemplo Documentos o una memoria USB.
 Para quitar la app, borra esta carpeta.
+
+
+Microcer Downloader, portable version
+
+While this file is next to MicrocerDownloader.exe, the app keeps its settings,
+history and components in the "datos" folder, right here.
+If you delete it, they will be kept in your Windows user, like the installed version.
+
+Use a folder where you can write, such as Documents or a USB drive.
+To remove the app, delete this folder.

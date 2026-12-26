@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde::{Deserialize, Serialize};
 
 use crate::errores::{Causa, ErrorApp, Resultado};
+use crate::tr;
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Cookies {
@@ -106,7 +107,13 @@ fn leer(ruta: &Path) -> Resultado<String> {
         }
     }
     if limpio.len() == cabecera {
-        return Err(no_sirve(ruta, "no tiene el formato de cookies.txt"));
+        return Err(no_sirve(
+            ruta,
+            tr!(
+                "no tiene el formato de cookies.txt",
+                "it is not in cookies.txt format"
+            ),
+        ));
     }
     Ok(limpio)
 }

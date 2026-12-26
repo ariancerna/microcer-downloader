@@ -39,36 +39,36 @@ export component FilaTrabajo inherits HorizontalLayout {
         HorizontalLayout {
             spacing: 8px;
         if root.trabajo.estado == Descarga.activa || root.trabajo.estado == Descarga.espera: Boton {
-            texto: "Cancelar";
+            texto: @tr("Cancelar");
             pulsado => { Estado.cancelar(root.trabajo.id); }
         }
         if root.trabajo.estado == Descarga.fallida: Boton {
             tipo: TipoBoton.texto;
-            texto: "Ver detalles";
+            texto: @tr("Ver detalles");
             pulsado => { Estado.detalles = root.trabajo.tecnico; }
         }
         if root.trabajo.estado == Descarga.detenida || root.trabajo.estado == Descarga.fallida: Boton {
             tipo: TipoBoton.peligro;
-            texto: "Descartar";
+            texto: @tr("Descartar");
             pulsado => { Estado.descartar(root.trabajo.id); }
         }
         if root.trabajo.estado == Descarga.detenida || root.trabajo.estado == Descarga.fallida: Boton {
             tipo: TipoBoton.principal;
-            texto: "Reanudar";
+            texto: @tr("Reanudar");
             pulsado => { Estado.reanudar(root.trabajo.id); }
         }
         if root.trabajo.estado == Descarga.completa: Boton {
             tipo: TipoBoton.texto;
-            texto: "Quitar";
+            texto: @tr("Quitar");
             pulsado => { Estado.descartar(root.trabajo.id); }
         }
         if root.trabajo.estado == Descarga.completa: Boton {
-            texto: "Abrir carpeta";
+            texto: @tr("Abrir carpeta");
             pulsado => { Estado.abrir-carpeta-descarga(root.trabajo.id); }
         }
         if root.trabajo.estado == Descarga.completa: Boton {
             tipo: TipoBoton.principal;
-            texto: "Abrir";
+            texto: @tr("Abrir");
             pulsado => { Estado.abrir-descarga(root.trabajo.id); }
         }
         }

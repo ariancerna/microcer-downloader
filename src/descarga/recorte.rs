@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::herramientas::Programas;
 use crate::proceso::{self, Cancelacion, Linea};
 use crate::texto;
+use crate::{tr, trf};
 
 /// Inicio y fin, en segundos.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -21,7 +22,13 @@ impl Recorte {
     /// Lee lo que escribió el usuario. El error ya está listo para mostrarse.
     pub fn leer(desde: &str, hasta: &str, duracion: Option<f64>) -> Result<Self, String> {
         let tiempo = |t: &str| {
-            texto::leer_duracion(t).ok_or("Escribe los tiempos así: 1:30 o 1:02:30.".to_owned())
+            texto::leer_duracion(t).ok_or(
+                tr!(
+                    "Escribe los tiempos así: 1:30 o 1:02:30.",
+                    "Write times like this: 1:30 or 1:02:30."
+                )
+                .to_owned(),
+            )
         };
         let desde = match desde.trim() {
             "" => 0.0,
@@ -29,18 +36,26 @@ impl Recorte {
         };
         let hasta = match (hasta.trim(), duracion) {
             ("", Some(d)) => d,
-            ("", None) => return Err("Escribe dónde termina.".into()),
+            ("", None) => return Err(tr!("Escribe dónde termina.", "Write where it ends.").into()),
             (t, _) => tiempo(t)?,
         };
         if let Some(d) = duracion {
             // La duración en pantalla va redondeada: se perdona ese segundo.
             if desde >= d || hasta > d + 1.0 {
-                return Err(format!("Solo dura {}.", texto::duracion(d)));
+                return Err(trf!(
+                    "Solo dura {}.",
+                    "It is only {} long.",
+                    texto::duracion(d)
+                ));
             }
         }
         let hasta = duracion.map_or(hasta, |d| hasta.min(d));
         if hasta <= desde {
-            return Err("El final debe ir después del inicio.".into());
+            return Err(tr!(
+                "El final debe ir después del inicio.",
+                "The end must come after the start."
+            )
+            .into());
         }
         Ok(Self { desde, hasta })
     }

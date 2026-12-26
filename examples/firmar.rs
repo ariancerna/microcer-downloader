@@ -46,6 +46,10 @@ fn firmar(numero: &str, cambios: &Path, instalador: &Path) -> Fin {
     let version = Version {
         version: numero.to_owned(),
         cambios: fs::read_to_string(cambios)?.trim().to_owned(),
+        // Junto a `1.1.0.txt` va `1.1.0.en.txt`.
+        cambios_en: fs::read_to_string(cambios.with_extension("en.txt"))?
+            .trim()
+            .to_owned(),
         instalador: instalador
             .file_name()
             .ok_or("El instalador no tiene nombre")?

@@ -17,25 +17,25 @@ export component Historial inherits Rectangle {
             spacing: 8px;
             Titulo {
                 horizontal-stretch: 1;
-                text: "Historial";
+                text: @tr("Historial");
                 vertical-alignment: center;
             }
             if Estado.historial.length > 0 && !root.confirmando: Boton {
                 tipo: TipoBoton.texto;
-                texto: "Borrar todo";
+                texto: @tr("Borrar todo");
                 pulsado => { root.confirmando = true; }
             }
             if root.confirmando: Nota {
-                text: "¿Borrar el historial? Tus archivos no se tocan.";
+                text: @tr("¿Borrar el historial? Tus archivos no se tocan.");
                 vertical-alignment: center;
             }
             if root.confirmando: Boton {
-                texto: "No";
+                texto: @tr("No");
                 pulsado => { root.confirmando = false; }
             }
             if root.confirmando: Boton {
                 tipo: TipoBoton.peligro;
-                texto: "Sí, borrar";
+                texto: @tr("Sí, borrar");
                 pulsado => {
                     root.confirmando = false;
                     Estado.vaciar-historial();
@@ -47,14 +47,14 @@ export component Historial inherits Rectangle {
             alignment: center;
             spacing: 4px;
             Text {
-                text: "Aún no hay descargas";
+                text: @tr("Aún no hay descargas");
                 color: Tema.tinta;
                 font-size: 20px;
                 font-weight: 700;
                 horizontal-alignment: center;
             }
             Nota {
-                text: "Cuando termines una, aparecerá aquí para abrirla cuando quieras.";
+                text: @tr("Cuando termines una, aparecerá aquí para abrirla cuando quieras.");
                 font-size: 14px;
                 horizontal-alignment: center;
             }
@@ -97,7 +97,7 @@ export component Historial inherits Rectangle {
                                 overflow: elide;
                             }
                             Nota {
-                                text: r.existe ? r.detalle : "El archivo se movió o se borró · " + r.detalle;
+                                text: r.existe ? r.detalle : @tr("El archivo se movió o se borró · {}", r.detalle);
                                 overflow: elide;
                             }
                         }
@@ -107,15 +107,15 @@ export component Historial inherits Rectangle {
                                 spacing: 6px;
                                 Boton {
                                     tipo: TipoBoton.peligro;
-                                    texto: "Borrar";
+                                    texto: @tr("Borrar");
                                     pulsado => { Estado.quitar(r.id); }
                                 }
                                 if r.existe: Boton {
-                                    texto: "Carpeta";
+                                    texto: @tr("Carpeta");
                                     pulsado => { Estado.abrir-carpeta(r.id); }
                                 }
                                 if r.existe: Boton {
-                                    texto: "Abrir";
+                                    texto: @tr("Abrir");
                                     pulsado => { Estado.abrir(r.id); }
                                 }
                             }

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cookies::Cookies;
 use crate::descarga::formatos::{Calidad, Pedido};
+use crate::idioma::Idioma;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -27,6 +28,7 @@ pub struct Ajustes {
     pub abrir_carpeta: bool,
     pub actualizar_ytdlp: bool,
     pub cookies: Cookies,
+    pub idioma: Idioma,
     pub apariencia: Apariencia,
     /// Mirar una vez al día si hay una versión nueva de la app.
     pub buscar_versiones: bool,
@@ -59,6 +61,7 @@ impl Default for Ajustes {
             abrir_carpeta: false,
             actualizar_ytdlp: true,
             cookies: Cookies::Ninguna,
+            idioma: Idioma::Sistema,
             apariencia: Apariencia::Sistema,
             buscar_versiones: true,
         }

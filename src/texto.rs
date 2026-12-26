@@ -1,9 +1,14 @@
 //! Cantidades, tiempos y fechas escritos para personas.
 
-use chrono::{DateTime, Datelike, Local, Timelike};
+use chrono::{DateTime, Datelike, Local};
+
+use crate::idioma::es_ingles;
 
 const MESES: [&str; 12] = [
     "ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic",
+];
+const MESES_EN: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
 /// Usa múltiplos de 1024, igual que el Explorador de Windows.
@@ -69,14 +74,12 @@ pub fn fecha(segundos: i64) -> String {
     DateTime::from_timestamp(segundos, 0)
         .map(|f| f.with_timezone(&Local))
         .map(|f| {
-            format!(
-                "{} {} {}, {:02}:{:02}",
-                f.day(),
-                MESES[f.month0() as usize],
-                f.year(),
-                f.hour(),
-                f.minute()
-            )
+            let (dia, mes, hora) = (f.day(), f.month0() as usize, f.format("%H:%M"));
+            if es_ingles() {
+                format!("{} {dia}, {}, {hora}", MESES_EN[mes], f.year())
+            } else {
+                format!("{dia} {} {}, {hora}", MESES[mes], f.year())
+            }
         })
         .unwrap_or_default()
 }

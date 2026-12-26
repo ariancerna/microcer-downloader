@@ -44,7 +44,7 @@ jobs:
             git merge-base --is-ancestor HEAD origin/main
             if ($LASTEXITCODE) { throw 'La etiqueta no apunta a un commit de main' }
           }
-          foreach ($archivo in "novedades/$version.txt", "novedades/$version.md") {
+          foreach ($archivo in "novedades/$version.txt", "novedades/$version.en.txt", "novedades/$version.md") {
             if (-not (Test-Path $archivo)) { throw "Falta $archivo" }
           }
           "version=$version" >> $env:GITHUB_OUTPUT

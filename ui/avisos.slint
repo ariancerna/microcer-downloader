@@ -38,7 +38,7 @@ component Franja inherits Rectangle {
             alignment: center;
             Boton {
                 tipo: TipoBoton.texto;
-                texto: "Ahora no";
+                texto: @tr("Ahora no");
                 pulsado => { root.posponer(); }
             }
         }
@@ -55,9 +55,9 @@ component Franja inherits Rectangle {
 
 // Enlace que el usuario acaba de copiar. No se busca nada hasta que lo acepte.
 export component AvisoEnlace inherits Franja {
-    motivo: "Copiaste un enlace:";
+    motivo: @tr("Copiaste un enlace:");
     dato: Estado.copiado;
-    accion: "Buscarlo";
+    accion: @tr("Buscarlo");
     posponer => { Estado.copiado = ""; }
     aceptar => {
         Estado.pagina = 0;
@@ -66,9 +66,9 @@ export component AvisoEnlace inherits Franja {
 }
 
 export component AvisoVersion inherits Franja {
-    motivo: "Hay una versión nueva:";
+    motivo: @tr("Hay una versión nueva:");
     dato: "Microcer Downloader " + Estado.version-nueva;
-    accion: "Ver novedades";
+    accion: @tr("Ver novedades");
     posponer => { Estado.posponer-version(); }
     aceptar => { Estado.ver-novedades = true; }
 }
@@ -106,7 +106,7 @@ component Dialogo inherits Rectangle {
 }
 
 export component Detalles inherits Dialogo {
-    titulo: "Detalles técnicos";
+    titulo: @tr("Detalles técnicos");
     cerrar => { Estado.detalles = ""; }
     texto := TextEdit {
         vertical-stretch: 1;
@@ -119,7 +119,7 @@ export component Detalles inherits Dialogo {
         spacing: 10px;
         alignment: end;
         Boton {
-            texto: "Copiar";
+            texto: @tr("Copiar");
             pulsado => {
                 texto.select-all();
                 texto.copy();
@@ -127,7 +127,7 @@ export component Detalles inherits Dialogo {
         }
         Boton {
             tipo: TipoBoton.principal;
-            texto: "Cerrar";
+            texto: @tr("Cerrar");
             pulsado => { Estado.detalles = ""; }
         }
     }
@@ -137,7 +137,7 @@ export component Novedades inherits Dialogo {
     property <bool> bajando: Estado.avance-version >= 0;
     property <bool> ocupada: Estado.instalable && Estado.resumen.en-curso > 0;
 
-    titulo: "Novedades de la versión " + Estado.version-nueva;
+    titulo: @tr("Novedades de la versión {}", Estado.version-nueva);
     // Cerrar también detiene la descarga: la app no debe reiniciarse por sorpresa.
     cerrar => {
         Estado.cancelar-version();
@@ -166,22 +166,22 @@ export component Novedades inherits Dialogo {
         wrap: word-wrap;
     }
     Nota {
-        text: root.bajando ? "Descargando la versión nueva…"
-            : !Estado.instalable ? "Esta copia no se actualiza sola: descarga la versión nueva y reemplaza los archivos."
-            : root.ocupada ? "Podrás instalarla cuando terminen tus descargas."
-            : "La app se cerrará un momento y volverá a abrirse. Tus ajustes y tu historial se conservan.";
+        text: root.bajando ? @tr("Descargando la versión nueva…")
+            : !Estado.instalable ? @tr("Esta copia no se actualiza sola: descarga la versión nueva y reemplaza los archivos.")
+            : root.ocupada ? @tr("Podrás instalarla cuando terminen tus descargas.")
+            : @tr("La app se cerrará un momento y volverá a abrirse. Tus ajustes y tu historial se conservan.");
         wrap: word-wrap;
     }
     HorizontalLayout {
         spacing: 10px;
         alignment: end;
         Boton {
-            texto: root.bajando ? "Cancelar" : "Cerrar";
+            texto: root.bajando ? @tr("Cancelar") : @tr("Cerrar");
             pulsado => { root.cerrar(); }
         }
         Boton {
             tipo: TipoBoton.principal;
-            texto: Estado.instalable ? "Instalar ahora" : "Abrir la página de descarga";
+            texto: Estado.instalable ? @tr("Instalar ahora") : @tr("Abrir la página de descarga");
             activo: !root.bajando && !root.ocupada;
             pulsado => { Estado.instalar-version(); }
         }

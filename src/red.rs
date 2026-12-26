@@ -13,6 +13,7 @@ use ureq::{Agent, Body};
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::proceso::Cancelacion;
 use crate::reintentos::Reintentos;
+use crate::{tr, trf};
 
 /// Tiempo máximo por conexión. Si vence a mitad de una descarga grande no se
 /// pierde nada: se abre otra conexión y se continúa desde el mismo byte.
@@ -91,7 +92,12 @@ pub fn destino_de(url: &str, cancelacion: &Cancelacion) -> Resultado<String> {
             .get("location")
             .and_then(|v| v.to_str().ok())
             .map(str::to_owned)
-            .ok_or_else(|| ErrorApp::nuevo(Causa::Desconocida, format!("{url} no redirige")))
+            .ok_or_else(|| {
+                ErrorApp::nuevo(
+                    Causa::Desconocida,
+                    trf!("{url} no redirige", "{url} does not redirect"),
+                )
+            })
     })
 }
 
@@ -126,7 +132,10 @@ pub fn descargar(
         fs::remove_file(destino)?;
         return Err(ErrorApp::nuevo(
             Causa::DescargaDanada,
-            format!("{url}\nSHA-256 esperado: {sha256}\nSHA-256 obtenido: {obtenido}"),
+            trf!(
+                "{url}\nSHA-256 esperado: {sha256}\nSHA-256 obtenido: {obtenido}",
+                "{url}\nExpected SHA-256: {sha256}\nReceived SHA-256: {obtenido}"
+            ),
         ));
     }
     Ok(())
@@ -166,7 +175,10 @@ fn tramo(
     let mut bloque = vec![0; 128 * 1024];
     loop {
         if cancelacion.cancelada() {
-            return Err(ErrorApp::nuevo(Causa::Desconocida, "Cancelado"));
+            return Err(ErrorApp::nuevo(
+                Causa::Desconocida,
+                tr!("Cancelado", "Canceled"),
+            ));
         }
         let n = lector.read(&mut bloque).map_err(|e| {
             // Cualquier fallo de lectura aquí es de la conexión.
@@ -182,7 +194,10 @@ fn tramo(
     match total {
         Some(total) if hecho < total => Err(ErrorApp::nuevo(
             Causa::SinConexion,
-            format!("Llegaron {hecho} de {total} bytes"),
+            trf!(
+                "Llegaron {hecho} de {total} bytes",
+                "Received {hecho} of {total} bytes"
+            ),
         )),
         _ => Ok(()),
     }
