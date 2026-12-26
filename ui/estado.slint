@@ -101,6 +101,14 @@ export global Estado {
     in property <[string]> idiomas;
     in-out property <int> idioma;
     in-out property <bool> srt-aparte;
+    in-out property <bool> recortar;
+    in-out property <string> desde;
+    in-out property <string> hasta;
+    in property <string> nota-recorte;
+    in property <bool> recorte-valido;
+    // En listas cada video dura distinto, y fuera de MP4 el corte no es exacto.
+    out property <bool> admite-recorte: self.busqueda == Busqueda.lista && (self.musica || self.contenedor == 0);
+    callback revisar-recorte();
     callback cambiar-formato();
     callback cambiar-carpeta();
     callback descargar();

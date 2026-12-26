@@ -3,5 +3,6 @@
 pub mod formatos;
 pub mod info;
 pub mod progreso;
+pub mod recorte;
 pub mod subtitulos;
 pub mod tarea;

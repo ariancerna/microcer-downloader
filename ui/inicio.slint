@@ -179,6 +179,7 @@ component Resultado inherits Superficie {
                     horizontal-stretch: 1;
                     grande: true;
                     tipo: TipoBoton.principal;
+                    activo: !Estado.recortar || !Estado.admite-recorte || Estado.recorte-valido;
                     texto: Estado.resumen.en-curso > 0 ? "Agregar a la cola" : "Descargar";
                     pulsado => { Estado.descargar(); }
                 }

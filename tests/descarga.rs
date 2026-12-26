@@ -71,6 +71,7 @@ impl Prueba {
                 destino,
                 miniatura: None,
                 subtitulos: None,
+                recorte: None,
             },
         }
     }

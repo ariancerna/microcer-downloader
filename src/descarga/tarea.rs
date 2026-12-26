@@ -14,6 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::formatos::Pedido;
 use super::info::{self, Hallado};
 use super::progreso::{self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_PROCESO};
+use super::recorte::Recorte;
 use super::subtitulos::{self, Subtitulo};
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::{Actualizacion, Herramientas, Programas};
@@ -41,11 +42,15 @@ pub struct Tarea {
     pub miniatura: Option<String>,
     #[serde(default)]
     pub subtitulos: Option<subtitulos::Eleccion>,
+    #[serde(default)]
+    pub recorte: Option<Recorte>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Evento {
     Preparando,
+    /// Baja solo una parte; ffmpeg no informa cuánto lleva.
+    Recortando,
     Avance(Avance),
     Uniendo,
     Convirtiendo,
@@ -222,6 +227,10 @@ impl Intento<'_> {
         if let (Some(eleccion), Some(s)) = (&self.tarea.subtitulos, &subtitulo) {
             comando.args(eleccion.argumentos(s, &self.tarea.pedido));
         }
+        if let Some(recorte) = &self.tarea.recorte {
+            comando.args(recorte.argumentos());
+            al_cambiar(Evento::Recortando);
+        }
         if self.consulta.is_file() {
             comando.arg("--load-info-json").arg(self.consulta);
         } else {
@@ -260,10 +269,27 @@ impl Intento<'_> {
         match (fin, archivo) {
             (Fin::Cancelado, _) => Ok(None),
             (Fin::Terminado(estado), Some(archivo)) if estado.success() && archivo.is_file() => {
+                if let Some(recorte) = &self.tarea.recorte
+                    && !recorte.completo(&archivo, &programas)
+                {
+                    // Si se quedara, yt-dlp lo daría por bueno en el próximo intento.
+                    fs::remove_file(&archivo)?;
+                    return Err(ErrorApp::nuevo(
+                        Causa::SinConexion,
+                        "El fragmento llegó incompleto",
+                    ));
+                }
                 Ok(Some(archivo))
             }
             _ => {
-                let error = ErrorApp::de_ytdlp(&errores);
+                let mut error = ErrorApp::de_ytdlp(&errores);
+                // Al recortar es ffmpeg quien lee de la red, y no explica sus fallos.
+                if self.tarea.recorte.is_some()
+                    && error.causa == Causa::Desconocida
+                    && errores.contains("ffmpeg exited")
+                {
+                    error.causa = Causa::SinConexion;
+                }
                 // Más vale el video sin subtítulos que quedarse sin nada.
                 if subtitulo.is_some()
                     && error.causa != Causa::SinConexion

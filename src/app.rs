@@ -13,6 +13,7 @@ use microcer::descarga::formatos::{
     Calidad, Contenedor, Sonido, calidades, calidades_audio, calidades_lista, contenedores,
 };
 use microcer::descarga::info::{self, Hallado, Lista, Video};
+use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::{self, Eleccion};
 use microcer::descarga::tarea::{self, Evento, Final, Tarea, nombre_archivo};
 use microcer::errores::{Causa, ErrorApp, Resultado};
@@ -91,6 +92,7 @@ impl App {
         al!(on_cambiar_carpeta, |app| app.cambiar_carpeta());
         al!(on_descargar, |app| app.descargar());
         al!(on_cambiar_formato, |app| app.cambiar_formato());
+        al!(on_revisar_recorte, |app| app.revisar_recorte());
         al!(on_buscar_lista, |app| app.buscar_lista());
         al!(on_elegir, |app, i| app.elegir(Some(i as usize), None));
         al!(on_elegir_todos, |app, si| app.elegir(None, Some(si)));
@@ -430,6 +432,10 @@ impl App {
             let todos: Vec<SharedString> = todos.map(Into::into).collect();
             e.set_idiomas(ModelRc::new(VecModel::from(todos)));
             e.set_idioma(0);
+            let duracion = self.busqueda().video.as_ref().and_then(|v| v.duracion);
+            e.set_recortar(false);
+            e.set_desde("0:00".into());
+            e.set_hasta(duracion.map(texto::duracion).unwrap_or_default().into());
         }
         e.set_contenedores(nombres(posibles.iter().map(|c| c.extension())));
         e.set_sonidos(nombres(Sonido::TODOS.iter().map(|s| s.extension())));
@@ -480,6 +486,33 @@ impl App {
             idioma,
             aparte: e.get_srt_aparte(),
         })
+    }
+
+    /// Fragmento pedido, o el motivo por el que no sirve lo escrito.
+    fn recorte(&self, e: &Estado) -> Option<Result<Recorte, String>> {
+        if !e.get_recortar() || !e.get_admite_recorte() {
+            return None;
+        }
+        let duracion = self.busqueda().video.as_ref()?.duracion;
+        Some(Recorte::leer(&e.get_desde(), &e.get_hasta(), duracion))
+    }
+
+    fn revisar_recorte(&self) {
+        let Some(ventana) = self.ventana.upgrade() else {
+            return;
+        };
+        let e = ventana.global::<Estado>();
+        let recorte = self.recorte(&e);
+        e.set_recorte_valido(!matches!(recorte, Some(Err(_))));
+        let nota = match recorte {
+            Some(Ok(r)) => format!(
+                "Se guardará un fragmento de {}.",
+                texto::duracion(r.segundos())
+            ),
+            Some(Err(motivo)) => motivo,
+            None => String::new(),
+        };
+        e.set_nota_recorte(nota.into());
     }
 
     fn cambiar_formato(&self) {
@@ -550,6 +583,7 @@ impl App {
                     destino: destino.clone(),
                     miniatura: video.miniatura,
                     subtitulos: subtitulos.clone(),
+                    recorte: None,
                 };
                 (tarea, None)
             })
@@ -601,18 +635,35 @@ impl App {
         let Some(calidad) = self.calidad_elegida(&e) else {
             return;
         };
+        let recorte = match self.recorte(&e) {
+            Some(Err(_)) => return,
+            Some(Ok(r)) => Some(r),
+            None => None,
+        };
+        let mut nombre = nombre_calidad(&calidad);
+        let mut bytes = calidad.bytes;
+        if let Some(r) = recorte {
+            nombre.push_str(&format!(
+                " · {} a {}",
+                texto::duracion(r.desde),
+                texto::duracion(r.hasta)
+            ));
+            let parte = video.duracion.map(|d| r.segundos() / d);
+            bytes = bytes.zip(parte).map(|(b, p)| (b as f64 * p) as u64);
+        }
         let tarea = Tarea {
             id: chrono::Utc::now().timestamp_millis().to_string(),
             url: video.url,
             titulo: video.titulo,
             autor: video.autor,
             duracion: video.duracion,
-            calidad: nombre_calidad(&calidad),
-            pedido: calidad.pedido.clone(),
-            bytes: calidad.bytes,
+            calidad: nombre,
+            pedido: calidad.pedido,
+            bytes,
             destino: self.ajustes().carpeta.clone(),
             miniatura: video.miniatura,
-            subtitulos: self.subtitulos_elegidos(&e),
+            subtitulos: self.subtitulos_elegidos(&e).filter(|_| recorte.is_none()),
+            recorte,
         };
         self.cambiar_cola(|c| c.agregar([(tarea, Some(video.json))]));
     }
@@ -701,6 +752,7 @@ impl App {
     fn mostrar_evento(self: &Arc<Self>, id: &str, evento: Evento) {
         let (detalle, avance, medida) = match evento {
             Evento::Preparando => ("Conectando…".to_owned(), None, false),
+            Evento::Recortando => ("Descargando la parte elegida…".to_owned(), None, false),
             Evento::Uniendo => ("Uniendo video y audio…".to_owned(), Some(1.0), false),
             Evento::Convirtiendo => ("Preparando el archivo final…".to_owned(), Some(1.0), false),
             Evento::RenovandoYtdlp => (
@@ -760,7 +812,7 @@ impl App {
                 let detalle = format!(
                     "Terminada{} · {} · {}",
                     if sin_subtitulos {
-                        " sin subtítulos: el sitio no los entregó"
+                        " sin subtítulos (no disponibles)"
                     } else {
                         ""
                     },

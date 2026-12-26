@@ -2,13 +2,14 @@
 //! `cargo test --test real -- --ignored`
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use microcer::descarga::formatos::{
     Calidad, Contenedor, Sonido, calidades, calidades_audio, contenedores,
 };
 use microcer::descarga::info::{Hallado, Video, consultar};
+use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::Eleccion;
 use microcer::descarga::tarea::{Evento, Final, Tarea, ejecutar};
 use microcer::errores::Causa;
@@ -93,6 +94,7 @@ fn descargar_con(
         destino: destino.clone(),
         miniatura: None,
         subtitulos: subtitulos.clone(),
+        recorte: None,
     };
     let mut eventos = Vec::new();
     let r = ejecutar(
@@ -180,6 +182,50 @@ fn descarga_subtitulos() {
 
 #[test]
 #[ignore = "necesita internet"]
+fn descarga_solo_una_parte() {
+    let v = video(LIBRE_4K);
+    let recorte = Recorte::leer("1:02.5", "1:12.5", v.duracion).unwrap();
+    let destino = std::env::temp_dir().join("microcer-real-recorte");
+    let _ = fs::remove_dir_all(&destino);
+    fs::create_dir_all(&destino).unwrap();
+    let mut mp3 = calidades_audio(&v.formatos, v.duracion, Sonido::Mp3).remove(1);
+    mp3.pedido = mp3.pedido.con_caratula(true);
+    // Uno en 4K (VP9 o AV1), otro en H.264 y otro de música.
+    let compatible = mp4(&v).into_iter().find(|c| c.altura == 720).unwrap();
+    for c in [mp4(&v).remove(0), compatible, mp3] {
+        let tarea = Tarea {
+            id: "1".into(),
+            url: v.url.clone(),
+            titulo: c.nombre.clone(),
+            autor: String::new(),
+            duracion: v.duracion,
+            calidad: String::new(),
+            pedido: c.pedido,
+            bytes: None,
+            destino: destino.clone(),
+            miniatura: None,
+            subtitulos: None,
+            recorte: Some(recorte),
+        };
+        let r = ejecutar(
+            &tarea,
+            Some(&v.json),
+            herramientas(),
+            &Cancelacion::nueva(),
+            |_| {},
+        );
+        let Final::Completa { archivo, .. } = r.unwrap() else {
+            panic!("debió completarse")
+        };
+        let segundos = duracion(&archivo);
+        println!("{} · {segundos} s", archivo.display());
+        assert!((segundos - 10.0).abs() < 0.3, "{segundos}");
+    }
+    fs::remove_dir_all(destino).unwrap();
+}
+
+#[test]
+#[ignore = "necesita internet"]
 fn descarga_los_demas_formatos() {
     let v = video(CORTO);
     // El MKV va primero en la lista de firmas porque comparte cabecera con WebM.
@@ -235,13 +281,53 @@ fn explica_un_video_inexistente() {
 #[test]
 #[ignore = "necesita los programas reales"]
 fn sobrevive_a_un_wifi_inestable() {
+    let (final_, original) = con_wifi_inestable("video", None);
+    assert!(
+        fs::read(final_).unwrap() == original,
+        "el archivo final debe ser idéntico"
+    );
+}
+
+#[test]
+#[ignore = "necesita los programas reales"]
+fn un_corte_no_deja_el_fragmento_incompleto() {
+    let recorte = Recorte {
+        desde: 2.0,
+        hasta: 7.0,
+    };
+    let (final_, _) = con_wifi_inestable("fragmento", Some(recorte));
+    let segundos = duracion(&final_);
+    assert!((segundos - 5.0).abs() < 0.3, "{segundos}");
+}
+
+fn duracion(archivo: &Path) -> f64 {
+    let ffprobe = herramientas()
+        .programas()
+        .unwrap()
+        .ffmpeg
+        .join("ffprobe.exe");
+    let salida = std::process::Command::new(ffprobe)
+        .args(["-v", "error", "-show_entries", "format=duration"])
+        .args(["-of", "csv=p=0"])
+        .arg(archivo)
+        .output()
+        .unwrap();
+    String::from_utf8(salida.stdout)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap()
+}
+
+/// Descarga con cortes. Devuelve el archivo final y el contenido original.
+fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u8>) {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::process::Command;
     use std::thread;
     use std::time::Duration;
 
-    let destino = std::env::temp_dir().join("microcer-real-wifi");
+    let destino = std::env::temp_dir().join(format!("microcer-real-wifi-{nombre}"));
     let _ = fs::remove_dir_all(&destino);
     fs::create_dir_all(&destino).unwrap();
     let original = destino.join("original.mp4");
@@ -333,7 +419,7 @@ fn sobrevive_a_un_wifi_inestable() {
         url: format!("http://{direccion}/video.mp4"),
         titulo: "Wifi inestable".into(),
         autor: String::new(),
-        duracion: None,
+        duracion: Some(8.0),
         calidad: String::new(),
         pedido: microcer::descarga::formatos::Pedido::Video {
             pistas: None,
@@ -344,6 +430,7 @@ fn sobrevive_a_un_wifi_inestable() {
         destino: destino.clone(),
         miniatura: None,
         subtitulos: None,
+        recorte,
     };
     let mut esperas = 0;
     let r = ejecutar(&tarea, None, herramientas(), &Cancelacion::nueva(), |e| {
@@ -356,9 +443,5 @@ fn sobrevive_a_un_wifi_inestable() {
         panic!("debió completarse")
     };
     assert!(esperas > 0, "debió esperar y reintentar");
-    assert!(
-        fs::read(archivo).unwrap() == datos,
-        "el archivo final debe ser idéntico"
-    );
-    fs::remove_dir_all(destino).unwrap();
+    (archivo, datos)
 }
