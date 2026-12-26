@@ -1,6 +1,7 @@
 //! Lógica de Microcer Downloader, independiente de la interfaz.
 
 pub mod almacen;
+pub mod descarga;
 pub mod errores;
 pub mod herramientas;
 pub mod proceso;
