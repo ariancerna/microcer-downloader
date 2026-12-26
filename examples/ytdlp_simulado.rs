@@ -34,7 +34,14 @@ fn main() {
     let hecho = fs::metadata(&parcial).map_or(0, |m| m.len());
 
     if args.iter().any(|a| a.starts_with("before_dl:[mc-datos]")) {
-        println!(r#"[mc-datos]{{"title": "Hallado: ñ", "channel": "Canal", "duration": 9}}"#);
+        println!(
+            r#"[mc-datos]{{"title": "Hallado: ñ", "channel": "Canal", "duration": 9, "playlist_count": 3}}"#
+        );
+    }
+
+    let partes = args.iter().rposition(|a| a == "--playlist-items");
+    if caso == "tercero" && partes.is_none_or(|i| args[i + 1] != "3") {
+        fallar("pidió otro video");
     }
 
     match caso {

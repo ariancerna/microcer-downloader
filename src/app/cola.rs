@@ -46,6 +46,7 @@ impl App {
             miniatura: video.miniatura,
             subtitulos: self.subtitulos_elegidos(&e).filter(|_| recorte.is_none()),
             recorte,
+            parte: video.parte,
         };
         self.encolar(vec![(tarea, Some(video.json))], inicio);
     }
@@ -88,8 +89,9 @@ impl App {
                     miniatura: video.miniatura,
                     subtitulos: subtitulos.clone(),
                     recorte: None,
+                    parte: video.parte,
                 };
-                (tarea, None)
+                (tarea, video.json)
             })
             .collect();
         if !tareas.is_empty() {
@@ -248,6 +250,7 @@ impl App {
                 archivo,
                 bytes,
                 sin_subtitulos,
+                restantes,
             }) => {
                 let nombre = archivo.file_name().unwrap_or_default();
                 let nombre = nombre.to_string_lossy().into_owned();
@@ -260,7 +263,23 @@ impl App {
                     } else {
                         tr!("Terminada", "Finished")
                     };
-                    format!("{que} · {} · {nombre}", texto::tamano(bytes))
+                    let mut detalle = format!("{que} · {} · {nombre}", texto::tamano(bytes));
+                    if restantes > 0 {
+                        detalle.push_str(" · ");
+                        detalle.push_str(&if restantes == 1 {
+                            tr!(
+                                "El enlace trae otro video: búscalo por separado para elegirlo",
+                                "The link has another video: search for it separately to choose it"
+                            )
+                            .to_owned()
+                        } else {
+                            trf!(
+                                "El enlace trae otros {restantes} videos: búscalo por separado para elegirlos",
+                                "The link has {restantes} more videos: search for it separately to choose them"
+                            )
+                        });
+                    }
+                    detalle
                 });
                 self.cambiar_historial(|h| {
                     h.agregar(Entrada {

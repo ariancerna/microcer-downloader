@@ -190,8 +190,7 @@ impl App {
         let videos = leidos.enlaces.iter().map(|url| info::Elemento {
             url: url.clone(),
             titulo: url.clone(),
-            duracion: None,
-            miniatura: None,
+            ..Default::default()
         });
         let lista = Lista {
             titulo: String::new(),

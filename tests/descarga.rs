@@ -80,6 +80,7 @@ impl Prueba {
                 miniatura: None,
                 subtitulos: None,
                 recorte: None,
+                parte: None,
             },
         }
     }
@@ -131,10 +132,14 @@ fn averigua_el_titulo_si_solo_tenia_el_enlace() {
     let mut p = Prueba::nueva("suelto");
     p.tarea.titulo = p.tarea.url.clone();
     let (r, eventos) = p.correr(&Cancelacion::nueva());
-    let Final::Completa { archivo, .. } = r.unwrap() else {
+    let Final::Completa {
+        archivo, restantes, ..
+    } = r.unwrap()
+    else {
         panic!("debió completarse")
     };
     assert_eq!(archivo.file_name().unwrap(), "Hallado ñ.mp4");
+    assert_eq!(restantes, 2, "debe avisar de los otros videos");
     let datos = eventos.into_iter().find_map(|e| match e {
         Evento::Datos(d) => Some(d),
         _ => None,
@@ -142,6 +147,14 @@ fn averigua_el_titulo_si_solo_tenia_el_enlace() {
     p.tarea.completar(datos.expect("debe avisar del título"));
     assert_eq!((&*p.tarea.titulo, &*p.tarea.autor), ("Hallado: ñ", "Canal"));
     assert!(!p.tarea.sin_titulo());
+}
+
+#[test]
+fn baja_el_video_elegido_de_una_publicacion() {
+    let mut p = Prueba::nueva("tercero");
+    p.tarea.parte = Some(3);
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { restantes: 0, .. }));
 }
 
 #[test]

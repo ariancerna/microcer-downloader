@@ -25,6 +25,8 @@ pub struct Video {
     pub formatos: Vec<Formato>,
     pub voces: Voces,
     pub subtitulos: Vec<Subtitulo>,
+    /// Qué video del enlace es, si no es el primero.
+    pub parte: Option<u32>,
     /// Respuesta completa de yt-dlp: ahorra repetir la consulta al descargar.
     pub json: String,
 }
@@ -37,12 +39,16 @@ pub struct Lista {
     pub videos: Vec<Elemento>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Elemento {
     pub url: String,
     pub titulo: String,
     pub duracion: Option<f64>,
     pub miniatura: Option<String>,
+    /// Qué video del enlace es, si el enlace trae varios.
+    pub parte: Option<u32>,
+    /// Respuesta de yt-dlp, si ya la dio.
+    pub json: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -239,14 +245,20 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
         )
     };
     let mut crudo: Crudo = serde_json::from_str(&json).map_err(danado)?;
+    let mut parte = None;
 
     if matches!(crudo.tipo.as_deref(), Some("playlist" | "multi_video")) {
         let entradas = crudo.entries.take().unwrap_or_default();
-        // Algunas publicaciones llegan como una lista de un solo video.
-        let completo = entradas
-            .iter()
-            .find(|e| e.get("formats").is_some_and(Value::is_array));
-        let Some(video) = completo else {
+        // Algunas publicaciones llegan como una lista: casi siempre de un solo
+        // video, pero también pueden traer varios.
+        let mut completos: Vec<(u32, &Value)> = (1..)
+            .zip(&entradas)
+            .filter(|(_, e)| e.get("formats").is_some_and(Value::is_array))
+            .collect();
+        // Las fotos no tienen nada que descargar.
+        completos.sort_by_key(|(_, e)| e["formats"] == Value::Array(Vec::new()));
+        let con_video = completos.partition_point(|(_, e)| e["formats"][0].is_object());
+        let &[(n, video), ..] = completos.as_slice() else {
             let mut videos = Vec::new();
             juntar(entradas, &mut videos);
             if videos.is_empty() {
@@ -261,6 +273,16 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
                 videos,
             }));
         };
+        if con_video > 1 {
+            return Ok(Hallado::Lista(Lista {
+                titulo: crudo
+                    .title
+                    .unwrap_or_else(|| tr!("Lista", "Playlist").into()),
+                autor: crudo.uploader.or(crudo.channel).unwrap_or_default(),
+                videos: repartir(&url, &completos[..con_video]),
+            }));
+        }
+        parte = Some(n).filter(|n| *n > 1);
         json = video.to_string();
         crudo = serde_json::from_value(video.clone()).map_err(danado)?;
     }
@@ -286,8 +308,37 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
         voces: formatos::voces(&formatos),
         formatos,
         subtitulos: subtitulos::leer(&json),
+        parte,
         json,
     })))
+}
+
+/// Los videos de una misma publicación. Comparten el enlace y a menudo el título.
+fn repartir(url: &str, videos: &[(u32, &Value)]) -> Vec<Elemento> {
+    let texto = |e: &Value, clave: &str| e.get(clave).and_then(Value::as_str).map(str::to_owned);
+    let titulo = |e: &Value| texto(e, "title").filter(|t| !t.trim().is_empty());
+    videos
+        .iter()
+        .zip(1..)
+        .map(|((parte, e), n)| {
+            let propio = titulo(e).unwrap_or_else(|| "Video".into());
+            let repetido = videos
+                .iter()
+                .any(|(otra, o)| otra != parte && titulo(o) == titulo(e));
+            Elemento {
+                url: url.to_owned(),
+                titulo: if repetido {
+                    format!("{propio} ({n})")
+                } else {
+                    propio
+                },
+                duracion: e.get("duration").and_then(Value::as_f64),
+                miniatura: texto(e, "thumbnail"),
+                parte: Some(*parte),
+                json: Some(e.to_string()),
+            }
+        })
+        .collect()
 }
 
 /// Reúne los videos, también los de las secciones de un canal.
@@ -326,6 +377,7 @@ fn juntar(entradas: Vec<Value>, videos: &mut Vec<Elemento>) {
                 .and_then(Value::as_array)
                 .and_then(|m| m.last()?.get("url")?.as_str())
                 .map(str::to_owned),
+            ..Default::default()
         });
     }
 }
@@ -385,6 +437,23 @@ mod pruebas {
         assert!(matches!(
             interpretar(url(), unica.into()).unwrap(),
             Hallado::Video(v) if v.titulo == "Hola"
+        ));
+        // Una foto entre dos videos no cuenta, pero sí ocupa su lugar.
+        let publicacion = r#"{"_type":"playlist","title":"Publicación","entries":[
+            {"title":"Hola","formats":[{"format_id":"0"}],"duration":4},
+            {"title":"Hola","formats":[]},
+            {"title":"Hola","formats":[{"format_id":"0"}]}]}"#;
+        let Hallado::Lista(l) = interpretar(url(), publicacion.into()).unwrap() else {
+            panic!("debía ser una lista")
+        };
+        let vistos: Vec<_> = l.videos.iter().map(|v| (&*v.titulo, v.parte)).collect();
+        assert_eq!(vistos, [("Hola (1)", Some(1)), ("Hola (2)", Some(3))]);
+        assert_eq!(l.videos[1].url, url());
+        let foto_y_video = r#"{"_type":"playlist","entries":[
+            {"formats":[]},{"title":"Hola","formats":[{"format_id":"0"}]}]}"#;
+        assert!(matches!(
+            interpretar(url(), foto_y_video.into()).unwrap(),
+            Hallado::Video(v) if v.parte == Some(2) && v.formatos.len() == 1
         ));
         let vivo = r#"{"title":"x","live_status":"is_live"}"#;
         assert_eq!(

@@ -48,6 +48,9 @@ pub struct Tarea {
     pub subtitulos: Option<subtitulos::Eleccion>,
     #[serde(default)]
     pub recorte: Option<Recorte>,
+    /// Qué video del enlace es, si trae varios; sin él, el primero.
+    #[serde(default)]
+    pub parte: Option<u32>,
 }
 
 /// Lo que se averigua al empezar cuando solo se tenía el enlace.
@@ -59,6 +62,8 @@ pub struct Datos {
     channel: Option<String>,
     duration: Option<f64>,
     thumbnail: Option<String>,
+    /// Cuántos videos trae el enlace, si son varios.
+    playlist_count: Option<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -85,6 +90,8 @@ pub enum Final {
         bytes: u64,
         /// Se pidieron subtítulos, pero el sitio no los tiene o no los entregó.
         sin_subtitulos: bool,
+        /// Otros videos que trae el mismo enlace y no se descargaron.
+        restantes: usize,
     },
     Cancelada,
 }
@@ -186,7 +193,9 @@ pub fn ejecutar(
             Ok(Some(archivo)) => {
                 let bytes = fs::metadata(&archivo)?.len();
                 let mut tarea = tarea.clone();
+                let mut restantes = 0;
                 if let Some(datos) = intento.datos.take() {
+                    restantes = datos.playlist_count.unwrap_or(1).saturating_sub(1);
                     tarea.completar(datos);
                 }
                 let archivo = entregar(&archivo, &carpeta, &tarea)?;
@@ -195,6 +204,7 @@ pub fn ejecutar(
                     archivo,
                     bytes,
                     sin_subtitulos: intento.sin_subtitulos,
+                    restantes,
                 });
             }
             // La consulta puede llevar datos de la sesión: no se deja en el disco.
@@ -276,7 +286,7 @@ impl Intento<'_> {
             .arg(self.carpeta);
         if self.tarea.sin_titulo() {
             comando.arg("--print").arg(format!(
-                "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,duration,thumbnail}})j"
+                "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,duration,thumbnail,playlist_count}})j"
             ));
         }
         match self.entorno.limite() {
@@ -294,6 +304,9 @@ impl Intento<'_> {
         if self.consulta.is_file() {
             comando.arg("--load-info-json").arg(self.consulta);
         } else {
+            if let Some(parte) = self.tarea.parte {
+                comando.args(["--playlist-items", &parte.to_string()]);
+            }
             comando.arg("--").arg(&self.tarea.url);
         }
 
