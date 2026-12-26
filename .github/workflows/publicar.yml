@@ -1,0 +1,89 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # Ensayo a mano: hace lo mismo, pero no publica nada.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar
+
+env:
+  RUSTUP_TOOLCHAIN: 1.101.0
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  publicar:
+    name: Build, sign and publish
+    runs-on: windows-2025
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      # Sin caché: lo que se publica se compila siempre desde cero.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check the version
+        id: version
+        run: |
+          if ((Get-Content Cargo.toml -Raw) -notmatch '(?m)^version = "(\d+\.\d+\.\d+)"') { throw 'Cargo.toml no tiene una versión válida' }
+          $version = $Matches[1]
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            if ($env:GITHUB_REF_NAME -ne "v$version") { throw "La etiqueta $env:GITHUB_REF_NAME no coincide con la versión $version" }
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE) { throw 'La etiqueta no apunta a un commit de main' }
+          }
+          foreach ($archivo in "novedades/$version.txt", "novedades/$version.md") {
+            if (-not (Test-Path $archivo)) { throw "Falta $archivo" }
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Install Rust
+        run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+
+      - name: Tests
+        run: cargo test --locked
+
+      # Se compila antes de tener la clave, para que ninguna dependencia la vea.
+      - name: Build the signing tool
+        run: cargo build --locked --example firmar
+
+      - name: Build the installer and the portable version
+        run: ./instalador/empaquetar.ps1
+
+      - name: Sign
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MICROCER_CLAVE_FIRMA: ${{ secrets.MICROCER_CLAVE_FIRMA }}
+        run: |
+          ./target/debug/examples/firmar.exe version $env:VERSION "novedades/$env:VERSION.txt" "dist/MicrocerDownloader-$env:VERSION-instalador.exe"
+          if ($LASTEXITCODE) { throw 'No se pudo firmar' }
+
+      - name: Keep the files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: publicacion
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "v$env:VERSION" (Get-ChildItem dist -File).FullName --verify-tag --title "Microcer Downloader $env:VERSION" --notes-file "novedades/$env:VERSION.md"
+          if ($LASTEXITCODE) { throw 'No se pudo publicar' }

@@ -1,0 +1,7 @@
+Primera versión.
+
+- Videos en MP4, MKV o WebM, hasta 4K.
+- Música en MP3, M4A, Opus, WAV o FLAC, con carátula.
+- Subtítulos, listas completas y descarga de solo una parte.
+- Cola con pausa, reintentos y continuación donde quedó.
+- Colores claros u oscuros, límite de velocidad y avisos al terminar.
