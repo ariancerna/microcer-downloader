@@ -57,6 +57,10 @@ impl Entorno for App {
     fn cookies(&self) -> Cookies {
         self.ajustes().cookies.clone()
     }
+
+    fn limite(&self) -> u32 {
+        self.ajustes().limite
+    }
 }
 
 /// La búsqueda en curso o su resultado.
@@ -868,17 +872,19 @@ impl App {
             Ok(Final::Cancelada) => {
                 self.cambiar_cola(|c| c.terminar(&id, cola::Estado::Detenida, None));
             }
-            Err(error) => self.cambiar_cola(|c| {
-                c.mostrar(&id, |v| {
-                    v.detalle = format!("{}. {}", error.titulo(), error.solucion());
-                    v.tecnico = detalles(&error);
+            Err(error) => {
+                self.cambiar_cola(|c| {
+                    c.mostrar(&id, |v| {
+                        v.detalle = format!("{}. {}", error.titulo(), error.solucion());
+                        v.tecnico = detalles(&error);
+                    });
+                    c.terminar(&id, cola::Estado::Fallida, None);
+                    // Insistir con las demás solo alargaría el bloqueo.
+                    if error.causa.bloquea_el_sitio() {
+                        c.pausar_sitio(&tarea.url, "el sitio pidió esperar. Reanúdala más tarde.");
+                    }
                 });
-                c.terminar(&id, cola::Estado::Fallida, None);
-                // Insistir con las demás solo alargaría el bloqueo.
-                if error.causa.bloquea_el_sitio() {
-                    c.pausar_sitio(&tarea.url, "el sitio pidió esperar. Reanúdala más tarde.");
-                }
-            }),
+            }
         }
     }
 
@@ -993,6 +999,7 @@ impl App {
         e.set_kbps_preferidos(a.kbps as i32);
         e.set_caratula(a.caratula);
         e.set_simultaneas(a.simultaneas as i32);
+        e.set_limite(a.limite as i32);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
         let (cookies, archivo) = match &a.cookies {
@@ -1018,6 +1025,7 @@ impl App {
             a.kbps = e.get_kbps_preferidos() as u32;
             a.caratula = e.get_caratula();
             a.simultaneas = e.get_simultaneas().clamp(1, 4) as usize;
+            a.limite = e.get_limite().max(0) as u32;
             a.abrir_carpeta = e.get_abre_carpeta();
             a.actualizar_ytdlp = e.get_actualiza_solo();
         });

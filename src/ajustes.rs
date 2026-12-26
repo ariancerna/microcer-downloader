@@ -19,6 +19,8 @@ pub struct Ajustes {
     pub caratula: bool,
     /// Cuántas descargas corren a la vez.
     pub simultaneas: usize,
+    /// Velocidad máxima de cada descarga, en KB/s; 0 es sin límite.
+    pub limite: u32,
     pub abrir_carpeta: bool,
     pub actualizar_ytdlp: bool,
     pub cookies: Cookies,
@@ -35,6 +37,7 @@ impl Default for Ajustes {
             kbps: 192,
             caratula: true,
             simultaneas: 2,
+            limite: 0,
             abrir_carpeta: false,
             actualizar_ytdlp: true,
             cookies: Cookies::Ninguna,

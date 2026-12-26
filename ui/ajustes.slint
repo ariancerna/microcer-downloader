@@ -47,6 +47,7 @@ component Fila inherits HorizontalLayout {
 export component Ajustes inherits ScrollView {
     property <[int]> alturas: [2160, 1440, 1080, 720, 480, 360];
     property <[int]> kbps: [320, 192, 128];
+    property <[int]> limites: [0, 500, 1024, 2048, 5120, 10240];
 
     pure function posicion(lista: [int], valor: int) -> int {
         return lista[0] == valor ? 0 : lista[1] == valor ? 1 : lista[2] == valor ? 2
@@ -132,6 +133,22 @@ export component Ajustes inherits ScrollView {
                     current-index: Estado.simultaneas - 1;
                     selected => {
                         Estado.simultaneas = self.current-index + 1;
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+            Fila {
+                nombre: "Velocidad máxima";
+                ayuda: Estado.limite == 0 ? "Ponle un límite si necesitas internet para otras cosas."
+                    : Estado.simultaneas == 1 ? "Se aplica a las próximas descargas."
+                    : "Es para cada descarga: con \{Estado.simultaneas} a la vez, el total puede ser \{Estado.simultaneas} veces mayor.";
+                ComboBox {
+                    width: 190px;
+                    accessible-label: "Velocidad máxima";
+                    model: ["Sin límite", "500 KB/s", "1 MB/s", "2 MB/s", "5 MB/s", "10 MB/s"];
+                    current-index: root.posicion(root.limites, Estado.limite);
+                    selected => {
+                        Estado.limite = root.limites[self.current-index];
                         Estado.guardar-ajustes();
                     }
                 }
