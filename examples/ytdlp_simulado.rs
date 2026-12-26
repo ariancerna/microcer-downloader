@@ -62,6 +62,9 @@ fn main() {
         },
         "sin-red" => fallar("[generic] Unable to download webpage: getaddrinfo failed"),
         "privado" => fallar("[youtube] x: Private video. Sign in if you've been granted access"),
+        "certificado" if !args.iter().any(|a| a == "no-certifi") => {
+            fallar("[generic] x: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+        }
         "antiguo" if !carpeta.join("../../renovado").exists() => {
             fallar("[youtube] x: Unable to extract data; please report this issue")
         }

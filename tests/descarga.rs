@@ -262,6 +262,14 @@ fn no_graba_un_directo() {
 }
 
 #[test]
+fn prueba_con_los_certificados_de_windows() {
+    let p = Prueba::nueva("certificado");
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+    assert!(!eventos.contains(&Evento::RenovandoYtdlp));
+}
+
+#[test]
 fn descarga_en_carpetas_muy_hondas() {
     let mut p = Prueba::nueva("honda");
     let base = p.tarea.destino.clone();

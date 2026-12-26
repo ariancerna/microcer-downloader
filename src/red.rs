@@ -43,10 +43,27 @@ impl From<ureq::Error> for ErrorApp {
             ureq::Error::StatusCode(429) => Causa::DemasiadasSolicitudes,
             ureq::Error::StatusCode(500..=599) => Causa::ServidorOcupado,
             ureq::Error::StatusCode(_) => Causa::Desconocida,
+            ureq::Error::NativeTls(t) if certificado_rechazado(&t.to_string()) => {
+                Causa::Certificado
+            }
             _ => Causa::SinConexion,
         };
         Self::nuevo(causa, e.to_string())
     }
+}
+
+/// El texto cambia con el idioma de Windows; el código que lleva al final, no.
+fn certificado_rechazado(texto: &str) -> bool {
+    let codigo = texto
+        .rsplit_once("(os error ")
+        .and_then(|(_, r)| r.trim_end_matches(')').parse::<i32>().ok());
+    // Los fallos de certificados (CERT_E_*) y los que da la conexión segura por ellos.
+    codigo.is_some_and(|c| {
+        matches!(
+            c as u32,
+            0x800B_0100..=0x800B_01FF | 0x8009_0322 | 0x8009_0325 | 0x8009_0327 | 0x8009_0328
+        )
+    })
 }
 
 /// Repite una operación mientras el fallo sea pasajero.
@@ -238,6 +255,16 @@ mod pruebas {
     use std::net::TcpListener;
     use std::sync::{Arc, Mutex};
     use std::thread;
+
+    #[test]
+    fn distingue_un_certificado_rechazado_de_un_corte() {
+        // Lo que dice Windows, en cualquier idioma: caducado, sin raíz y otro nombre.
+        for codigo in [-2146762495, -2146762487, -2146762481] {
+            assert!(certificado_rechazado(&format!("x. (os error {codigo})")));
+        }
+        assert!(!certificado_rechazado("x. (os error 10054)"));
+        assert!(!certificado_rechazado("handshake"));
+    }
 
     /// Servidor que corta la primera conexión a la mitad.
     fn servidor_que_corta(datos: Vec<u8>) -> (String, Arc<Mutex<Vec<Option<usize>>>>) {

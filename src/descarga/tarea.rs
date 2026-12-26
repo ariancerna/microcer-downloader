@@ -191,7 +191,7 @@ pub fn ejecutar(
         al_cambiar(Evento::Preparando);
         let antes = ocupado(&carpeta);
         let usado = entorno.programas().map(|p| p.ytdlp);
-        let error = match intento.correr(&mut al_cambiar) {
+        let error = match info::con_certificados(|| intento.correr(&mut al_cambiar)) {
             Ok(Some(archivo)) => {
                 let bytes = fs::metadata(&archivo)?.len();
                 let mut tarea = tarea.clone();
