@@ -2,7 +2,7 @@ import { ComboBox } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Nota } from "componentes.slint";
 import { Dialogo, Franja } from "avisos.slint";
-import { Estado } from "estado.slint";
+import { Estado, Programa } from "estado.slint";
 
 // Hora puesta, encima de la cola.
 export component HoraPuesta inherits Superficie {
@@ -18,7 +18,7 @@ export component HoraPuesta inherits Superficie {
             alignment: center;
             spacing: 3px;
             Text {
-                text: @tr("La cola empezará {}", Estado.hora-puesta);
+                text: @tr("Lo programado empezará {}", Estado.hora-puesta);
                 color: Tema.tinta;
                 font-size: 15px;
                 font-weight: 700;
@@ -41,7 +41,7 @@ export component HoraPuesta inherits Superficie {
                 }
                 Boton {
                     texto: @tr("Cambiar");
-                    pulsado => { Estado.elegir-hora(); }
+                    pulsado => { Estado.elegir-hora(Programa.cambio); }
                 }
                 Boton {
                     tipo: TipoBoton.principal;
@@ -54,7 +54,7 @@ export component HoraPuesta inherits Superficie {
 }
 
 export component AvisoHora inherits Franja {
-    motivo: @tr("La cola no empezó a su hora:");
+    motivo: @tr("Lo programado no empezó a su hora:");
     dato: @tr("debía empezar {}", Estado.hora-perdida);
     accion: @tr("Empezar ya");
     posponer => { Estado.quitar-hora(); }
@@ -65,9 +65,16 @@ export component AvisoHora inherits Franja {
 }
 
 export component Programar inherits Dialogo {
-    titulo: @tr("Programar la cola");
+    property <bool> hay-otras: Estado.hora-puesta != "" || Estado.hora-perdida != "";
+    property <string> efecto: Estado.programando == Programa.cola ? @tr("Todo lo pendiente esperará a esa hora, y lo que se esté descargando se detendrá y continuará entonces.")
+        : Estado.programando == Programa.cambio ? @tr("Vale para todo lo que está programado.")
+        : root.hay-otras ? @tr("Lo que ya estaba programado pasará también a esta hora. Lo demás sigue igual.")
+        : @tr("Lo que ya está en la cola sigue igual.");
+
+    titulo: Estado.programando == Programa.cola ? @tr("Programar la cola")
+        : Estado.programando == Programa.cambio ? @tr("Cambiar la hora") : @tr("Programar la descarga");
     alto: 296px;
-    cerrar => { Estado.programando = false; }
+    cerrar => { Estado.programando = Programa.nada; }
     HorizontalLayout {
         alignment: start;
         spacing: 8px;
@@ -100,7 +107,7 @@ export component Programar inherits Dialogo {
     }
     Nota {
         vertical-stretch: 1;
-        text: @tr("Todo lo pendiente esperará a esa hora, y lo que se esté descargando se detendrá y continuará entonces.\nEl equipo debe estar encendido y sin suspender, y la app, abierta o junto al reloj. Si se pasa la hora, te preguntará.");
+        text: root.efecto + "\n" + @tr("El equipo debe estar encendido y sin suspender, y la app, abierta o junto al reloj. Si se pasa la hora, te preguntará.");
         wrap: word-wrap;
     }
     HorizontalLayout {
@@ -112,9 +119,9 @@ export component Programar inherits Dialogo {
         }
         Boton {
             tipo: TipoBoton.principal;
-            texto: @tr("Programar");
+            texto: Estado.programando == Programa.cambio ? @tr("Cambiar") : @tr("Programar");
             pulsado => {
-                Estado.programar(hora.current-index, minuto.current-index * 5);
+                Estado.programar(Estado.programando, hora.current-index, minuto.current-index * 5);
                 root.cerrar();
             }
         }

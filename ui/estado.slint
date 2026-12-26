@@ -3,7 +3,11 @@
 export enum Busqueda { vacia, buscando, lista, coleccion }
 // La de siempre, la de esta descarga (la de siempre si no hay perfil) o la de un perfil
 export enum Carpeta { habitual, actual, perfil }
-export enum Descarga { espera, activa, detenida, fallida, completa }
+export enum Descarga { programada, espera, activa, detenida, fallida, completa }
+
+// Para qué se está eligiendo una hora: todo lo pendiente, lo que se acaba de
+// buscar o cambiar la que ya hay
+export enum Programa { nada, cola, nueva, cambio }
 
 export struct Opcion { nombre: string, tamano: string }
 
@@ -38,7 +42,9 @@ export struct Trabajo {
 export struct Resumen {
     texto: string,
     avance: float,
+    // Descargando, en espera o programadas
     en-curso: int,
+    programadas: int,
     por-reanudar: int,
     completas: int,
 }
@@ -153,12 +159,12 @@ export global Estado {
     // Hora de inicio en palabras; vacía si no hay ninguna o no se ha pasado
     in property <string> hora-puesta;
     in property <string> hora-perdida;
-    in-out property <bool> programando;
+    in-out property <Programa> programando;
     in property <int> hora-inicial;
     in property <int> minuto-inicial;
-    callback elegir-hora();
+    callback elegir-hora(Programa);
     pure callback decir-hora(int, int) -> string;
-    callback programar(int, int);
+    callback programar(Programa, int, int);
     callback quitar-hora();
     callback empezar-ya();
     callback descartar(string);

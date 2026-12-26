@@ -48,8 +48,8 @@ use slint::{
 };
 
 use crate::{
-    Busqueda, Carpeta, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Tema,
-    Trabajo, Ventana,
+    Busqueda, Carpeta, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Programa, Registro,
+    Resumen, Tema, Trabajo, Ventana,
 };
 use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
 use busqueda::{Hallazgo, leer_miniatura, sin_adornos};
@@ -159,7 +159,7 @@ impl App {
         al!(on_limpiar, |app| app.limpiar());
         al!(on_reintentar, |app| app.reintentar());
         al!(on_cambiar_carpeta, |app, cual| app.cambiar_carpeta(cual));
-        al!(on_descargar, |app| app.descargar());
+        al!(on_descargar, |app| app.descargar(None));
         al!(on_cambiar_formato, |app| app.cambiar_formato());
         al!(on_aplicar_perfil, |app, cual| app.aplicar_perfil(cual));
         al!(on_guardar_perfil, |app, nombre| app.guardar_perfil(&nombre));
@@ -175,14 +175,15 @@ impl App {
         al!(on_buscar_lista, |app| app.buscar_lista());
         al!(on_elegir, |app, i| app.elegir(Some(i as usize), None));
         al!(on_elegir_todos, |app, si| app.elegir(None, Some(si)));
-        al!(on_descargar_lista, |app| app.descargar_lista());
+        al!(on_descargar_lista, |app| app.descargar_lista(None));
         al!(on_cancelar, |app, id| app.cambiar_cola(|c| c.detener(&id)));
         al!(on_cancelar_todo, |app| app.cambiar_cola(Cola::detener_todo));
         al!(on_reanudar, |app, id| app.cambiar_cola(|c| c.reanudar(&id)));
         al!(on_reanudar_todo, |app| app
             .cambiar_cola(Cola::reanudar_todo));
-        al!(on_elegir_hora, |app| app.elegir_hora());
-        al!(on_programar, |app, h, m| app.programar(h as u32, m as u32));
+        al!(on_elegir_hora, |app, para| app.elegir_hora(para));
+        al!(on_programar, |app, que, h, m| app
+            .programar(que, h as u32, m as u32));
         al!(on_quitar_hora, |app| app.cambiar_cola(Cola::quitar_horario));
         al!(on_empezar_ya, |app| app.cambiar_cola(Cola::empezar));
         estado.on_decir_hora(|h, m| hora::decir(h as u32, m as u32).into());

@@ -8,7 +8,7 @@ import { Cola } from "cola.slint";
 import { Muelle } from "muelle.slint";
 import { AvisoEnlace, AvisoVersion, Detalles, NombrePerfil, OtroNombre, Novedades } from "avisos.slint";
 import { AvisoHora, Programar } from "programar.slint";
-import { Estado } from "estado.slint";
+import { Estado, Programa } from "estado.slint";
 import { Bandeja } from "bandeja.slint";
 
 export { Bandeja, Estado, Tema }
@@ -63,7 +63,7 @@ export component Ventana inherits Window {
             font-weight: 700;
         }
     }
-    if Estado.programando: Programar { }
+    if Estado.programando != Programa.nada: Programar { }
     if Estado.nombrando: NombrePerfil { }
     if Estado.renombrando >= 0: OtroNombre { }
     if Estado.ver-novedades: Novedades { }

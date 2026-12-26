@@ -138,7 +138,7 @@ export component Detalles inherits Dialogo {
 
 export component Novedades inherits Dialogo {
     property <bool> bajando: Estado.avance-version >= 0;
-    property <bool> ocupada: Estado.instalable && Estado.resumen.en-curso > 0;
+    property <bool> ocupada: Estado.instalable && Estado.resumen.en-curso > Estado.resumen.programadas;
 
     titulo: @tr("Novedades de la versión {}", Estado.version-nueva);
     // Cerrar también detiene la descarga: la app no debe reiniciarse por sorpresa.

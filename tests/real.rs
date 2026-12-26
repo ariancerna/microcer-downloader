@@ -349,6 +349,7 @@ fn duracion(archivo: &Path) -> f64 {
         .arg(archivo)
         .output()
         .unwrap();
+    assert!(salida.status.success(), "{salida:?}");
     String::from_utf8(salida.stdout)
         .unwrap()
         .trim()
