@@ -519,3 +519,12 @@ msgstr "Everything pending will wait until then, and the current downloads will 
 
 msgid "Programar"
 msgstr "Schedule"
+
+msgid "Quedará junto al video, con el mismo nombre, y el reproductor lo abrirá solo."
+msgstr "It will be next to the video, with the same name, and the player will open it by itself."
+
+msgid "El reproductor de Windows solo los muestra dentro de un MKV. Elige ese tipo de archivo o guárdalos en un .srt."
+msgstr "The Windows player only shows them inside an MKV. Choose that file type or save them in an .srt file."
+
+msgid "Actívalos con el botón de subtítulos del reproductor."
+msgstr "Turn them on with the subtitles button of the player."

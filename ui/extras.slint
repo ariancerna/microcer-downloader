@@ -128,6 +128,10 @@ export component MasOpciones inherits VerticalLayout {
             }
             if Estado.idioma > 0 && !root.recortando: FilaExtra {
                 nombre: @tr("Guardarlos");
+                // El motor de video de Windows no lee los que van dentro de un MP4 o un WebM.
+                nota: Estado.srt-aparte ? @tr("Quedará junto al video, con el mismo nombre, y el reproductor lo abrirá solo.")
+                    : Estado.contenedor != 1 ? @tr("El reproductor de Windows solo los muestra dentro de un MKV. Elige ese tipo de archivo o guárdalos en un .srt.")
+                    : @tr("Actívalos con el botón de subtítulos del reproductor.");
                 ComboBox {
                     width: root.ancho;
                     accessible-label: @tr("Guardar los subtítulos");

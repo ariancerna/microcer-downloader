@@ -111,7 +111,8 @@ export global Estado {
     // El primero de la lista es «Sin subtítulos».
     in property <[string]> idiomas;
     in-out property <int> idioma;
-    in-out property <bool> srt-aparte;
+    // Es lo que se ve en cualquier reproductor, también en el de Windows
+    in-out property <bool> srt-aparte: true;
     in-out property <bool> recortar;
     in-out property <string> desde;
     in-out property <string> hasta;
