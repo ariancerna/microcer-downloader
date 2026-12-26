@@ -126,3 +126,132 @@ fn explica_un_video_inexistente() {
     println!("{e}");
     assert_eq!(e.causa, Causa::NoDisponible);
 }
+
+/// Simula un wifi inestable: el servidor corta a mitad y luego desaparece.
+#[test]
+#[ignore = "necesita los programas reales"]
+fn sobrevive_a_un_wifi_inestable() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::process::Command;
+    use std::thread;
+    use std::time::Duration;
+
+    let destino = std::env::temp_dir().join("microcer-real-wifi");
+    let _ = fs::remove_dir_all(&destino);
+    fs::create_dir_all(&destino).unwrap();
+    let original = destino.join("original.mp4");
+    let ok = Command::new(
+        herramientas()
+            .programas()
+            .unwrap()
+            .ffmpeg
+            .join("ffmpeg.exe"),
+    )
+    .args([
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc2=s=1280x720:d=8",
+    ])
+    .args([
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+    ])
+    .arg(&original)
+    .status()
+    .unwrap()
+    .success();
+    assert!(ok);
+    let datos = fs::read(&original).unwrap();
+    let copia = datos.clone();
+
+    let escucha = TcpListener::bind("127.0.0.1:0").unwrap();
+    let direccion = escucha.local_addr().unwrap();
+    thread::spawn(move || {
+        let mut escucha = Some(escucha);
+        let mut cortes = 0;
+        loop {
+            let (mut c, _) = escucha.as_ref().unwrap().accept().unwrap();
+            let mut desde = 0;
+            let mut hay_rango = false;
+            for linea in BufReader::new(&c).lines() {
+                let Ok(linea) = linea else { break };
+                let linea = linea.to_lowercase();
+                if linea.is_empty() {
+                    break;
+                }
+                if let Some(r) = linea.strip_prefix("range: bytes=") {
+                    hay_rango = true;
+                    desde = r.split('-').next().unwrap().parse().unwrap_or(0);
+                }
+            }
+            let resto = &copia[desde..];
+            let _ = write!(
+                c,
+                "HTTP/1.1 {}\r\nContent-Type: video/mp4\r\nAccept-Ranges: bytes\r\n\
+                 Content-Range: bytes {desde}-{}/{}\r\nContent-Length: {}\r\n\
+                 Connection: close\r\n\r\n",
+                if hay_rango {
+                    "206 Partial Content"
+                } else {
+                    "200 OK"
+                },
+                copia.len() - 1,
+                copia.len(),
+                resto.len()
+            );
+            // Solo cuenta como descarga si el cliente se lleva una parte grande.
+            let tercio = copia.len() / 3;
+            if cortes < 2 && resto.len() > tercio {
+                if c.write_all(&resto[..tercio]).is_ok() {
+                    cortes += 1;
+                    drop(c);
+                    // «Se fue el wifi»: nadie responde durante unos segundos.
+                    drop(escucha.take());
+                    thread::sleep(Duration::from_secs(4));
+                    escucha = Some(TcpListener::bind(direccion).unwrap());
+                }
+            } else {
+                let _ = c.write_all(resto);
+            }
+        }
+    });
+
+    let tarea = Tarea {
+        id: "1".into(),
+        url: format!("http://{direccion}/video.mp4"),
+        titulo: "Wifi inestable".into(),
+        autor: String::new(),
+        duracion: None,
+        calidad: String::new(),
+        pedido: microcer::descarga::formatos::Pedido::Video {
+            pistas: None,
+            lado: None,
+        },
+        bytes: None,
+        destino: destino.clone(),
+    };
+    let mut esperas = 0;
+    let r = ejecutar(&tarea, None, herramientas(), &Cancelacion::nueva(), |e| {
+        if let Evento::Esperando { causa, .. } = e {
+            assert_eq!(causa, Causa::SinConexion);
+            esperas += 1;
+        }
+    });
+    let Final::Completa { archivo, .. } = r.unwrap() else {
+        panic!("debió completarse")
+    };
+    assert!(esperas > 0, "debió esperar y reintentar");
+    assert!(
+        fs::read(archivo).unwrap() == datos,
+        "el archivo final debe ser idéntico"
+    );
+    fs::remove_dir_all(destino).unwrap();
+}
