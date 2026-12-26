@@ -2528,6 +2528,8 @@ dependencies = [
 name = "microcer-downloader"
 version = "0.1.0"
 dependencies = [
+ "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "windows-sys 0.101.0",
