@@ -130,6 +130,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
     app.pintar_cola();
     app.vigilar_hora();
     app.vigilar_ventana(ventana);
+    app.vigilar_cierre(ventana);
     app.ofrecer_enlace();
     let otra = app.clone();
     thread::spawn(move || {
@@ -211,6 +212,7 @@ impl App {
         al!(on_cancelar_version, |app| app.nueva().1.cancelar());
         al!(on_posponer_version, |app| app.posponer_version());
         al!(on_abrir_registro, |app| app.abrir_registro());
+        estado.on_salir(|| drop(slint::quit_event_loop()));
         al!(on_actualizar_ytdlp, |app| app.buscar_actualizacion(true));
     }
 

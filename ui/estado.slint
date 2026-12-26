@@ -216,6 +216,9 @@ export global Estado {
     callback posponer-version();
     in property <string> aviso-registro;
     callback abrir-registro();
+    // Se quiso cerrar la ventana con descargas sin terminar
+    in-out property <bool> cerrando;
+    callback salir();
     in-out property <bool> actualiza-solo;
     // 0: ninguna, 1: Firefox, 2: archivo
     in-out property <int> cookies;

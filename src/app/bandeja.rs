@@ -2,6 +2,8 @@
 
 use std::cell::RefCell;
 
+use slint::CloseRequestResponse;
+
 use crate::Bandeja;
 
 use super::*;
@@ -44,6 +46,27 @@ impl App {
         bandeja.on_salir(|| drop(slint::quit_event_loop()));
         bandeja.show()?;
         Ok(bandeja)
+    }
+
+    /// Sin el icono, cerrar la ventana cierra la app: antes se pregunta si eso
+    /// dejaría descargas sin terminar.
+    pub(super) fn vigilar_cierre(self: &Arc<Self>, ventana: &Ventana) {
+        let app = self.clone();
+        ventana.window().on_close_requested(move || {
+            let con_icono = BANDEJA.with_borrow(Option::is_some);
+            let Some(ventana) = app.ventana.upgrade().filter(|_| !con_icono) else {
+                return CloseRequestResponse::HideWindow;
+            };
+            let e = ventana.global::<Estado>();
+            // Quien insiste con la X ya ha decidido.
+            if e.get_cerrando() || e.get_resumen().en_curso == 0 {
+                return CloseRequestResponse::HideWindow;
+            }
+            e.set_cerrando(true);
+            // Se pudo cerrar desde la barra de tareas, con la ventana minimizada.
+            app.mostrar_ventana();
+            CloseRequestResponse::KeepWindowShown
+        });
     }
 
     /// Trae la ventana al frente, esté oculta, minimizada o detrás de otras.

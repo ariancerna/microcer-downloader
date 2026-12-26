@@ -307,3 +307,36 @@ export component OtroNombre inherits Dialogo {
         }
     }
 }
+
+export component Cierre inherits Dialogo {
+    property <bool> bajando: Estado.resumen.en-curso > Estado.resumen.programadas;
+
+    titulo: @tr("¿Cerrar la app?");
+    alto: 230px;
+    cerrar => { Estado.cerrando = false; }
+    Text {
+        text: root.bajando ? @tr("Tus descargas se detendrán. Al volver a abrir la app podrás continuarlas donde quedaron.")
+            : @tr("Las descargas programadas no empezarán si la app está cerrada a esa hora.");
+        color: Tema.tinta;
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    Nota {
+        vertical-stretch: 1;
+        text: @tr("Para que sigan sin la ventana, activa «Seguir abierta al cerrar la ventana» en Ajustes.");
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Boton {
+            texto: @tr("Cerrar la app");
+            pulsado => { Estado.salir(); }
+        }
+        Boton {
+            tipo: TipoBoton.principal;
+            texto: @tr("Dejarla abierta");
+            pulsado => { root.cerrar(); }
+        }
+    }
+}
