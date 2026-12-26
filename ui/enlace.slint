@@ -27,7 +27,7 @@ export component CampoEnlace inherits Rectangle {
     Rectangle {
         background: Tema.superficie;
         border-width: 3px;
-        border-color: entrada.has-focus ? Tema.marca : Tema.tinta;
+        border-color: entrada.has-focus ? Tema.marca-trazo : Tema.tinta;
         border-radius: 16px;
         border-top-right-radius: root.esquina;
         clip: true;
@@ -41,7 +41,7 @@ export component CampoEnlace inherits Rectangle {
             viewbox-width: 22;
             viewbox-height: 22;
             commands: "M 0 0 L 22 0 L 22 22 L 6 22 Q 0 22 0 16 Z";
-            fill: Tema.marca;
+            fill: Tema.marca-trazo;
         }
 
         HorizontalLayout {

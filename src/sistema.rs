@@ -5,11 +5,12 @@ use std::os::windows::ffi::OsStrExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::ptr::null;
+use std::ptr::{null, null_mut};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_INFO, NIF_TIP, NIIF_LARGE_ICON, NIIF_RESPECT_QUIET_TIME, NIIF_USER, NIM_ADD,
@@ -55,6 +56,27 @@ pub fn es_unica(titulo: &str) -> bool {
         }
     }
     false
+}
+
+/// Si Windows muestra las apps con colores oscuros.
+pub fn usa_colores_oscuros() -> bool {
+    let clave = ancha(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+    let valor = ancha("AppsUseLightTheme");
+    let mut claros = 1u32;
+    let mut bytes = size_of::<u32>() as u32;
+    // SAFETY: los textos terminan en cero y `claros` tiene los bytes indicados.
+    let error = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            clave.as_ptr(),
+            valor.as_ptr(),
+            RRF_RT_REG_DWORD,
+            null_mut(),
+            (&raw mut claros).cast(),
+            &mut bytes,
+        )
+    };
+    error == 0 && claros == 0
 }
 
 /// Texto que el usuario tiene copiado.
