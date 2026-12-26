@@ -44,6 +44,17 @@ impl App {
         Some(calidad)
     }
 
+    /// Elige música o video. Si el resultado solo trae uno de los dos, es ese.
+    pub(super) fn poner_musica(&self, e: &Estado, musica: bool) {
+        let (sin_imagen, sin_sonido) = match &self.busqueda().video {
+            Some(v) => (sin_imagen(&v.formatos), sin_sonido(&v.formatos)),
+            None => (false, false),
+        };
+        e.set_sin_imagen(sin_imagen);
+        e.set_sin_sonido(sin_sonido);
+        e.set_musica(sin_imagen || (musica && !sin_sonido));
+    }
+
     /// Muestra las calidades del tipo de archivo elegido. Con un resultado
     /// nuevo se propone la habitual; si no, se conserva la que estaba marcada.
     pub(super) fn mostrar_formatos(&self, e: &Estado, nuevo: bool) {

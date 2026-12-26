@@ -114,7 +114,7 @@ impl App {
             let e = v.global::<Estado>();
             e.set_ofrece_lista(app.busqueda().lista_completa.is_some());
             app.mostrar_formatos(&e, true);
-            e.set_musica(app.ajustes().musica);
+            app.poner_musica(&e, app.ajustes().musica);
             app.mostrar_perfiles(&e);
             let detalle: Vec<_> = [video.autor, video.sitio]
                 .into_iter()
@@ -175,7 +175,7 @@ impl App {
                 })
                 .collect();
             app.mostrar_formatos(&e, true);
-            e.set_musica(app.ajustes().musica);
+            app.poner_musica(&e, app.ajustes().musica);
             app.mostrar_perfiles(&e);
             app.nombrar_lista(&e);
             e.set_elegidos(videos.len() as i32);

@@ -564,3 +564,9 @@ msgstr "Rename"
 
 msgid "Ya hay otro con ese nombre."
 msgstr "There is already another one with that name."
+
+msgid "Este enlace solo tiene audio"
+msgstr "This link only has audio"
+
+msgid "Este video no tiene sonido"
+msgstr "This video has no sound"

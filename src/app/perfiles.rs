@@ -120,7 +120,7 @@ impl App {
         };
         let puesto = self.llevar(perfil, &e);
         self.busqueda().carpeta.clone_from(&perfil.carpeta);
-        e.set_musica(puesto.musica);
+        self.poner_musica(&e, puesto.musica);
         if puesto.musica {
             e.set_sonido(puesto.tipo);
         } else {

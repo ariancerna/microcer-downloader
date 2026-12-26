@@ -299,6 +299,16 @@ pub fn voces(formatos: &[Formato]) -> Voces {
     }
 }
 
+/// Solo música, como en SoundCloud.
+pub fn sin_imagen(formatos: &[Formato]) -> bool {
+    !formatos.is_empty() && !formatos.iter().any(Formato::es_video)
+}
+
+/// El sitio asegura que ninguna pista suena. Si no lo dice, no se da por hecho.
+pub fn sin_sonido(formatos: &[Formato]) -> bool {
+    !formatos.is_empty() && !formatos.iter().any(|f| Formato::tiene(&f.acodec))
+}
+
 /// Tipos de archivo que se pueden crear sin reconvertir el video.
 pub fn contenedores(formatos: &[Formato]) -> Vec<Contenedor> {
     let sirve = |c: &Contenedor| match c {
@@ -768,6 +778,21 @@ mod pruebas {
         );
         assert_eq!(c.len(), 1);
         assert_eq!(c[0].pedido.partes(), 1);
+    }
+
+    #[test]
+    fn reconoce_lo_que_no_tiene_imagen_o_sonido() {
+        let (imagen, musica) = (video("1", 640, 640, "avc1", 1.0), audio("2", "m4a", 1.0));
+        let sin_decir = Formato {
+            format_id: "0".into(),
+            ..Default::default()
+        };
+        let de = |f: &[Formato]| (sin_imagen(f), sin_sonido(f));
+        assert_eq!(de(&[imagen.clone(), musica.clone()]), (false, false));
+        assert_eq!(de(&[musica]), (true, false));
+        assert_eq!(de(std::slice::from_ref(&imagen)), (false, true));
+        assert_eq!(de(&[imagen, sin_decir]), (false, false));
+        assert_eq!(de(&[]), (false, false));
     }
 
     #[test]
