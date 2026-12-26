@@ -69,6 +69,10 @@ export global Estado {
     // Enlace copiado que se ofrece buscar; vacío si no hay ninguno
     in-out property <string> copiado;
     callback buscar(string);
+    callback pegar();
+    // Archivo de texto con enlaces, elegido o arrastrado a la ventana
+    callback abrir-enlaces();
+    in property <bool> soltando;
     callback limpiar();
     callback reintentar();
 
@@ -76,6 +80,9 @@ export global Estado {
     in property <bool> ofrece-lista;
     in property <string> lista-titulo;
     in property <string> lista-detalle;
+    // Enlaces sueltos en vez de una lista, y lo que no se pudo usar
+    in property <bool> varios;
+    in property <string> lista-avisos;
     in property <[Elemento]> lista;
     in property <int> elegidos;
     callback buscar-lista();

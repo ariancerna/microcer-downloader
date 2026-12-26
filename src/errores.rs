@@ -25,6 +25,8 @@ pub enum Causa {
     Protegido,
     EnlaceNoValido,
     SitioNoCompatible,
+    /// El archivo no es de texto o no trae ningún enlace.
+    SinEnlaces,
     ListaVacia,
     FormatoNoDisponible,
     DiscoLleno,
@@ -210,6 +212,13 @@ impl Causa {
                 tr!(
                     "Abre el video y copia su dirección, no la de la portada o el perfil. También puede que el sitio no sea compatible.",
                     "Open the video and copy its address, not the home page or profile. The site may also be unsupported."
+                ),
+            ),
+            Self::SinEnlaces => (
+                tr!("No se encontró ningún enlace", "No links were found"),
+                tr!(
+                    "Usa un archivo de texto (.txt) con un enlace en cada línea.",
+                    "Use a text file (.txt) with one link per line."
                 ),
             ),
             Self::ListaVacia => (

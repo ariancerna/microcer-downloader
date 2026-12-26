@@ -53,6 +53,20 @@ impl App {
                     }
                 }
                 winit::event::WindowEvent::ThemeChanged(_) => {}
+                winit::event::WindowEvent::HoveredFile(_) => {
+                    app.pintar(|_, v| v.global::<Estado>().set_soltando(true));
+                    return EventResult::Propagate;
+                }
+                winit::event::WindowEvent::HoveredFileCancelled => {
+                    app.pintar(|_, v| v.global::<Estado>().set_soltando(false));
+                    return EventResult::Propagate;
+                }
+                winit::event::WindowEvent::DroppedFile(ruta) => {
+                    app.pintar(|_, v| v.global::<Estado>().set_soltando(false));
+                    let (app, ruta) = (app.clone(), ruta.clone());
+                    thread::spawn(move || app.abrir_enlaces(&ruta));
+                    return EventResult::Propagate;
+                }
                 _ => return EventResult::Propagate,
             }
             // Windows devuelve la barra de título a sus colores con algunos cambios.

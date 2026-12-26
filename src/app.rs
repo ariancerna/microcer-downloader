@@ -28,6 +28,7 @@ use microcer::descarga::info::{self, Hallado, Lista, Video};
 use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::{self, Eleccion};
 use microcer::descarga::tarea::{self, Entorno, Evento, Final, Tarea, nombre_archivo};
+use microcer::enlaces::{self, Leidos};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas};
 use microcer::historial::{Entrada, Historial};
@@ -47,7 +48,7 @@ use crate::{
     Ventana,
 };
 use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
-use busqueda::{Hallazgo, leer_miniatura};
+use busqueda::{Hallazgo, leer_miniatura, sin_adornos};
 use formatos::nombre_calidad;
 use versiones::hay_version;
 
@@ -137,6 +138,8 @@ impl App {
             }};
         }
         al!(on_buscar, |app, enlace| app.buscar(enlace.to_string()));
+        al!(on_pegar, |app| app.pegar());
+        al!(on_abrir_enlaces, |app| app.elegir_archivo_de_enlaces());
         al!(on_limpiar, |app| app.limpiar());
         al!(on_reintentar, |app| app.reintentar());
         al!(on_cambiar_carpeta, |app| app.cambiar_carpeta());

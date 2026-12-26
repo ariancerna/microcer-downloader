@@ -63,10 +63,10 @@ impl App {
         let subtitulos = self.subtitulos_elegidos(&e);
         let ahora = chrono::Utc::now().timestamp_millis();
         // Cada lista queda en su propia carpeta, que se crea al empezar.
-        let destino = self
-            .ajustes()
-            .carpeta
-            .join(nombre_archivo(&lista.titulo, 60));
+        let mut destino = self.ajustes().carpeta.clone();
+        if self.busqueda().varios.is_none() {
+            destino.push(nombre_archivo(&lista.titulo, 60));
+        }
         let tareas: Vec<_> = lista
             .videos
             .into_iter()
@@ -185,6 +185,13 @@ impl App {
     }
 
     pub(super) fn mostrar_evento(self: &Arc<Self>, id: &str, evento: Evento) {
+        if let Evento::Datos(datos) = evento {
+            let completa = self.cola().completar(id, datos);
+            if let Some(tarea) = completa {
+                self.guardar_miniatura(&tarea);
+            }
+            return self.pintar_cola();
+        }
         let (avance, medida) = match &evento {
             Evento::Uniendo | Evento::Convirtiendo => (Some(1.0), false),
             Evento::Esperando { .. } => (None, true),
@@ -202,8 +209,13 @@ impl App {
         self.pintar_cola();
     }
 
-    pub(super) fn terminar(self: &Arc<Self>, tarea: Tarea, resultado: Resultado<Final>) {
+    pub(super) fn terminar(self: &Arc<Self>, mut tarea: Tarea, resultado: Resultado<Final>) {
         let id = tarea.id.clone();
+        // El título pudo llegar durante la descarga.
+        if let Some(t) = self.cola().trabajos().iter().find(|t| t.tarea.id == id) {
+            tarea.titulo.clone_from(&t.tarea.titulo);
+            tarea.autor.clone_from(&t.tarea.autor);
+        }
         let titulo = tarea.titulo.clone();
         match resultado {
             Ok(Final::Completa {
@@ -313,7 +325,7 @@ impl App {
 pub(super) fn fila_de_cola(t: &cola::Trabajo) -> Trabajo {
     Trabajo {
         id: t.tarea.id.as_str().into(),
-        titulo: t.tarea.titulo.as_str().into(),
+        titulo: sin_adornos(&t.tarea.titulo).into(),
         calidad: t.tarea.calidad.as_str().into(),
         detalle: t.vista.detalle.leer().into(),
         tecnico: t.vista.tecnico.leer().into(),
@@ -331,7 +343,7 @@ pub(super) fn fila_de_cola(t: &cola::Trabajo) -> Trabajo {
 
 pub(super) fn describir(evento: &Evento) -> String {
     let fijo = match evento {
-        Evento::Preparando => tr!("Conectando…", "Connecting…"),
+        Evento::Preparando | Evento::Datos(_) => tr!("Conectando…", "Connecting…"),
         Evento::Recortando => tr!(
             "Descargando la parte elegida…",
             "Downloading the chosen part…"
