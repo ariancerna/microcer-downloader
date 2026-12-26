@@ -1,0 +1,71 @@
+//! Preferencias del usuario.
+
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+use crate::descarga::formatos::{Calidad, Pedido};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Ajustes {
+    pub carpeta: PathBuf,
+    pub musica: bool,
+    /// Calidad de video que se propone; si no existe, la inmediata inferior.
+    pub altura: u32,
+    pub kbps: u32,
+    pub abrir_carpeta: bool,
+    pub actualizar_ytdlp: bool,
+}
+
+impl Default for Ajustes {
+    fn default() -> Self {
+        Self {
+            carpeta: dirs::download_dir()
+                .or_else(dirs::home_dir)
+                .unwrap_or_default(),
+            musica: false,
+            altura: 1080,
+            kbps: 192,
+            abrir_carpeta: false,
+            actualizar_ytdlp: true,
+        }
+    }
+}
+
+impl Ajustes {
+    /// Posición de la calidad preferida dentro de una lista de mayor a menor.
+    pub fn elegir(&self, calidades: &[Calidad]) -> usize {
+        calidades
+            .iter()
+            .position(|c| match c.pedido {
+                Pedido::Audio { kbps } => kbps <= self.kbps,
+                Pedido::Video { .. } => c.altura <= self.altura,
+            })
+            .unwrap_or(calidades.len().saturating_sub(1))
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::descarga::formatos::calidades_mp3;
+
+    #[test]
+    fn propone_la_calidad_preferida_o_la_mas_cercana() {
+        let video = |altura| Calidad {
+            nombre: String::new(),
+            altura,
+            bytes: None,
+            pedido: Pedido::Video {
+                pistas: None,
+                lado: None,
+            },
+        };
+        let a = Ajustes::default();
+        assert_eq!(a.elegir(&[video(2160), video(1080), video(720)]), 1);
+        assert_eq!(a.elegir(&[video(2160), video(720)]), 1);
+        assert_eq!(a.elegir(&[video(2160), video(1440)]), 1);
+        assert_eq!(a.elegir(&calidades_mp3(None)), 1);
+    }
+}
