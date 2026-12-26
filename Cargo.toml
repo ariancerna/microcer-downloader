@@ -1,6 +1,6 @@
 [package]
 name = "microcer-downloader"
-version = "1.2.1"
+version = "1.2.2"
 edition = "2024"
 description = "Descarga videos y música en Windows, sin complicaciones"
 authors = ["Arian Cerna"]

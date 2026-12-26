@@ -1,0 +1,8 @@
+The app copes better with the unexpected.
+
+- If you close the window with unfinished downloads, the app asks first.
+- A live stream among several links no longer keeps recording without end.
+- The history, the queue and the settings are not lost if another program is using the file.
+- If your antivirus removes part of yt-dlp, the app repairs it by itself.
+- It uses the Windows proxy and adapts to antivirus programs and school or work networks that inspect connections.
+- Downloads work in folders with long paths.
