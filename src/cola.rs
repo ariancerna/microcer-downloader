@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use crate::almacen;
 use crate::descarga::info::servidor;
 use crate::descarga::tarea::{Datos, Tarea};
+use crate::horario::{Horario, MARGEN};
 use crate::idioma::Frase;
 use crate::proceso::Cancelacion;
 use crate::tr;
@@ -37,6 +38,8 @@ pub struct Trabajo {
     /// Consulta previa del video; solo sirve para el primer intento.
     json: Option<String>,
     cancelacion: Cancelacion,
+    /// Se detuvo solo para esperar la hora elegida.
+    continuar: bool,
 }
 
 /// Una descarga lista para empezar.
@@ -49,6 +52,8 @@ pub struct Arranque {
 pub struct Cola {
     ruta: PathBuf,
     trabajos: Vec<Trabajo>,
+    horario: Horario,
+    ruta_horario: PathBuf,
 }
 
 impl Trabajo {
@@ -60,6 +65,7 @@ impl Trabajo {
             archivo: None,
             json,
             cancelacion: Cancelacion::nueva(),
+            continuar: false,
         };
         trabajo.pasar_a(estado);
         trabajo
@@ -90,14 +96,104 @@ impl Trabajo {
 }
 
 impl Cola {
-    /// Recupera lo que quedó sin terminar; nada arranca sin que se pida.
-    pub fn abrir(datos: &Path) -> Self {
+    /// Recupera lo que quedó sin terminar; nada arranca sin que se pida, salvo
+    /// que se haya elegido una hora y todavía no llegue.
+    pub fn abrir(datos: &Path, ahora: i64) -> Self {
         let ruta = datos.join("pendientes.json");
-        let trabajos = almacen::leer::<Vec<Tarea>>(&ruta)
+        let ruta_horario = datos.join("horario.json");
+        let tareas: Vec<Tarea> = almacen::leer(&ruta);
+        let horario = match almacen::leer::<Option<i64>>(&ruta_horario) {
+            Some(_) if tareas.is_empty() => Horario::Libre,
+            Some(inicio) if ahora < inicio => Horario::Espera(inicio),
+            Some(inicio) => Horario::Perdida(inicio),
+            None => Horario::Libre,
+        };
+        let estado = match horario {
+            Horario::Espera(_) => Estado::EnEspera,
+            _ => Estado::Detenida,
+        };
+        let trabajos = tareas
             .into_iter()
-            .map(|t| Trabajo::nuevo(t, None, Estado::Detenida))
+            .map(|t| Trabajo::nuevo(t, None, estado))
             .collect();
-        Self { ruta, trabajos }
+        Self {
+            ruta,
+            trabajos,
+            horario,
+            ruta_horario,
+        }
+    }
+
+    pub fn horario(&self) -> Horario {
+        self.horario
+    }
+
+    /// Deja todo lo pendiente para una hora. Lo que se está descargando se
+    /// detiene y continúa entonces.
+    pub fn programar(&mut self, inicio: i64) {
+        self.cambiar_horario(Horario::Espera(inicio));
+        for t in &mut self.trabajos {
+            if t.se_puede_reanudar() {
+                t.pasar_a(Estado::EnEspera);
+            } else if t.estado == Estado::Activa {
+                t.continuar = true;
+                t.cancelacion.cancelar();
+            }
+        }
+    }
+
+    /// Olvida la hora sin empezar: lo pendiente queda detenido.
+    pub fn quitar_horario(&mut self) {
+        self.frenar();
+        self.cambiar_horario(Horario::Libre);
+    }
+
+    /// Empieza sin esperar la hora, o aunque ya haya pasado.
+    pub fn empezar(&mut self) {
+        if matches!(self.horario, Horario::Perdida(_)) {
+            self.reanudar_todo();
+        }
+        self.cambiar_horario(Horario::Libre);
+    }
+
+    /// Compara la hora elegida con el reloj. `true` si se acaba de pasar.
+    pub fn mirar_reloj(&mut self, ahora: i64) -> bool {
+        let Horario::Espera(inicio) = self.horario else {
+            return false;
+        };
+        if ahora < inicio {
+            return false;
+        }
+        if ahora - inicio <= MARGEN {
+            self.cambiar_horario(Horario::Libre);
+            return false;
+        }
+        self.frenar();
+        self.cambiar_horario(Horario::Perdida(inicio));
+        true
+    }
+
+    fn cambiar_horario(&mut self, nuevo: Horario) {
+        if self.horario == nuevo {
+            return;
+        }
+        self.horario = nuevo;
+        let inicio = match nuevo {
+            Horario::Libre => None,
+            Horario::Espera(inicio) | Horario::Perdida(inicio) => Some(inicio),
+        };
+        // Si no se puede guardar, vale igual mientras la app siga abierta.
+        let _ = almacen::guardar(&self.ruta_horario, &inicio);
+    }
+
+    /// Detiene lo que espera y evita que continúe lo que se está deteniendo.
+    fn frenar(&mut self) {
+        for t in &mut self.trabajos {
+            t.continuar = false;
+            if t.estado == Estado::EnEspera {
+                t.pasar_a(Estado::Detenida);
+            }
+        }
     }
 
     pub fn trabajos(&self) -> &[Trabajo] {
@@ -119,6 +215,12 @@ impl Cola {
 
     /// Toma, en orden, las descargas que caben sin pasar de `maximo` a la vez.
     pub fn tomar(&mut self, maximo: usize) -> Vec<Arranque> {
+        if matches!(self.horario, Horario::Espera(_)) {
+            if self.cuantos(Estado::EnEspera) + self.cuantos(Estado::Activa) == 0 {
+                self.cambiar_horario(Horario::Libre);
+            }
+            return Vec::new();
+        }
         let libres = maximo.saturating_sub(self.cuantos(Estado::Activa));
         self.trabajos
             .iter_mut()
@@ -140,7 +242,10 @@ impl Cola {
     pub fn detener(&mut self, id: &str) {
         if let Some(t) = self.buscar(id) {
             match t.estado {
-                Estado::Activa => t.cancelacion.cancelar(),
+                Estado::Activa => {
+                    t.continuar = false;
+                    t.cancelacion.cancelar();
+                }
                 Estado::EnEspera => t.pasar_a(Estado::Detenida),
                 _ => {}
             }
@@ -149,11 +254,7 @@ impl Cola {
 
     pub fn detener_todo(&mut self) {
         // Primero las que esperan, para que no ocupen el lugar de las activas.
-        for t in &mut self.trabajos {
-            if t.estado == Estado::EnEspera {
-                t.pasar_a(Estado::Detenida);
-            }
-        }
+        self.quitar_horario();
         for t in &self.trabajos {
             if t.estado == Estado::Activa {
                 t.cancelacion.cancelar();
@@ -183,6 +284,9 @@ impl Cola {
     }
 
     pub fn reanudar_todo(&mut self) {
+        if matches!(self.horario, Horario::Perdida(_)) {
+            self.cambiar_horario(Horario::Libre);
+        }
         for t in &mut self.trabajos {
             if t.se_puede_reanudar() {
                 t.pasar_a(Estado::EnEspera);
@@ -209,7 +313,8 @@ impl Cola {
     pub fn terminar(&mut self, id: &str, estado: Estado, archivo: Option<PathBuf>) {
         if let Some(t) = self.buscar(id) {
             t.archivo = archivo;
-            t.pasar_a(estado);
+            let continuar = std::mem::take(&mut t.continuar) && estado == Estado::Detenida;
+            t.pasar_a(if continuar { Estado::EnEspera } else { estado });
         }
         self.guardar();
     }
@@ -281,7 +386,7 @@ mod pruebas {
         let datos =
             std::env::temp_dir().join(format!("microcer-cola-{nombre}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&datos);
-        let mut cola = Cola::abrir(&datos);
+        let mut cola = Cola::abrir(&datos, 0);
         cola.agregar(["a", "b", "c", "d"].map(tarea));
         (cola, datos)
     }
@@ -326,7 +431,7 @@ mod pruebas {
         c.terminar("a", Estado::Completa, None);
         assert!(c.quitar("b").is_none(), "una activa no se puede quitar");
         c.quitar("d");
-        let otra = Cola::abrir(&datos);
+        let otra = Cola::abrir(&datos, 0);
         let titulos: Vec<_> = otra.trabajos().iter().map(|t| &t.tarea.id).collect();
         assert_eq!(titulos, ["b", "c"]);
         assert_eq!(otra.cuantos(Estado::Detenida), 2);
@@ -349,6 +454,76 @@ mod pruebas {
         assert_eq!(c.pausar_sitio("https://youtube.com/watch?v=1", &motivo), 2);
         assert_eq!(c.trabajos()[2].estado, Estado::EnEspera);
         assert_eq!(c.trabajos()[3].vista.detalle.leer(), "En pausa");
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn nada_empieza_hasta_la_hora() {
+        let (mut c, datos) = cola("hora");
+        let activas = c.tomar(1);
+        c.programar(1000);
+        assert!(activas[0].cancelacion.cancelada());
+        assert!(c.tomar(4).is_empty());
+        c.terminar("a", Estado::Detenida, None);
+        assert_eq!(c.cuantos(Estado::EnEspera), 4, "la activa también continúa");
+        // La que se cancela mientras espera ya no empieza.
+        c.detener("b");
+        assert!(!c.mirar_reloj(999));
+        assert!(c.tomar(4).is_empty());
+        assert!(!c.mirar_reloj(1010));
+        assert_eq!(c.horario(), Horario::Libre);
+        assert_eq!(ids(&c.tomar(4)), ["a", "c", "d"]);
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn con_mucho_retraso_pregunta_antes_de_empezar() {
+        let (mut c, datos) = cola("retraso");
+        c.programar(1000);
+        assert!(c.mirar_reloj(1001 + MARGEN));
+        assert_eq!(c.horario(), Horario::Perdida(1000));
+        assert!(c.tomar(4).is_empty());
+        // Una descarga nueva no tiene que esperar la respuesta.
+        c.agregar([tarea("e")]);
+        assert_eq!(ids(&c.tomar(1)), ["e"]);
+        c.empezar();
+        assert_eq!(c.horario(), Horario::Libre);
+        assert_eq!(ids(&c.tomar(5)), ["a", "b", "c", "d"]);
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn recuerda_la_hora_al_volver_a_abrir() {
+        let (mut c, datos) = cola("reabrir");
+        c.programar(1000);
+        let mut antes = Cola::abrir(&datos, 500);
+        assert_eq!(antes.horario(), Horario::Espera(1000));
+        assert_eq!(antes.cuantos(Estado::EnEspera), 4);
+        assert!(antes.tomar(4).is_empty());
+        let mut despues = Cola::abrir(&datos, 1001);
+        assert_eq!(despues.horario(), Horario::Perdida(1000));
+        assert_eq!(despues.cuantos(Estado::Detenida), 4);
+        despues.quitar_horario();
+        assert_eq!(Cola::abrir(&datos, 1002).horario(), Horario::Libre);
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn pausar_todo_olvida_la_hora() {
+        let (mut c, datos) = cola("pausar");
+        c.tomar(1);
+        c.programar(1000);
+        c.detener_todo();
+        c.terminar("a", Estado::Detenida, None);
+        assert_eq!(c.horario(), Horario::Libre);
+        assert_eq!(c.cuantos(Estado::Detenida), 4);
+        // Sin nada que esperar, la hora tampoco sirve.
+        c.programar(1000);
+        for id in ["a", "b", "c", "d"] {
+            c.detener(id);
+        }
+        c.tomar(4);
+        assert_eq!(c.horario(), Horario::Libre);
         std::fs::remove_dir_all(datos).unwrap();
     }
 }

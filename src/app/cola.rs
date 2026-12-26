@@ -166,9 +166,25 @@ impl App {
     /// Lleva la cola a la pantalla tocando solo las filas que cambiaron.
     pub(super) fn pintar_cola(self: &Arc<Self>) {
         self.pintar(|app, v| {
-            let filas: Vec<Trabajo> = app.cola().trabajos().iter().map(fila_de_cola).collect();
             let e = v.global::<Estado>();
-            let resumen = resumen(&filas);
+            let (filas, resumen): (Vec<Trabajo>, _) = {
+                let cola = app.cola();
+                let ahora = chrono::Local::now();
+                let (espera, perdida) = match cola.horario() {
+                    Horario::Libre => (String::new(), String::new()),
+                    Horario::Espera(m) => (horario::cuando(m, ahora), String::new()),
+                    Horario::Perdida(m) => (String::new(), horario::cuando(m, ahora)),
+                };
+                let filas: Vec<Trabajo> = cola
+                    .trabajos()
+                    .iter()
+                    .map(|t| fila_de_cola(t, &espera))
+                    .collect();
+                let resumen = resumen(&filas, !espera.is_empty());
+                e.set_hora_puesta(espera.into());
+                e.set_hora_perdida(perdida.into());
+                (filas, resumen)
+            };
             bandeja::mostrar_resumen(&resumen);
             e.set_resumen(resumen);
             let actual = e.get_cola();
@@ -324,12 +340,18 @@ impl App {
     }
 }
 
-pub(super) fn fila_de_cola(t: &cola::Trabajo) -> Trabajo {
+/// `hora` es cuándo empieza la cola, o nada si no espera ninguna hora.
+fn fila_de_cola(t: &cola::Trabajo, hora: &str) -> Trabajo {
+    let detalle = if t.estado == cola::Estado::EnEspera && !hora.is_empty() {
+        trf!("Empezará {hora}", "Will start {hora}")
+    } else {
+        t.vista.detalle.leer()
+    };
     Trabajo {
         id: t.tarea.id.as_str().into(),
         titulo: sin_adornos(&t.tarea.titulo).into(),
         calidad: t.tarea.calidad.as_str().into(),
-        detalle: t.vista.detalle.leer().into(),
+        detalle: detalle.into(),
         tecnico: t.vista.tecnico.leer().into(),
         avance: t.vista.avance,
         medida: t.vista.medida,
@@ -390,7 +412,7 @@ pub(super) fn describir(evento: &Evento) -> String {
     fijo.to_owned()
 }
 
-fn resumen(filas: &[Trabajo]) -> Resumen {
+fn resumen(filas: &[Trabajo], programada: bool) -> Resumen {
     let contar = |estado| filas.iter().filter(|f| f.estado == estado).count();
     let activas = contar(Descarga::Activa);
     let en_espera = contar(Descarga::Espera);
@@ -398,7 +420,14 @@ fn resumen(filas: &[Trabajo]) -> Resumen {
     let completas = contar(Descarga::Completa);
     let partes: Vec<String> = [
         (activas, tr!("descargando", "downloading")),
-        (en_espera, tr!("en espera", "waiting")),
+        (
+            en_espera,
+            match (programada, en_espera) {
+                (false, _) => tr!("en espera", "waiting"),
+                (true, 1) => tr!("programada", "scheduled"),
+                (true, _) => tr!("programadas", "scheduled"),
+            },
+        ),
         (
             contar(Descarga::Detenida),
             tr!("por continuar", "to resume"),

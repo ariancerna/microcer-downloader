@@ -4,7 +4,7 @@ import { Boton, TipoBoton, Superficie, Titulo, Nota, BarraAvance } from "compone
 import { Estado, Carpeta } from "estado.slint";
 
 // Franja bajo la cabecera: ofrece algo sin interrumpir.
-component Franja inherits Rectangle {
+export component Franja inherits Rectangle {
     in property <string> motivo;
     in property <string> dato;
     in property <string> accion;
@@ -73,7 +73,7 @@ export component AvisoVersion inherits Franja {
     aceptar => { Estado.ver-novedades = true; }
 }
 
-component Dialogo inherits Rectangle {
+export component Dialogo inherits Rectangle {
     in property <string> titulo;
     in property <length> alto: 420px;
     // Falso si dentro hay un campo que debe recibir el teclado

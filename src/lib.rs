@@ -10,6 +10,7 @@ pub mod enlaces;
 pub mod errores;
 pub mod herramientas;
 pub mod historial;
+pub mod horario;
 pub mod idioma;
 pub mod perfiles;
 pub mod proceso;

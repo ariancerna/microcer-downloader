@@ -1,0 +1,122 @@
+import { ComboBox } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Superficie, Nota } from "componentes.slint";
+import { Dialogo, Franja } from "avisos.slint";
+import { Estado } from "estado.slint";
+
+// Hora puesta, encima de la cola.
+export component HoraPuesta inherits Superficie {
+    vertical-stretch: 0;
+    background: Tema.marca-clara;
+    HorizontalLayout {
+        padding: 14px;
+        padding-left: 20px;
+        padding-right: 16px;
+        spacing: 8px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 3px;
+            Text {
+                text: @tr("La cola empezará {}", Estado.hora-puesta);
+                color: Tema.tinta;
+                font-size: 15px;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Nota {
+                text: Estado.usa-bandeja ? @tr("Deja el equipo encendido y sin suspender. Puedes cerrar la ventana.")
+                    : @tr("Deja el equipo encendido y sin suspender, y la app abierta.");
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                Boton {
+                    tipo: TipoBoton.texto;
+                    texto: @tr("Quitar hora");
+                    pulsado => { Estado.quitar-hora(); }
+                }
+                Boton {
+                    texto: @tr("Cambiar");
+                    pulsado => { Estado.elegir-hora(); }
+                }
+                Boton {
+                    tipo: TipoBoton.principal;
+                    texto: @tr("Empezar ya");
+                    pulsado => { Estado.empezar-ya(); }
+                }
+            }
+        }
+    }
+}
+
+export component AvisoHora inherits Franja {
+    motivo: @tr("La cola no empezó a su hora:");
+    dato: @tr("debía empezar {}", Estado.hora-perdida);
+    accion: @tr("Empezar ya");
+    posponer => { Estado.quitar-hora(); }
+    aceptar => {
+        Estado.empezar-ya();
+        Estado.pagina = 1;
+    }
+}
+
+export component Programar inherits Dialogo {
+    titulo: @tr("Programar la cola");
+    alto: 296px;
+    cerrar => { Estado.programando = false; }
+    HorizontalLayout {
+        alignment: start;
+        spacing: 8px;
+        hora := ComboBox {
+            width: 90px;
+            accessible-label: @tr("Hora");
+            model: ["00", "01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11",
+                "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23"];
+            current-index: Estado.hora-inicial;
+        }
+        Text {
+            text: ":";
+            color: Tema.tinta;
+            font-size: 18px;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        minuto := ComboBox {
+            width: 90px;
+            accessible-label: @tr("Minutos");
+            model: ["00", "05", "10", "15", "20", "25", "30", "35", "40", "45", "50", "55"];
+            current-index: Estado.minuto-inicial / 5;
+        }
+    }
+    Text {
+        text: @tr("Empezará {}", Estado.decir-hora(hora.current-index, minuto.current-index * 5));
+        color: Tema.tinta;
+        font-size: 15px;
+        font-weight: 700;
+    }
+    Nota {
+        vertical-stretch: 1;
+        text: @tr("Todo lo pendiente esperará a esa hora, y lo que se esté descargando se detendrá y continuará entonces.\nEl equipo debe estar encendido y sin suspender, y la app, abierta o junto al reloj. Si se pasa la hora, te preguntará.");
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Boton {
+            texto: @tr("Cancelar");
+            pulsado => { root.cerrar(); }
+        }
+        Boton {
+            tipo: TipoBoton.principal;
+            texto: @tr("Programar");
+            pulsado => {
+                Estado.programar(hora.current-index, minuto.current-index * 5);
+                root.cerrar();
+            }
+        }
+    }
+}

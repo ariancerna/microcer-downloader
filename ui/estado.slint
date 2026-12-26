@@ -142,6 +142,17 @@ export global Estado {
     callback cancelar-todo();
     callback reanudar(string);
     callback reanudar-todo();
+    // Hora de inicio en palabras; vacía si no hay ninguna o no se ha pasado
+    in property <string> hora-puesta;
+    in property <string> hora-perdida;
+    in-out property <bool> programando;
+    in property <int> hora-inicial;
+    in property <int> minuto-inicial;
+    callback elegir-hora();
+    pure callback decir-hora(int, int) -> string;
+    callback programar(int, int);
+    callback quitar-hora();
+    callback empezar-ya();
     callback descartar(string);
     callback quitar-completas();
     callback abrir-descarga(string);

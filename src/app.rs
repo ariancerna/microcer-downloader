@@ -9,6 +9,7 @@ mod cola;
 mod componentes;
 mod formatos;
 mod historial;
+mod hora;
 mod perfiles;
 mod versiones;
 
@@ -34,6 +35,7 @@ use microcer::enlaces::{self, Leidos};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas};
 use microcer::historial::{Entrada, Historial};
+use microcer::horario::{self, Horario};
 use microcer::idioma::{Frase, Idioma, es_ingles};
 use microcer::proceso::{self, Cancelacion};
 use microcer::registro;
@@ -66,6 +68,8 @@ pub struct App {
     historial: Mutex<Historial>,
     cola: Mutex<Cola>,
     busqueda: Mutex<Hallazgo>,
+    /// Ya hay un temporizador pendiente de la hora de la cola.
+    vigilando: AtomicBool,
     /// La ventana es la que el usuario está usando.
     en_uso: AtomicBool,
     /// Último enlace copiado que se ofreció, para no insistir con él.
@@ -106,8 +110,9 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         herramientas: Herramientas::abrir(datos.join("herramientas")),
         ajustes: Mutex::new(almacen::leer(&datos.join("ajustes.json"))),
         historial: Mutex::new(Historial::abrir(&datos)),
-        cola: Mutex::new(Cola::abrir(&datos)),
+        cola: Mutex::new(Cola::abrir(&datos, chrono::Utc::now().timestamp())),
         busqueda: Mutex::default(),
+        vigilando: AtomicBool::new(false),
         en_uso: AtomicBool::new(false),
         ofrecido: Mutex::default(),
         tanda: Mutex::default(),
@@ -121,6 +126,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
     app.aplicar_colores(ventana);
     app.aplicar_bandeja(ventana);
     app.pintar_cola();
+    app.vigilar_hora();
     app.vigilar_ventana(ventana);
     app.ofrecer_enlace();
     let otra = app.clone();
@@ -170,6 +176,11 @@ impl App {
         al!(on_reanudar, |app, id| app.cambiar_cola(|c| c.reanudar(&id)));
         al!(on_reanudar_todo, |app| app
             .cambiar_cola(Cola::reanudar_todo));
+        al!(on_elegir_hora, |app| app.elegir_hora());
+        al!(on_programar, |app, h, m| app.programar(h as u32, m as u32));
+        al!(on_quitar_hora, |app| app.cambiar_cola(Cola::quitar_horario));
+        al!(on_empezar_ya, |app| app.cambiar_cola(Cola::empezar));
+        estado.on_decir_hora(|h, m| hora::decir(h as u32, m as u32).into());
         al!(on_descartar, |app, id| app.descartar(&id));
         al!(on_quitar_completas, |app| app
             .cambiar_cola(Cola::quitar_completas));
