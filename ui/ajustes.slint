@@ -114,6 +114,20 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
+                nombre: "Descargas a la vez";
+                ayuda: "Con muchas a la vez, algunos sitios bloquean las descargas.";
+                ComboBox {
+                    width: 190px;
+                    accessible-label: "Descargas a la vez";
+                    model: ["1", "2", "3", "4"];
+                    current-index: Estado.simultaneas - 1;
+                    selected => {
+                        Estado.simultaneas = self.current-index + 1;
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+            Fila {
                 nombre: "Abrir la carpeta al terminar";
                 Switch {
                     accessible-label: "Abrir la carpeta al terminar";

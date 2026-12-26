@@ -25,6 +25,31 @@ pub struct Video {
     pub json: String,
 }
 
+/// Una lista de reproducción, sin los datos completos de cada video.
+#[derive(Debug, Clone)]
+pub struct Lista {
+    pub titulo: String,
+    pub autor: String,
+    pub videos: Vec<Elemento>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Elemento {
+    pub url: String,
+    pub titulo: String,
+    pub duracion: Option<f64>,
+    pub miniatura: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub enum Hallado {
+    Video(Box<Video>),
+    Lista(Lista),
+}
+
+/// Más videos harían lenta la consulta y el sitio podría bloquearla.
+pub const MAXIMO_LISTA: usize = 500;
+
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Crudo {
@@ -73,6 +98,28 @@ pub fn validar_enlace(texto: &str) -> Resultado<String> {
     })
 }
 
+/// Dirección de la lista completa si el enlace es de un video dentro de una.
+///
+/// Las mezclas automáticas (`RD…`) no tienen fin y las listas personales
+/// (`WL`, `LL`) son privadas, así que no se ofrecen.
+pub fn lista_de(url: &str) -> Option<String> {
+    let (servidor, consulta) = url.split_once("://")?.1.split_once('?')?;
+    let servidor = servidor.split('/').next()?.to_ascii_lowercase();
+    let de_youtube = ["youtube.com", "youtu.be"]
+        .iter()
+        .any(|s| servidor == *s || servidor.ends_with(&format!(".{s}")));
+    let id = consulta
+        .split(['&', '#'])
+        .find_map(|p| p.strip_prefix("list="))?;
+    let sirve = de_youtube
+        && id.len() > 2
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+        && !["RD", "WL", "LL"].iter().any(|p| id.starts_with(p));
+    sirve.then(|| format!("https://www.youtube.com/playlist?list={id}"))
+}
+
 /// Opciones comunes a consultar y descargar.
 pub(super) fn comando(programas: &Programas) -> Command {
     let mut c = Command::new(&programas.ytdlp);
@@ -93,12 +140,13 @@ pub fn consultar(
     url: &str,
     programas: &Programas,
     cancelacion: &Cancelacion,
-) -> Resultado<Option<Video>> {
+) -> Resultado<Option<Hallado>> {
     let url = validar_enlace(url)?;
     let mut json = String::new();
     let mut errores = String::new();
     let fin = proceso::ejecutar(
         comando(programas)
+            .args(["--playlist-items", &format!("1:{MAXIMO_LISTA}")])
             .args(["--flat-playlist", "--dump-single-json", "--"])
             .arg(&url),
         cancelacion,
@@ -124,22 +172,33 @@ pub fn consultar(
     }
 }
 
-fn interpretar(url: String, mut json: String) -> Resultado<Video> {
+fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
     let danado = |e: serde_json::Error| {
         ErrorApp::nuevo(Causa::ExtractorAntiguo, format!("Respuesta ilegible: {e}"))
     };
     let mut crudo: Crudo = serde_json::from_str(&json).map_err(danado)?;
 
     if matches!(crudo.tipo.as_deref(), Some("playlist" | "multi_video")) {
+        let entradas = crudo.entries.take().unwrap_or_default();
         // Algunas publicaciones llegan como una lista de un solo video.
-        let video = crudo
-            .entries
-            .unwrap_or_default()
-            .into_iter()
-            .find(|e| e.get("formats").is_some_and(Value::is_array))
-            .ok_or_else(|| ErrorApp::nuevo(Causa::EsPlaylist, url.clone()))?;
+        let completo = entradas
+            .iter()
+            .find(|e| e.get("formats").is_some_and(Value::is_array));
+        let Some(video) = completo else {
+            let mut videos = Vec::new();
+            juntar(entradas, &mut videos);
+            if videos.is_empty() {
+                return Err(ErrorApp::nuevo(Causa::ListaVacia, url));
+            }
+            videos.truncate(MAXIMO_LISTA);
+            return Ok(Hallado::Lista(Lista {
+                titulo: crudo.title.unwrap_or_else(|| "Lista".into()),
+                autor: crudo.uploader.or(crudo.channel).unwrap_or_default(),
+                videos,
+            }));
+        };
         json = video.to_string();
-        crudo = serde_json::from_value(video).map_err(danado)?;
+        crudo = serde_json::from_value(video.clone()).map_err(danado)?;
     }
     if matches!(
         crudo.live_status.as_deref(),
@@ -150,7 +209,7 @@ fn interpretar(url: String, mut json: String) -> Resultado<Video> {
 
     let formatos = crudo.formats.unwrap_or_default();
     let duracion = crudo.duration.filter(|d| *d > 0.0);
-    Ok(Video {
+    Ok(Hallado::Video(Box::new(Video {
         url,
         titulo: crudo
             .title
@@ -163,7 +222,47 @@ fn interpretar(url: String, mut json: String) -> Resultado<Video> {
         mp4: calidades(&formatos, duracion),
         mp3: calidades_mp3(duracion),
         json,
-    })
+    })))
+}
+
+/// Reúne los videos, también los de las secciones de un canal.
+fn juntar(entradas: Vec<Value>, videos: &mut Vec<Elemento>) {
+    for mut e in entradas {
+        if let Some(Value::Array(internas)) = e.get_mut("entries").map(Value::take) {
+            juntar(internas, videos);
+            continue;
+        }
+        let texto = |clave: &str| e.get(clave).and_then(Value::as_str);
+        // Una lista dentro de otra no es un video.
+        if texto("ie_key") == Some("YoutubeTab") {
+            continue;
+        }
+        let Some(url) = texto("url")
+            .or_else(|| texto("webpage_url"))
+            .filter(|u| u.starts_with("http"))
+        else {
+            continue;
+        };
+        let titulo = texto("title").unwrap_or_default();
+        // Así marca YouTube los videos que ya no se pueden ver.
+        if matches!(titulo, "[Private video]" | "[Deleted video]") {
+            continue;
+        }
+        videos.push(Elemento {
+            url: url.to_owned(),
+            titulo: if titulo.is_empty() {
+                format!("Video {}", videos.len() + 1)
+            } else {
+                titulo.to_owned()
+            },
+            duracion: e.get("duration").and_then(Value::as_f64),
+            miniatura: e
+                .get("thumbnails")
+                .and_then(Value::as_array)
+                .and_then(|m| m.last()?.get("url")?.as_str())
+                .map(str::to_owned),
+        });
+    }
 }
 
 #[cfg(test)]
@@ -200,17 +299,48 @@ mod pruebas {
     #[test]
     fn distingue_listas_videos_y_directos() {
         let url = || "https://x.com/1".to_owned();
-        let lista = r#"{"_type":"playlist","entries":[{"_type":"url","url":"https://a"}]}"#;
+        let lista = r#"{"_type":"playlist","title":"Mi lista","entries":[
+            {"_type":"url","url":"https://a","title":"Uno","duration":10},
+            {"_type":"url","url":"https://b","title":"[Private video]"},
+            {"_type":"url","url":"https://d","title":"Otra lista","ie_key":"YoutubeTab"},
+            {"_type":"playlist","entries":[{"_type":"url","url":"https://c"}]}]}"#;
+        let Hallado::Lista(l) = interpretar(url(), lista.into()).unwrap() else {
+            panic!("debía ser una lista")
+        };
+        let vistos: Vec<_> = l.videos.iter().map(|v| (&*v.url, &*v.titulo)).collect();
+        assert_eq!(l.titulo, "Mi lista");
+        assert_eq!(vistos, [("https://a", "Uno"), ("https://c", "Video 2")]);
+
+        let vacia = r#"{"_type":"playlist","entries":[]}"#;
         assert_eq!(
-            interpretar(url(), lista.into()).unwrap_err().causa,
-            Causa::EsPlaylist
+            interpretar(url(), vacia.into()).unwrap_err().causa,
+            Causa::ListaVacia
         );
         let unica = r#"{"_type":"playlist","entries":[{"title":"Hola","formats":[]}]}"#;
-        assert_eq!(interpretar(url(), unica.into()).unwrap().titulo, "Hola");
+        assert!(matches!(
+            interpretar(url(), unica.into()).unwrap(),
+            Hallado::Video(v) if v.titulo == "Hola"
+        ));
         let vivo = r#"{"title":"x","live_status":"is_live"}"#;
         assert_eq!(
             interpretar(url(), vivo.into()).unwrap_err().causa,
             Causa::EnVivo
         );
+    }
+
+    #[test]
+    fn ofrece_la_lista_completa_solo_si_sirve() {
+        assert_eq!(
+            lista_de("https://www.youtube.com/watch?v=1&list=PLab-_1&index=2").unwrap(),
+            "https://www.youtube.com/playlist?list=PLab-_1"
+        );
+        for no in [
+            "https://www.youtube.com/watch?v=1",
+            "https://www.youtube.com/watch?v=1&list=RDabc",
+            "https://www.youtube.com/watch?v=1&list=WL",
+            "https://otrositio.com/watch?v=1&list=PLab",
+        ] {
+            assert_eq!(lista_de(no), None, "{no}");
+        }
     }
 }

@@ -2,22 +2,48 @@
 
 ![Microcer Downloader](assets/microcer_horizontal.png)
 
-App de escritorio para Windows 10 y 11 que descarga videos y música. Está hecha en Rust con interfaz nativa en Slint, sin navegador integrado.
+Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust with a native Slint interface: no Electron, no embedded browser. The app interface is in Spanish.
 
-> En desarrollo.
+> Work in progress.
 
-## Compilar
+## Features
 
-Necesitas [Rust](https://rustup.rs) y las herramientas de C++ de Visual Studio con el SDK de Windows.
+- Paste a link to see its thumbnail, title, duration and approximate size
+- Download as MP4 (up to 4K) or MP3
+- Download whole playlists or only the videos you pick, each playlist in its own folder
+- Download queue with 1 to 4 simultaneous downloads
+- Pause, resume and pick up where you left off, even after closing the app
+- Automatic retries with growing delays when the connection drops
+- Clear error messages with a suggested fix and technical details
+- Download history and settings
+- Automatic yt-dlp updates
+
+On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and verifies them with SHA-256.
+
+## Build
+
+You need [Rust](https://rustup.rs) and the Visual Studio C++ tools with the Windows SDK.
 
 ```
 cargo run
-cargo test
 cargo build --release
 ```
 
-El ejecutable final queda en `target/release/MicrocerDownloader.exe`.
+The final executable is `target/release/MicrocerDownloader.exe`.
 
-## Uso responsable
+## Test
 
-Descarga solo contenido propio, con licencia libre o para el que tengas permiso, y respeta las condiciones de cada sitio.
+```
+cargo test
+cargo test --test real -- --ignored
+```
+
+The second command uses the real tools and needs an internet connection.
+
+## Responsible use
+
+Only download content you own, that is freely licensed or that you have permission to use, and respect the terms of each site.
+
+## Credits
+
+Made with [Slint](https://slint.dev), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://ffmpeg.org) and [Deno](https://deno.com).

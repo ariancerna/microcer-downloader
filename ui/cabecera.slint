@@ -1,38 +1,90 @@
 import { Tema } from "tema.slint";
+import { Estado } from "estado.slint";
 import { Pulsable } from "componentes.slint";
 
+component Icono inherits Path {
+    width: 18px;
+    height: 18px;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    stroke-width: 1.6px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+}
+
 component Pestana inherits Pulsable {
+    in property <string> icono;
+    in property <int> cuenta;
+    in property <bool> elegida;
+    property <color> tono: root.elegida ? white : root.encima ? Tema.tinta : Tema.suave;
+
+    descripcion: root.cuenta > 0 ? root.cuenta + " en curso" : "";
+    height: 38px;
+    border-radius: 10px;
+    background: root.elegida ? Tema.marca : root.encima ? Tema.superficie : transparent;
+    border-width: root.enfocada ? 2px : 0px;
+    border-color: root.elegida ? Tema.tinta : Tema.marca-viva;
+    animate background { duration: 140ms; }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Icono {
+                commands: root.icono;
+                stroke: root.tono;
+            }
+        }
+        Text {
+            accessible-role: none;
+            text: root.nombre;
+            color: root.tono;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if root.cuenta > 0: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: max(18px, numero.preferred-width + 10px);
+                height: 18px;
+                border-radius: 9px;
+                background: root.elegida ? white : Tema.marca;
+                numero := Text {
+                    accessible-role: none;
+                    text: root.cuenta;
+                    color: root.elegida ? Tema.marca : white;
+                    font-size: 11px;
+                    font-weight: 700;
+                }
+            }
+        }
+    }
+}
+
+component BotonAjustes inherits Pulsable {
     in property <bool> elegida;
 
-    width: etiqueta.preferred-width + 32px;
-    border-radius: 8px;
-    border-width: root.enfocada ? 2px : 0px;
-    border-color: Tema.marca-viva;
+    nombre: "Ajustes";
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: root.elegida ? Tema.marca : root.encima ? Tema.relieve : Tema.superficie;
+    border-width: root.enfocada ? 2px : root.elegida ? 0px : 1px;
+    border-color: !root.enfocada ? Tema.borde : root.elegida ? Tema.tinta : Tema.marca-viva;
+    animate background { duration: 140ms; }
 
-    etiqueta := Text {
-        accessible-role: none;
-        width: 100%;
-        height: 100%;
-        text: root.nombre;
-        color: root.elegida || root.encima ? Tema.tinta : Tema.suave;
-        font-size: 15px;
-        font-weight: root.elegida ? 700 : 500;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-    Rectangle {
-        y: parent.height - self.height;
-        width: root.elegida ? parent.width - 32px : 0px;
-        height: 4px;
-        border-radius: 2px;
-        background: Tema.marca;
-        animate width { duration: 160ms; easing: ease-out; }
+    Icono {
+        width: 22px;
+        height: 22px;
+        commands: "M 10.40 5.08 L 10.57 2.41 L 13.43 2.41 L 13.60 5.08 L 15.76 5.98 L 17.77 4.20 L 19.80 6.23 L 18.02 8.24 L 18.92 10.40 L 21.59 10.57 L 21.59 13.43 L 18.92 13.60 L 18.02 15.76 L 19.80 17.77 L 17.77 19.80 L 15.76 18.02 L 13.60 18.92 L 13.43 21.59 L 10.57 21.59 L 10.40 18.92 L 8.24 18.02 L 6.23 19.80 L 4.20 17.77 L 5.98 15.76 L 5.08 13.60 L 2.41 13.43 L 2.41 10.57 L 5.08 10.40 L 5.98 8.24 L 4.20 6.23 L 6.23 4.20 L 8.24 5.98 Z M 15 12 A 3 3 0 1 1 9 12 A 3 3 0 1 1 15 12 Z";
+        stroke: root.elegida ? white : Tema.tinta;
     }
 }
 
 export component Cabecera inherits Rectangle {
-    in-out property <int> pagina;
-
     height: 72px;
     vertical-stretch: 0;
     background: Tema.superficie;
@@ -42,22 +94,49 @@ export component Cabecera inherits Rectangle {
         height: 1px;
         background: Tema.borde;
     }
-    HorizontalLayout {
-        padding-left: Tema.margen;
-        padding-right: Tema.margen - 16px;
-        spacing: 4px;
-        Image {
-            source: Tema.oscuro ? @image-url("recursos/logo_oscuro.png") : @image-url("recursos/logo_claro.png");
-            width: 190px;
-            image-fit: contain;
-            accessible-role: image;
-            accessible-label: "Microcer Downloader";
+    logo := Image {
+        x: Tema.margen;
+        width: 190px;
+        height: 100%;
+        source: Tema.oscuro ? @image-url("recursos/logo_oscuro.png") : @image-url("recursos/logo_claro.png");
+        image-fit: contain;
+        accessible-role: image;
+        accessible-label: "Microcer Downloader";
+    }
+    // Secciones centradas, sin llegar a tapar el logo en ventanas pequeñas.
+    Rectangle {
+        x: max((parent.width - self.width) / 2, logo.x + logo.width + 16px);
+        width: secciones.preferred-width;
+        height: 46px;
+        border-radius: 14px;
+        background: Tema.relieve;
+        secciones := HorizontalLayout {
+            padding: 4px;
+            spacing: 2px;
+            Pestana {
+                nombre: "Descargar";
+                icono: "M 12 4 L 12 15 M 7 10.5 L 12 15.5 L 17 10.5 M 5 20 L 19 20";
+                elegida: Estado.pagina == 0;
+                pulsado => { Estado.pagina = 0; }
+            }
+            Pestana {
+                nombre: "Cola";
+                icono: "M 4 6 L 15 6 M 4 12 L 15 12 M 4 18 L 11 18 M 19 11 L 19 19 M 16 16 L 19 19 L 22 16";
+                cuenta: Estado.resumen.en-curso;
+                elegida: Estado.pagina == 1;
+                pulsado => { Estado.pagina = 1; }
+            }
+            Pestana {
+                nombre: "Historial";
+                icono: "M 12 7 L 12 12 L 15.5 14 M 4.5 12 A 7.5 7.5 0 1 0 6.9 6.5 L 4.5 8 M 4.5 4 L 4.5 8 L 8.5 8";
+                elegida: Estado.pagina == 2;
+                pulsado => { Estado.pagina = 2; }
+            }
         }
-        Rectangle { horizontal-stretch: 1; }
-        for nombre[i] in ["Descargar", "Historial", "Ajustes"]: Pestana {
-            nombre: nombre;
-            elegida: root.pagina == i;
-            pulsado => { root.pagina = i; }
-        }
+    }
+    BotonAjustes {
+        x: parent.width - self.width - Tema.margen;
+        elegida: Estado.pagina == 3;
+        pulsado => { Estado.pagina = 3; }
     }
 }

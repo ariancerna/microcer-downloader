@@ -20,7 +20,7 @@ pub enum Causa {
     Protegido,
     EnlaceNoValido,
     SitioNoCompatible,
-    EsPlaylist,
+    ListaVacia,
     FormatoNoDisponible,
     DiscoLleno,
     SinPermiso,
@@ -104,9 +104,9 @@ impl Causa {
                 "No se encontró ningún video en ese enlace",
                 "Abre el video y copia su dirección, no la de la portada o el perfil. También puede que el sitio no sea compatible.",
             ),
-            Self::EsPlaylist => (
-                "El enlace es de una lista, no de un video",
-                "Abre uno de los videos de la lista y copia su dirección. Las listas completas llegarán más adelante.",
+            Self::ListaVacia => (
+                "La lista no tiene videos disponibles",
+                "Puede estar vacía o ser privada. Pide a quien la creó que la haga pública.",
             ),
             Self::FormatoNoDisponible => (
                 "Esa calidad ya no está disponible",
@@ -316,6 +316,7 @@ const PISTAS: &[(Causa, &[&str])] = &[
             "video is unavailable",
             "video is not available",
             "has been removed",
+            "playlist does not exist",
             "no longer available",
             "account associated with this video",
             "http error 404",

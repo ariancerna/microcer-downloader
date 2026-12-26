@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use microcer::descarga::formatos::Calidad;
-use microcer::descarga::info::{Video, consultar};
+use microcer::descarga::info::{Hallado, Video, consultar};
 use microcer::descarga::tarea::{Evento, Final, Tarea, ejecutar};
 use microcer::errores::Causa;
 use microcer::herramientas::{Actualizacion, Herramientas};
@@ -28,7 +28,7 @@ fn herramientas() -> &'static Herramientas {
     })
 }
 
-fn video(url: &str) -> Video {
+fn hallar(url: &str) -> Hallado {
     consultar(
         url,
         &herramientas().programas().unwrap(),
@@ -36,6 +36,25 @@ fn video(url: &str) -> Video {
     )
     .unwrap()
     .unwrap()
+}
+
+fn video(url: &str) -> Video {
+    match hallar(url) {
+        Hallado::Video(v) => *v,
+        Hallado::Lista(_) => panic!("debía ser un video"),
+    }
+}
+
+#[test]
+#[ignore = "necesita internet"]
+fn lee_una_lista() {
+    let Hallado::Lista(l) =
+        hallar("https://www.youtube.com/playlist?list=PLav47HAVZMjlu7rq1hyY8oqW2ycceNfbY")
+    else {
+        panic!("debía ser una lista")
+    };
+    println!("{} · {}", l.titulo, l.videos.len());
+    assert!(l.videos.len() > 1);
 }
 
 fn descargar(nombre: &str, v: &Video, c: &Calidad) -> (Vec<u8>, Vec<Evento>) {
@@ -52,6 +71,7 @@ fn descargar(nombre: &str, v: &Video, c: &Calidad) -> (Vec<u8>, Vec<Evento>) {
         pedido: c.pedido.clone(),
         bytes: c.bytes,
         destino: destino.clone(),
+        miniatura: None,
     };
     let mut eventos = Vec::new();
     let r = ejecutar(
@@ -237,6 +257,7 @@ fn sobrevive_a_un_wifi_inestable() {
         },
         bytes: None,
         destino: destino.clone(),
+        miniatura: None,
     };
     let mut esperas = 0;
     let r = ejecutar(&tarea, None, herramientas(), &Cancelacion::nueva(), |e| {

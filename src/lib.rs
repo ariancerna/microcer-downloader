@@ -2,6 +2,7 @@
 
 pub mod ajustes;
 pub mod almacen;
+pub mod cola;
 pub mod descarga;
 pub mod errores;
 pub mod herramientas;

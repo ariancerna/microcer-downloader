@@ -1,0 +1,88 @@
+import { ListView } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Superficie, Titulo, Nota } from "componentes.slint";
+import { Avance, FilaTrabajo } from "trabajo.slint";
+import { Estado, Descarga } from "estado.slint";
+
+export component Cola inherits Rectangle {
+    VerticalLayout {
+        padding: Tema.margen;
+        padding-right: Tema.margen - 14px;
+        spacing: 16px;
+        HorizontalLayout {
+            padding-right: 14px;
+            spacing: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+                Titulo { text: "Cola"; }
+                if Estado.resumen.texto != "": Nota { text: Estado.resumen.texto; }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    if Estado.resumen.completas > 0: Boton {
+                        tipo: TipoBoton.texto;
+                        texto: "Quitar terminadas";
+                        pulsado => { Estado.quitar-completas(); }
+                    }
+                    if Estado.resumen.en-curso > 0: Boton {
+                        texto: "Cancelar todo";
+                        pulsado => { Estado.cancelar-todo(); }
+                    }
+                    if Estado.resumen.por-reanudar > 0: Boton {
+                        tipo: TipoBoton.principal;
+                        texto: "Reanudar todo";
+                        pulsado => { Estado.reanudar-todo(); }
+                    }
+                }
+            }
+        }
+        if Estado.cola.length == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            Text {
+                text: "No hay nada en la cola";
+                color: Tema.tinta;
+                font-size: 20px;
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+            Nota {
+                text: "Agrega varios videos y se descargarán por turnos.";
+                font-size: 14px;
+                horizontal-alignment: center;
+            }
+        }
+        if Estado.cola.length > 0: ListView {
+            vertical-stretch: 1;
+            for t in Estado.cola: Rectangle {
+                height: 106px;
+                Superficie {
+                    x: 0;
+                    y: 0;
+                    width: parent.width - 14px;
+                    height: 96px;
+                    clip: true;
+                    VerticalLayout {
+                        padding: 14px;
+                        padding-left: 20px;
+                        padding-right: 16px;
+                        spacing: 10px;
+                        FilaTrabajo {
+                            vertical-stretch: 1;
+                            trabajo: t;
+                        }
+                        Avance {
+                            avance: t.avance;
+                            medida: t.medida || t.estado != Descarga.activa;
+                            estado: t.estado;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

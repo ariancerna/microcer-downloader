@@ -199,11 +199,7 @@ fn calidad(
     duracion: Option<f64>,
 ) -> Calidad {
     let audio = audio.filter(|_| video.acodec.as_deref() == Some("none"));
-    let mut nombre = match altura {
-        2160 => "4K (2160p)".to_owned(),
-        1440 => "2K (1440p)".to_owned(),
-        otra => format!("{otra}p"),
-    };
+    let mut nombre = nombre_altura(altura);
     if video.fps.is_some_and(|f| f >= 49.0) {
         nombre.push_str(&format!(" · {:.0} fps", video.fps.unwrap_or_default()));
     }
@@ -235,6 +231,30 @@ pub fn calidades_mp3(duracion: Option<f64>) -> Vec<Calidad> {
             pedido: Pedido::Audio { kbps },
         })
         .collect()
+}
+
+/// Calidades para una lista: cada video usa la más alta que no pase de la elegida.
+pub fn calidades_lista() -> Vec<Calidad> {
+    [2160, 1440, 1080, 720, 480, 360]
+        .into_iter()
+        .map(|altura| Calidad {
+            nombre: nombre_altura(altura),
+            altura,
+            bytes: None,
+            pedido: Pedido::Video {
+                pistas: None,
+                lado: Some(altura),
+            },
+        })
+        .collect()
+}
+
+fn nombre_altura(altura: u32) -> String {
+    match altura {
+        2160 => "4K (2160p)".to_owned(),
+        1440 => "2K (1440p)".to_owned(),
+        otra => format!("{otra}p"),
+    }
 }
 
 impl Pedido {
