@@ -259,6 +259,33 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
+            nombre: "Actualizaciones de la app";
+            Fila {
+                nombre: "Microcer Downloader " + Estado.version-app;
+                ayuda: Estado.estado-version;
+                if Estado.version-nueva == "": Boton {
+                    texto: Estado.buscando-version ? "Buscando…" : "Buscar versión nueva";
+                    activo: !Estado.buscando-version;
+                    pulsado => { Estado.buscar-version(); }
+                }
+                if Estado.version-nueva != "": Boton {
+                    tipo: TipoBoton.principal;
+                    texto: "Ver novedades";
+                    pulsado => { Estado.ver-novedades = true; }
+                }
+            }
+            Fila {
+                nombre: "Buscar versiones nuevas";
+                ayuda: "Una vez al día. Nada se instala sin tu permiso.";
+                Switch {
+                    accessible-label: "Buscar versiones nuevas";
+                    checked <=> Estado.busca-versiones;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
+        }
+
+        Seccion {
             nombre: "Ayuda";
             Fila {
                 nombre: "Registro de errores";

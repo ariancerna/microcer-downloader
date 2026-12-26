@@ -1,0 +1,189 @@
+import { ScrollView, TextEdit } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Superficie, Titulo, Nota, BarraAvance } from "componentes.slint";
+import { Estado } from "estado.slint";
+
+// Franja bajo la cabecera: ofrece algo sin interrumpir.
+component Franja inherits Rectangle {
+    in property <string> motivo;
+    in property <string> dato;
+    in property <string> accion;
+    callback aceptar();
+    callback posponer();
+
+    height: 52px;
+    background: Tema.marca-clara;
+    accessible-role: groupbox;
+    accessible-label: root.motivo;
+    HorizontalLayout {
+        padding-left: Tema.margen;
+        padding-right: Tema.margen;
+        spacing: 10px;
+        Text {
+            text: root.motivo;
+            color: Tema.tinta;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.dato;
+            color: Tema.suave;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            Boton {
+                tipo: TipoBoton.texto;
+                texto: "Ahora no";
+                pulsado => { root.posponer(); }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            Boton {
+                tipo: TipoBoton.principal;
+                texto: root.accion;
+                pulsado => { root.aceptar(); }
+            }
+        }
+    }
+}
+
+// Enlace que el usuario acaba de copiar. No se busca nada hasta que lo acepte.
+export component AvisoEnlace inherits Franja {
+    motivo: "Copiaste un enlace:";
+    dato: Estado.copiado;
+    accion: "Buscarlo";
+    posponer => { Estado.copiado = ""; }
+    aceptar => {
+        Estado.pagina = 0;
+        Estado.buscar(Estado.copiado);
+    }
+}
+
+export component AvisoVersion inherits Franja {
+    motivo: "Hay una versión nueva:";
+    dato: "Microcer Downloader " + Estado.version-nueva;
+    accion: "Ver novedades";
+    posponer => { Estado.posponer-version(); }
+    aceptar => { Estado.ver-novedades = true; }
+}
+
+component Dialogo inherits Rectangle {
+    in property <string> titulo;
+    callback cerrar();
+
+    background: #0b0d12a0;
+    // Impide pulsar lo que queda detrás.
+    TouchArea { }
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(evento) => {
+            if (evento.text == Key.Escape) {
+                root.cerrar();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Superficie {
+        width: min(parent.width - 80px, 680px);
+        height: min(parent.height - 80px, 420px);
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            Titulo {
+                text: root.titulo;
+                font-size: 20px;
+            }
+            @children
+        }
+    }
+}
+
+export component Detalles inherits Dialogo {
+    titulo: "Detalles técnicos";
+    cerrar => { Estado.detalles = ""; }
+    texto := TextEdit {
+        vertical-stretch: 1;
+        read-only: true;
+        wrap: word-wrap;
+        font-size: 13px;
+        text: Estado.detalles;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Boton {
+            texto: "Copiar";
+            pulsado => {
+                texto.select-all();
+                texto.copy();
+            }
+        }
+        Boton {
+            tipo: TipoBoton.principal;
+            texto: "Cerrar";
+            pulsado => { Estado.detalles = ""; }
+        }
+    }
+}
+
+export component Novedades inherits Dialogo {
+    property <bool> bajando: Estado.avance-version >= 0;
+    property <bool> ocupada: Estado.instalable && Estado.resumen.en-curso > 0;
+
+    titulo: "Novedades de la versión " + Estado.version-nueva;
+    // Cerrar también detiene la descarga: la app no debe reiniciarse por sorpresa.
+    cerrar => {
+        Estado.cancelar-version();
+        Estado.ver-novedades = false;
+    }
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            padding-right: 12px;
+            Text {
+                text: Estado.novedades;
+                color: Tema.tinta;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+    }
+    if root.bajando: BarraAvance {
+        avance: Estado.avance-version;
+    }
+    if !root.bajando && Estado.fallo-version != "": Text {
+        text: Estado.fallo-version;
+        color: Tema.peligro;
+        font-size: 13px;
+        wrap: word-wrap;
+    }
+    Nota {
+        text: root.bajando ? "Descargando la versión nueva…"
+            : !Estado.instalable ? "Esta copia no se actualiza sola: descarga la versión nueva y reemplaza los archivos."
+            : root.ocupada ? "Podrás instalarla cuando terminen tus descargas."
+            : "La app se cerrará un momento y volverá a abrirse. Tus ajustes y tu historial se conservan.";
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Boton {
+            texto: root.bajando ? "Cancelar" : "Cerrar";
+            pulsado => { root.cerrar(); }
+        }
+        Boton {
+            tipo: TipoBoton.principal;
+            texto: Estado.instalable ? "Instalar ahora" : "Abrir la página de descarga";
+            activo: !root.bajando && !root.ocupada;
+            pulsado => { Estado.instalar-version(); }
+        }
+    }
+}

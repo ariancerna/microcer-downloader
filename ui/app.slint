@@ -1,113 +1,15 @@
-import { Palette, TextEdit } from "std-widgets.slint";
+import { Palette } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Boton, TipoBoton, Superficie, Titulo } from "componentes.slint";
 import { Cabecera } from "cabecera.slint";
 import { Inicio } from "inicio.slint";
 import { Historial } from "historial.slint";
 import { Ajustes } from "ajustes.slint";
 import { Cola } from "cola.slint";
 import { Muelle } from "muelle.slint";
+import { AvisoEnlace, AvisoVersion, Detalles, Novedades } from "avisos.slint";
 import { Estado } from "estado.slint";
 
 export { Estado, Tema }
-
-component Detalles inherits Rectangle {
-    background: #0b0d12a0;
-    // Impide pulsar lo que queda detrás.
-    TouchArea { }
-    FocusScope {
-        init => { self.focus(); }
-        key-pressed(evento) => {
-            if (evento.text == Key.Escape) {
-                Estado.detalles = "";
-                return accept;
-            }
-            return reject;
-        }
-    }
-    Superficie {
-        width: min(parent.width - 80px, 680px);
-        height: min(parent.height - 80px, 420px);
-        VerticalLayout {
-            padding: 24px;
-            spacing: 14px;
-            Titulo {
-                text: "Detalles técnicos";
-                font-size: 20px;
-            }
-            texto := TextEdit {
-                vertical-stretch: 1;
-                read-only: true;
-                wrap: word-wrap;
-                font-size: 13px;
-                text: Estado.detalles;
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                alignment: end;
-                Boton {
-                    texto: "Copiar";
-                    pulsado => {
-                        texto.select-all();
-                        texto.copy();
-                    }
-                }
-                Boton {
-                    tipo: TipoBoton.principal;
-                    texto: "Cerrar";
-                    pulsado => { Estado.detalles = ""; }
-                }
-            }
-        }
-    }
-}
-
-// Enlace que el usuario acaba de copiar. No se busca nada hasta que lo acepte.
-component AvisoEnlace inherits Rectangle {
-    height: 52px;
-    background: Tema.marca-clara;
-    accessible-role: groupbox;
-    accessible-label: "Enlace copiado";
-    HorizontalLayout {
-        padding-left: Tema.margen;
-        padding-right: Tema.margen;
-        spacing: 10px;
-        Text {
-            text: "Copiaste un enlace:";
-            color: Tema.tinta;
-            font-size: 14px;
-            font-weight: 600;
-            vertical-alignment: center;
-        }
-        Text {
-            horizontal-stretch: 1;
-            text: Estado.copiado;
-            color: Tema.suave;
-            font-size: 14px;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        VerticalLayout {
-            alignment: center;
-            Boton {
-                tipo: TipoBoton.texto;
-                texto: "Ahora no";
-                pulsado => { Estado.copiado = ""; }
-            }
-        }
-        VerticalLayout {
-            alignment: center;
-            Boton {
-                tipo: TipoBoton.principal;
-                texto: "Buscarlo";
-                pulsado => {
-                    Estado.pagina = 0;
-                    Estado.buscar(Estado.copiado);
-                }
-            }
-        }
-    }
-}
 
 export component Ventana inherits Window {
     title: "Microcer Downloader";
@@ -129,6 +31,7 @@ export component Ventana inherits Window {
 
     VerticalLayout {
         Cabecera { }
+        if Estado.avisa-version: AvisoVersion { }
         if Estado.copiado != "": AvisoEnlace { }
         Rectangle {
             vertical-stretch: 1;
@@ -146,5 +49,6 @@ export component Ventana inherits Window {
         }
         if Estado.cola.length > 0 && Estado.pagina != 1: Muelle { }
     }
+    if Estado.ver-novedades: Novedades { }
     if Estado.detalles != "": Detalles { }
 }
