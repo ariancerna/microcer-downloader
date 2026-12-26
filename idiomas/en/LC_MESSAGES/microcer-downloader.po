@@ -426,3 +426,12 @@ msgstr "Remove"
 
 msgid "Abrir carpeta"
 msgstr "Open folder"
+
+msgid "El título de cada uno aparecerá al empezar su descarga."
+msgstr "Each title will appear when its download starts."
+
+msgid "Abrir un archivo de texto con varios enlaces"
+msgstr "Open a text file with several links"
+
+msgid "Suelta aquí tu archivo de texto con enlaces"
+msgstr "Drop your text file with links here"

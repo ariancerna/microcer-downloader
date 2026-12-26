@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use crate::almacen;
 use crate::descarga::info::servidor;
-use crate::descarga::tarea::Tarea;
+use crate::descarga::tarea::{Datos, Tarea};
 use crate::idioma::Frase;
 use crate::proceso::Cancelacion;
 use crate::tr;
@@ -188,6 +188,15 @@ impl Cola {
                 t.pasar_a(Estado::EnEspera);
             }
         }
+    }
+
+    /// Añade el título y lo demás a una descarga de la que solo se tenía el enlace.
+    pub fn completar(&mut self, id: &str, datos: Datos) -> Option<Tarea> {
+        let t = self.buscar(id)?;
+        t.tarea.completar(datos);
+        let tarea = t.tarea.clone();
+        self.guardar();
+        Some(tarea)
     }
 
     pub fn mostrar(&mut self, id: &str, cambio: impl FnOnce(&mut Vista)) {

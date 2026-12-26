@@ -49,6 +49,17 @@ export component Ventana inherits Window {
         }
         if Estado.cola.length > 0 && Estado.pagina != 1: Muelle { }
     }
+    if Estado.soltando: Rectangle {
+        background: Tema.fondo.with-alpha(0.92);
+        border-width: 3px;
+        border-color: Tema.marca-trazo;
+        Text {
+            text: @tr("Suelta aquí tu archivo de texto con enlaces");
+            color: Tema.tinta;
+            font-size: 24px;
+            font-weight: 700;
+        }
+    }
     if Estado.ver-novedades: Novedades { }
     if Estado.detalles != "": Detalles { }
 }

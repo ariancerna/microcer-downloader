@@ -33,6 +33,10 @@ fn main() {
     let parcial = carpeta.join("archivo.mp4.part");
     let hecho = fs::metadata(&parcial).map_or(0, |m| m.len());
 
+    if args.iter().any(|a| a.starts_with("before_dl:[mc-datos]")) {
+        println!(r#"[mc-datos]{{"title": "Hallado: ñ", "channel": "Canal", "duration": 9}}"#);
+    }
+
     match caso {
         "corte" if hecho == 0 => {
             fs::write(&parcial, [b'a'; 600]).unwrap();

@@ -219,6 +219,11 @@ component ResultadoLista inherits Superficie {
                         pulsado => { Estado.elegir-todos(Estado.elegidos != Estado.lista.length); }
                     }
                 }
+                if Estado.lista-avisos != "": Nota {
+                    text: Estado.lista-avisos;
+                    color: Tema.peligro;
+                    wrap: word-wrap;
+                }
                 Rectangle {
                     height: 300px;
                     border-radius: 10px;
@@ -265,8 +270,9 @@ component ResultadoLista inherits Superficie {
                 spacing: 12px;
                 Opciones { }
                 Nota {
-                    text: @tr("La lista tendrá su propia carpeta dentro de esa.");
-                    overflow: elide;
+                    text: Estado.varios ? @tr("El título de cada uno aparecerá al empezar su descarga.")
+                        : @tr("La lista tendrá su propia carpeta dentro de esa.");
+                    wrap: word-wrap;
                 }
                 Boton {
                     horizontal-stretch: 1;
@@ -354,6 +360,15 @@ export component Inicio inherits ScrollView {
         }
 
         campo := CampoEnlace { }
+
+        if root.portada && Estado.busqueda == Busqueda.vacia: HorizontalLayout {
+            alignment: center;
+            Boton {
+                tipo: TipoBoton.texto;
+                texto: @tr("Abrir un archivo de texto con varios enlaces");
+                pulsado => { Estado.abrir-enlaces(); }
+            }
+        }
 
         if Estado.busqueda == Busqueda.buscando: VerticalLayout {
             spacing: 8px;

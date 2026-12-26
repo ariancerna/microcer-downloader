@@ -13,7 +13,9 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::formatos::Pedido;
 use super::info::{self, Hallado};
-use super::progreso::{self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_PROCESO};
+use super::progreso::{
+    self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_PROCESO,
+};
 use super::recorte::Recorte;
 use super::subtitulos::{self, Subtitulo};
 use crate::cookies::Cookies;
@@ -48,9 +50,21 @@ pub struct Tarea {
     pub recorte: Option<Recorte>,
 }
 
+/// Lo que se averigua al empezar cuando solo se tenía el enlace.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub struct Datos {
+    title: Option<String>,
+    uploader: Option<String>,
+    channel: Option<String>,
+    duration: Option<f64>,
+    thumbnail: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Evento {
     Preparando,
+    Datos(Datos),
     /// Baja solo una parte; ffmpeg no informa cuánto lleva.
     Recortando,
     Avance(Avance),
@@ -103,6 +117,20 @@ impl Entorno for Herramientas {
 }
 
 impl Tarea {
+    /// Los enlaces sueltos se agregan sin consultarlos: el título llega después.
+    pub fn sin_titulo(&self) -> bool {
+        self.titulo == self.url
+    }
+
+    pub fn completar(&mut self, datos: Datos) {
+        if let Some(titulo) = datos.title.filter(|t| !t.trim().is_empty()) {
+            self.titulo = titulo;
+        }
+        self.autor = datos.uploader.or(datos.channel).unwrap_or_default();
+        self.duracion = datos.duration;
+        self.miniatura = datos.thumbnail;
+    }
+
     fn carpeta(&self) -> PathBuf {
         self.destino.join(PARCIALES).join(&self.id)
     }
@@ -146,6 +174,7 @@ pub fn ejecutar(
         cancelacion,
         contador: Contador::nuevo(tarea.bytes, tarea.pedido.partes()),
         sin_subtitulos: false,
+        datos: None,
     };
     let mut reintentos = Reintentos::default();
     let mut renovado = false;
@@ -156,7 +185,11 @@ pub fn ejecutar(
         let error = match intento.correr(&mut al_cambiar) {
             Ok(Some(archivo)) => {
                 let bytes = fs::metadata(&archivo)?.len();
-                let archivo = entregar(&archivo, &carpeta, tarea)?;
+                let mut tarea = tarea.clone();
+                if let Some(datos) = intento.datos.take() {
+                    tarea.completar(datos);
+                }
+                let archivo = entregar(&archivo, &carpeta, &tarea)?;
                 let _ = tarea.descartar();
                 return Ok(Final::Completa {
                     archivo,
@@ -214,6 +247,7 @@ struct Intento<'a> {
     cancelacion: &'a Cancelacion,
     contador: Contador,
     sin_subtitulos: bool,
+    datos: Option<Datos>,
 }
 
 impl Intento<'_> {
@@ -240,6 +274,11 @@ impl Intento<'_> {
             .arg("--continue")
             .args(["--output", "archivo.%(ext)s", "--paths"])
             .arg(self.carpeta);
+        if self.tarea.sin_titulo() {
+            comando.arg("--print").arg(format!(
+                "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,duration,thumbnail}})j"
+            ));
+        }
         match self.entorno.limite() {
             0 => comando.args(["--concurrent-fragments", "4"]),
             // Con varios fragmentos a la vez, el límite se aplicaría a cada uno.
@@ -262,6 +301,7 @@ impl Intento<'_> {
         let mut ultimo: Option<Instant> = None;
         let mut errores = String::new();
         let contador = &mut self.contador;
+        let recibidos = &mut self.datos;
         let fin = proceso::ejecutar(&mut comando, self.cancelacion, None, |linea| {
             // yt-dlp reparte sus avisos entre las dos salidas.
             let (Linea::Salida(l) | Linea::Error(l)) = &linea;
@@ -277,6 +317,11 @@ impl Intento<'_> {
                     "Merger" => al_cambiar(Evento::Uniendo),
                     "ExtractAudio" | "VideoRemuxer" => al_cambiar(Evento::Convirtiendo),
                     _ => {}
+                }
+            } else if let Some(datos) = l.strip_prefix(MARCA_DATOS) {
+                if let Ok(datos) = serde_json::from_str::<Datos>(datos) {
+                    *recibidos = Some(datos.clone());
+                    al_cambiar(Evento::Datos(datos));
                 }
             } else if let Some(ruta) = l.strip_prefix(MARCA_ARCHIVO) {
                 archivo = serde_json::from_str::<PathBuf>(ruta).ok();

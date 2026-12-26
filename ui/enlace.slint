@@ -13,10 +13,7 @@ export component CampoEnlace inherits Rectangle {
     public function enfocar() { entrada.focus(); }
 
     function pegar() {
-        entrada.select-all();
-        entrada.paste();
-        root.largo-anterior = entrada.text.character-count;
-        root.buscar();
+        Estado.pegar();
     }
     function buscar() {
         if (Estado.enlace != "" && Estado.busqueda != Busqueda.buscando) {
@@ -99,8 +96,9 @@ export component CampoEnlace inherits Rectangle {
                         edited => {
                             // Un salto grande de texto significa que se pegó un enlace.
                             if (self.text.character-count - root.largo-anterior > 10) { root.buscar(); }
-                            root.largo-anterior = self.text.character-count;
                         }
+                        // Llega después de `edited`, y también si lo escribe Rust.
+                        changed text => { root.largo-anterior = self.text.character-count; }
                     }
                 }
             }
@@ -123,7 +121,6 @@ export component CampoEnlace inherits Rectangle {
                     }
                     pulsado => {
                         Estado.limpiar();
-                        root.largo-anterior = 0;
                         entrada.focus();
                     }
                 }
