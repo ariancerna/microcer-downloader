@@ -82,6 +82,10 @@ pub trait Entorno {
     fn cookies(&self) -> Cookies {
         Cookies::Ninguna
     }
+    /// Velocidad máxima en KB/s; 0 es sin límite.
+    fn limite(&self) -> u32 {
+        0
+    }
 }
 
 impl Entorno for Herramientas {
@@ -230,9 +234,14 @@ impl Intento<'_> {
             .args(["--retries", "2", "--fragment-retries", "3"])
             // Sin esto, un corte dejaría huecos en el video en vez de dar error.
             .arg("--abort-on-unavailable-fragments")
-            .args(["--concurrent-fragments", "4", "--continue"])
+            .arg("--continue")
             .args(["--output", "archivo.%(ext)s", "--paths"])
             .arg(self.carpeta);
+        match self.entorno.limite() {
+            0 => comando.args(["--concurrent-fragments", "4"]),
+            // Con varios fragmentos a la vez, el límite se aplicaría a cada uno.
+            kb => comando.args(["--limit-rate", &format!("{kb}K")]),
+        };
         if let (Some(eleccion), Some(s)) = (&self.tarea.subtitulos, &subtitulo) {
             comando.args(eleccion.argumentos(s, &self.tarea.pedido));
         }
