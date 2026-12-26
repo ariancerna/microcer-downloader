@@ -106,8 +106,8 @@ impl Causa {
                     "The site changed and yt-dlp doesn't understand it yet"
                 ),
                 tr!(
-                    "Abre Ajustes y pulsa «Buscar actualización». Si ya está al día, inténtalo de nuevo mañana.",
-                    "Open Settings and press “Check for updates”. If it is already up to date, try again tomorrow."
+                    "La app ya probó con la versión más nueva y no bastó. Inténtalo de nuevo mañana.",
+                    "The app already tried the newest version and it was not enough. Try again tomorrow."
                 ),
             ),
             Self::DemasiadasSolicitudes => (

@@ -13,7 +13,7 @@ mod hora;
 mod perfiles;
 mod versiones;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -32,10 +32,12 @@ use microcer::descarga::formatos::{
 use microcer::descarga::info::{self, Hallado, Lista, Video};
 use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::{self, Eleccion};
-use microcer::descarga::tarea::{self, Entorno, Evento, Final, Tarea, nombre_archivo};
+use microcer::descarga::tarea::{
+    self, Entorno, Evento, Final, RENOVACIONES, Tarea, nombre_archivo,
+};
 use microcer::enlaces::{self, Leidos};
 use microcer::errores::{Causa, ErrorApp, Resultado};
-use microcer::herramientas::{Actualizacion, Herramientas, Programas};
+use microcer::herramientas::{Actualizacion, Herramientas, Programas, es_diaria};
 use microcer::historial::{Entrada, Historial};
 use microcer::horario::{self, Horario};
 use microcer::idioma::{Frase, Idioma, es_ingles};
@@ -87,8 +89,8 @@ impl Entorno for App {
         self.herramientas.programas()
     }
 
-    fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool> {
-        self.herramientas.renovar(cancelacion)
+    fn renovar(&self, usado: &Path, cancelacion: &Cancelacion) -> Resultado<bool> {
+        self.herramientas.renovar(usado, cancelacion)
     }
 
     fn reparar(&self, desde: Instant, cancelacion: &Cancelacion) -> Resultado<bool> {

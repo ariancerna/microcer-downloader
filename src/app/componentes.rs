@@ -69,6 +69,7 @@ impl App {
                 )
                 .to_owned(),
                 Ok(Actualizacion::Instalada(v)) => {
+                    let v = decir_version(&v);
                     trf!("Se instaló la versión {v}.", "Version {v} was installed.")
                 }
                 Err(e) => {
@@ -87,6 +88,15 @@ impl App {
 
     pub(super) fn mostrar_version(&self, ventana: &Ventana) {
         let version = self.herramientas.version_ytdlp().unwrap_or_default();
+        let version = decir_version(&version);
         ventana.global::<Estado>().set_version_ytdlp(version.into());
+    }
+}
+
+/// La hora de las versiones diarias no le dice nada a nadie.
+fn decir_version(version: &str) -> String {
+    match version.rsplit_once('.') {
+        Some((fecha, _)) if es_diaria(version) => trf!("{fecha} (diaria)", "{fecha} (nightly)"),
+        _ => version.to_owned(),
     }
 }

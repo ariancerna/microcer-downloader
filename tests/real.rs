@@ -14,7 +14,7 @@ use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::Eleccion;
 use microcer::descarga::tarea::{Evento, Final, Tarea, ejecutar};
 use microcer::errores::Causa;
-use microcer::herramientas::{Actualizacion, Herramientas};
+use microcer::herramientas::{Actualizacion, Herramientas, es_diaria};
 use microcer::proceso::Cancelacion;
 
 /// «Me at the zoo», 19 segundos.
@@ -138,6 +138,39 @@ fn instala_y_queda_al_dia() {
         Actualizacion::AlDia(version)
     );
     assert!(!herramientas().toca_actualizar());
+}
+
+#[test]
+#[ignore = "necesita internet"]
+fn prueba_la_diaria_si_la_estable_no_basta() {
+    let base = std::env::temp_dir().join(format!("microcer-diaria-{}", std::process::id()));
+    fs::create_dir_all(&base).unwrap();
+    let h = Herramientas::abrir(base.clone());
+    let nada = Cancelacion::nueva();
+    let en_uso = || {
+        let version = h.version_ytdlp().unwrap();
+        base.join(format!("yt-dlp-{version}")).join("yt-dlp.exe")
+    };
+    h.actualizar_ytdlp(&nada).unwrap();
+    let estable = en_uso();
+    assert!(!es_diaria(&h.version_ytdlp().unwrap()));
+
+    if h.renovar(&estable, &nada).unwrap() {
+        let diaria = h.version_ytdlp().unwrap();
+        assert!(es_diaria(&diaria) && en_uso().is_file());
+        // Quien fallaba con la estable ya tiene otra que probar, sin instalar nada.
+        assert!(h.renovar(&estable, &nada).unwrap());
+        assert!(
+            !h.renovar(&en_uso(), &nada).unwrap(),
+            "no hay otra más nueva"
+        );
+        // La búsqueda de cada día no vuelve a una anterior.
+        assert_eq!(
+            h.actualizar_ytdlp(&nada).unwrap(),
+            Actualizacion::AlDia(diaria)
+        );
+    } // Si no, la estable acaba de salir y todavía no hay una diaria posterior.
+    fs::remove_dir_all(base).unwrap();
 }
 
 #[test]

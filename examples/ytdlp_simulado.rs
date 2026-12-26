@@ -70,6 +70,7 @@ fn main() {
             exit(1);
         }
         "mudo" => exit(1),
+        "incomprensible" => fallar("[x] x: Unable to extract data; please report this issue"),
         "antiguo" if !carpeta.join("../../renovado").exists() => {
             fallar("[youtube] x: Unable to extract data; please report this issue")
         }

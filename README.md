@@ -50,7 +50,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 - Optional icon next to the clock: the app keeps downloading after you close the window (off by default)
 - Light and dark themes, or the same as Windows
 - Spanish and English, or the same as Windows
-- Automatic yt-dlp updates
+- Automatic yt-dlp updates. If a site changed and the stable version fails, the app tries the nightly build
 
 **Light**
 
