@@ -17,6 +17,11 @@ Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust
 - Download queue with 1 to 4 simultaneous downloads
 - Pause, resume and pick up where you left off, even after closing the app
 - Automatic retries with growing delays when the connection drops
+- Optional speed limit
+- Offers to search the video link you just copied; nothing is searched until you accept
+- Windows notification when the queue finishes
+- Optional cookies, from Firefox or a file, for videos that need your account (off by default)
+- Light and dark themes, or the same as Windows
 - Clear error messages with a suggested fix and technical details
 - Download history and settings
 - Automatic yt-dlp updates
@@ -32,7 +37,15 @@ cargo run
 cargo build --release
 ```
 
-The final executable is `target/release/MicrocerDownloader.exe`.
+The final executable is `target/release/MicrocerDownloader.exe`. It needs no other files.
+
+## Portable version
+
+```
+powershell -ExecutionPolicy Bypass -File instalador\empaquetar.ps1
+```
+
+Creates a `.zip` in `dist/`. Unzip it in any folder you can write to: the app keeps its settings, history and components in `datos`, next to the executable.
 
 ## Test
 
