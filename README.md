@@ -39,13 +39,20 @@ cargo build --release
 
 The final executable is `target/release/MicrocerDownloader.exe`. It needs no other files.
 
-## Portable version
+## Installer and portable version
+
+You need [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer.
 
 ```
 powershell -ExecutionPolicy Bypass -File instalador\empaquetar.ps1
 ```
 
-Creates a `.zip` in `dist/`. Unzip it in any folder you can write to: the app keeps its settings, history and components in `datos`, next to the executable.
+This creates two files in `dist/`:
+
+- `MicrocerDownloader-<version>-instalador.exe` installs the app for the current user, without administrator rights, and adds shortcuts and an uninstaller. When uninstalling, you choose whether to delete your settings and history. Your videos and music are never touched.
+- `MicrocerDownloader-<version>-portable.zip` needs no installation. Unzip it in any folder you can write to: the app keeps its settings, history and components in `datos`, next to the executable.
+
+The files are not signed yet, so Windows may show an "unknown publisher" warning.
 
 ## Test
 
