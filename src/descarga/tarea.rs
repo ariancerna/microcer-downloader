@@ -27,6 +27,8 @@ use crate::tr;
 
 /// Carpeta oculta, junto al destino, con lo que aún no termina.
 const PARCIALES: &str = ".microcer";
+/// Casi ningún programa abre archivos de más de 260 letras, contando su carpeta.
+const CARPETA_MAXIMA: usize = 220;
 /// La barra se ve fluida con diez cambios por segundo; más solo gasta CPU.
 const REFRESCO: Duration = Duration::from_millis(100);
 
@@ -289,7 +291,7 @@ impl Intento<'_> {
                 &format!("pre_process:{MARCA_ESTADO}%(live_status)s"),
             ])
             .args(["--output", "archivo.%(ext)s", "--paths"])
-            .arg(self.carpeta);
+            .arg(sin_limite(self.carpeta));
         if self.tarea.sin_titulo() {
             comando.arg("--print").arg(format!(
                 "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,duration,thumbnail,playlist_count}})j"
@@ -308,7 +310,9 @@ impl Intento<'_> {
             al_cambiar(Evento::Recortando);
         }
         if self.consulta.is_file() {
-            comando.arg("--load-info-json").arg(self.consulta);
+            comando
+                .arg("--load-info-json")
+                .arg(sin_limite(self.consulta));
         } else {
             if let Some(parte) = self.tarea.parte {
                 comando.args(["--playlist-items", &parte.to_string()]);
@@ -423,6 +427,13 @@ impl Intento<'_> {
 }
 
 fn preparar_carpeta(tarea: &Tarea, carpeta: &Path) -> Resultado<()> {
+    let largo = tarea.destino.as_os_str().encode_wide().count();
+    if largo > CARPETA_MAXIMA {
+        return Err(ErrorApp::nuevo(
+            Causa::RutaLarga,
+            format!("{largo}: {}", tarea.destino.display()),
+        ));
+    }
     if !tarea.destino.is_dir() {
         return Err(ErrorApp::nuevo(
             Causa::CarpetaNoExiste,
@@ -516,8 +527,26 @@ fn colocar(origen: &Path, destino: &Path, nombre: &str, extension: &str) -> Resu
     unreachable!("siempre hay un número libre")
 }
 
+/// La misma ruta, escrita de la forma en que Windows no la limita a 260 letras.
+/// Lo que está a medias vive en una carpeta más honda que el archivo final.
+fn sin_limite(ruta: &Path) -> PathBuf {
+    let larga = ruta.as_os_str().encode_wide().count() > 150;
+    let texto = ruta.to_string_lossy().replace('/', "\\");
+    if !larga || texto.starts_with(r"\\?\") {
+        ruta.to_owned()
+    } else if let Some(red) = texto.strip_prefix(r"\\") {
+        PathBuf::from(format!(r"\\?\UNC\{red}"))
+    } else {
+        PathBuf::from(format!(r"\\?\{texto}"))
+    }
+}
+
 fn ancha(ruta: &Path) -> Vec<u16> {
-    ruta.as_os_str().encode_wide().chain([0]).collect()
+    sin_limite(ruta)
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect()
 }
 
 /// Convierte un título en un nombre de archivo válido en Windows.

@@ -32,6 +32,7 @@ pub enum Causa {
     DiscoLleno,
     SinPermiso,
     CarpetaNoExiste,
+    RutaLarga,
     ArchivoNoExiste,
     Conversion,
     SinSonido,
@@ -267,6 +268,16 @@ impl Causa {
                 tr!(
                     "Elige otra carpeta. Si está en una memoria USB o disco externo, vuelve a conectarlo.",
                     "Choose another folder. If it is on a USB drive or external disk, reconnect it."
+                ),
+            ),
+            Self::RutaLarga => (
+                tr!(
+                    "La carpeta tiene una ruta demasiado larga",
+                    "The folder path is too long"
+                ),
+                tr!(
+                    "Windows no podría abrir el archivo ahí dentro. Elige una carpeta con menos carpetas por encima, como Descargas.",
+                    "Windows could not open the file in there. Choose a folder that is not so deeply nested, such as Downloads."
                 ),
             ),
             Self::ArchivoNoExiste => (

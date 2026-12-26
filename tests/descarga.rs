@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::fs;
+use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -258,6 +259,34 @@ fn no_graba_un_directo() {
     let p = Prueba::nueva("directo");
     let (r, _) = p.correr(&Cancelacion::nueva());
     assert_eq!(r.unwrap_err().causa, Causa::EnVivo);
+}
+
+#[test]
+fn descarga_en_carpetas_muy_hondas() {
+    let mut p = Prueba::nueva("honda");
+    let base = p.tarea.destino.clone();
+    for (largo, cabe) in [(215, true), (235, false)] {
+        let mut carpeta = base.clone();
+        while carpeta.as_os_str().encode_wide().count() < largo {
+            let faltan = largo - carpeta.as_os_str().encode_wide().count();
+            carpeta.push("c".repeat(faltan.saturating_sub(1).clamp(1, 60)));
+        }
+        fs::create_dir_all(&carpeta).unwrap();
+        p.tarea.destino = carpeta;
+        p.tarea.titulo = "Un título bastante largo ".repeat(9);
+        let (r, _) = p.correr(&Cancelacion::nueva());
+        match r {
+            Ok(Final::Completa { archivo, .. }) => {
+                assert!(cabe && archivo.is_file());
+                assert!(archivo.as_os_str().encode_wide().count() < 260);
+            }
+            otro => {
+                assert!(!cabe, "{otro:?}");
+                assert_eq!(otro.unwrap_err().causa, Causa::RutaLarga);
+            }
+        }
+    }
+    p.tarea.destino = base;
 }
 
 #[test]
