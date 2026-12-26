@@ -41,22 +41,36 @@ struct Crudo {
     entries: Option<Vec<Value>>,
 }
 
-/// Deja solo enlaces web; lo demás ni siquiera llega a yt-dlp.
+/// Encuentra el enlace web aunque venga entre otro texto o sin `https://`.
+///
+/// Cualquier otra cosa se rechaza y ni siquiera llega a yt-dlp.
 pub fn validar_enlace(texto: &str) -> Resultado<String> {
-    let texto = texto.trim();
     let minusculas = texto.to_ascii_lowercase();
-    let resto = minusculas
-        .strip_prefix("https://")
-        .or_else(|| minusculas.strip_prefix("http://"));
-    let valido = resto.is_some_and(|r| {
-        let servidor = r.split(['/', '?', '#']).next().unwrap_or("");
-        servidor.len() > 2 && !r.contains(char::is_whitespace)
-    });
-    if valido {
-        Ok(texto.to_owned())
-    } else {
-        Err(ErrorApp::nuevo(Causa::EnlaceNoValido, texto))
+    let inicio = ["https://", "http://"]
+        .iter()
+        .filter_map(|p| minusculas.find(p))
+        .min();
+    let candidato = texto[inicio.unwrap_or(0)..]
+        .split_whitespace()
+        .next()
+        .unwrap_or("");
+    let resto = candidato.split_once("://").map_or(candidato, |(_, r)| r);
+    let servidor = resto.split(['/', '?', '#']).next().unwrap_or("");
+    let valido = (inicio.is_some() || !candidato.contains("://"))
+        && servidor.contains('.')
+        && !servidor.starts_with(['.', '-'])
+        && !servidor.ends_with('.')
+        && servidor
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '.' | '-' | ':'));
+    if !valido {
+        return Err(ErrorApp::nuevo(Causa::EnlaceNoValido, texto.trim()));
     }
+    Ok(if inicio.is_some() {
+        candidato.to_owned()
+    } else {
+        format!("https://{candidato}")
+    })
 }
 
 /// Opciones comunes a consultar y descargar.
@@ -157,18 +171,27 @@ mod pruebas {
     use super::*;
 
     #[test]
-    fn valida_enlaces() {
-        assert_eq!(
-            validar_enlace("  https://youtu.be/abc \n").unwrap(),
-            "https://youtu.be/abc"
-        );
+    fn encuentra_el_enlace() {
+        for (texto, enlace) in [
+            ("  https://youtu.be/abc \n", "https://youtu.be/abc"),
+            (
+                "Mira ¡esto! https://vm.tiktok.com/x/ 😂",
+                "https://vm.tiktok.com/x/",
+            ),
+            ("youtube.com/watch?v=1", "https://youtube.com/watch?v=1"),
+            ("HTTPS://X.com/a", "HTTPS://X.com/a"),
+        ] {
+            assert_eq!(validar_enlace(texto).unwrap(), enlace);
+        }
         for malo in [
             "",
             "hola",
-            "file:///C:/Windows",
-            "--exec calc",
+            "file:///C:/Windows/a.exe",
+            "C:\\video.mp4",
+            "--exec calc.exe",
+            "-o.x",
             "https://",
-            "https://a.com/x y",
+            "https://?a.b",
         ] {
             assert!(validar_enlace(malo).is_err(), "{malo}");
         }

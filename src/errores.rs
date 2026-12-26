@@ -58,7 +58,7 @@ impl Causa {
             ),
             Self::ExtractorAntiguo => (
                 "El sitio cambió y yt-dlp aún no lo entiende",
-                "Abre Configuración y pulsa «Buscar actualización». Si ya está al día, inténtalo de nuevo mañana.",
+                "Abre Ajustes y pulsa «Buscar actualización». Si ya está al día, inténtalo de nuevo mañana.",
             ),
             Self::DemasiadasSolicitudes => (
                 "El sitio pide una pausa",

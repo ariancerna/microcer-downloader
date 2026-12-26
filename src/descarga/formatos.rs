@@ -229,14 +229,7 @@ fn calidad(
 pub fn calidades_mp3(duracion: Option<f64>) -> Vec<Calidad> {
     KBPS.into_iter()
         .map(|kbps| Calidad {
-            nombre: format!(
-                "{kbps} kbps · {}",
-                match kbps {
-                    320 => "máxima",
-                    192 => "recomendada",
-                    _ => "ligera",
-                }
-            ),
+            nombre: format!("{kbps} kbps"),
             altura: 0,
             bytes: duracion.map(|d| (d * f64::from(kbps) * 1000.0 / 8.0) as u64),
             pedido: Pedido::Audio { kbps },
