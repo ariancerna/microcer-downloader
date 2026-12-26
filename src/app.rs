@@ -22,6 +22,7 @@ use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas};
 use microcer::historial::{Entrada, Historial};
 use microcer::proceso::Cancelacion;
+use microcer::registro;
 use microcer::reintentos::Reintentos;
 use microcer::{almacen, red, sistema, texto};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
@@ -40,6 +41,7 @@ const MINIATURA_MAXIMA: u64 = 10 * 1024 * 1024;
 pub struct App {
     ventana: Weak<Ventana>,
     datos: PathBuf,
+    errores: Arc<registro::Registro>,
     herramientas: Herramientas,
     ajustes: Mutex<Ajustes>,
     historial: Mutex<Historial>,
@@ -94,8 +96,11 @@ struct Hallazgo {
 
 pub fn iniciar(ventana: &Ventana) {
     let datos = sistema::carpeta_datos();
+    let errores = Arc::new(registro::Registro::abrir(&datos));
+    anotar_interrupciones(errores.clone());
     let app = Arc::new(App {
         ventana: ventana.as_weak(),
+        errores,
         herramientas: Herramientas::abrir(datos.join("herramientas")),
         ajustes: Mutex::new(almacen::leer(&datos.join("ajustes.json"))),
         historial: Mutex::new(Historial::abrir(&datos)),
@@ -163,6 +168,7 @@ impl App {
             .cambiar_historial(Historial::vaciar));
         al!(on_guardar_ajustes, |app| app.leer_ajustes());
         al!(on_elegir_cookies, |app, cual| app.elegir_cookies(cual));
+        al!(on_abrir_registro, |app| app.abrir_registro());
         al!(on_actualizar_ytdlp, |app| app.buscar_actualizacion(true));
     }
 
@@ -176,6 +182,7 @@ impl App {
     }
 
     fn mostrar_fallo(self: &Arc<Self>, error: ErrorApp) {
+        self.errores.anotar("aviso", &error, &[]);
         self.pintar(move |_, v| {
             v.global::<Estado>().set_fallo(Fallo {
                 visible: true,
@@ -348,7 +355,10 @@ impl App {
             let aviso = match app.herramientas.actualizar_ytdlp(&Cancelacion::nueva()) {
                 Ok(Actualizacion::AlDia(_)) => "Ya tienes la última versión.".to_owned(),
                 Ok(Actualizacion::Instalada(v)) => format!("Se instaló la versión {v}."),
-                Err(e) => format!("{}. {}", e.titulo(), e.solucion()),
+                Err(e) => {
+                    app.errores.anotar("actualizar yt-dlp", &e, &[]);
+                    format!("{}. {}", e.titulo(), e.solucion())
+                }
             };
             app.pintar(move |app, v| {
                 let e = v.global::<Estado>();
@@ -995,6 +1005,11 @@ impl App {
                 }
             }
             Err(error) => {
+                self.errores.anotar(
+                    "descarga",
+                    &error,
+                    &[&tarea.titulo, &tarea.autor, &tarea.url],
+                );
                 self.cambiar_cola(|c| {
                     c.mostrar(&id, |v| {
                         v.detalle = format!("{}. {}", error.titulo(), error.solucion());
@@ -1040,8 +1055,21 @@ impl App {
     }
 
     fn explicar(self: &Arc<Self>, e: &ErrorApp) {
+        self.errores.anotar("aviso", e, &[]);
         let texto = format!("{}\n{}\n\n{}", e.titulo(), e.solucion(), e.detalles);
         self.pintar(move |_, v| v.global::<Estado>().set_detalles(texto.into()));
+    }
+
+    fn abrir_registro(self: &Arc<Self>) {
+        let ruta = self.errores.ruta().to_owned();
+        if ruta.is_file() {
+            self.abrir(ruta, sistema::abrir_archivo);
+        } else {
+            self.pintar(|_, v| {
+                v.global::<Estado>()
+                    .set_aviso_registro("Todavía no hay ningún error anotado.".into());
+            });
+        }
     }
 
     // ---- Historial ----
@@ -1224,6 +1252,15 @@ impl App {
             }
         });
     }
+}
+
+/// Un fallo interno no se ve en pantalla: al menos queda anotado.
+fn anotar_interrupciones(errores: Arc<registro::Registro>) {
+    let anterior = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |interrupcion| {
+        errores.anotar_interrupcion(&interrupcion.to_string().replace('\n', " "));
+        anterior(interrupcion);
+    }));
 }
 
 impl Tanda {
