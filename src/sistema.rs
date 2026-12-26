@@ -52,6 +52,16 @@ pub fn es_unica(titulo: &str) -> bool {
     false
 }
 
+/// Texto que el usuario tiene copiado.
+pub fn portapapeles() -> Option<String> {
+    // Permite probar la app sin tocar el portapapeles del usuario.
+    #[cfg(debug_assertions)]
+    if let Ok(texto) = std::env::var("MICROCER_PORTAPAPELES") {
+        return Some(texto);
+    }
+    arboard::Clipboard::new().ok()?.get_text().ok()
+}
+
 /// Abre un archivo con su programa predeterminado.
 pub fn abrir_archivo(archivo: &Path) -> Resultado<()> {
     comprobar(archivo)?;

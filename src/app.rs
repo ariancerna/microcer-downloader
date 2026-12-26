@@ -23,6 +23,7 @@ use microcer::historial::{Entrada, Historial};
 use microcer::proceso::Cancelacion;
 use microcer::reintentos::Reintentos;
 use microcer::{almacen, red, sistema, texto};
+use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
 use slint::{
     ComponentHandle, Image, Model, ModelExt, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString,
     VecModel, Weak,
@@ -42,6 +43,8 @@ pub struct App {
     historial: Mutex<Historial>,
     cola: Mutex<Cola>,
     busqueda: Mutex<Hallazgo>,
+    /// Último enlace copiado que se ofreció, para no insistir con él.
+    ofrecido: Mutex<String>,
 }
 
 /// Las descargas usan las cookies que estén elegidas en cada momento.
@@ -85,12 +88,15 @@ pub fn iniciar(ventana: &Ventana) {
         historial: Mutex::new(Historial::abrir(&datos)),
         cola: Mutex::new(Cola::abrir(&datos)),
         busqueda: Mutex::default(),
+        ofrecido: Mutex::default(),
         datos,
     });
     cookies::limpiar_copias();
     app.conectar(ventana);
     app.mostrar_ajustes(ventana);
     app.pintar_cola();
+    app.vigilar_ventana(ventana);
+    app.ofrecer_enlace();
     if app.herramientas.programas().is_none() {
         app.preparar();
     } else {
@@ -161,6 +167,44 @@ impl App {
                 solucion: error.solucion().into(),
                 detalles: detalles(&error).into(),
                 reintentable: true,
+            });
+        });
+    }
+
+    // ---- Avisos ----
+
+    fn vigilar_ventana(self: &Arc<Self>, ventana: &Ventana) {
+        let app = self.clone();
+        ventana.window().on_winit_window_event(move |_, evento| {
+            if let winit::event::WindowEvent::Focused(true) = evento {
+                app.ofrecer_enlace();
+            }
+            EventResult::Propagate
+        });
+    }
+
+    /// Mira si hay un enlace de video copiado y, si es nuevo, ofrece buscarlo.
+    fn ofrecer_enlace(self: &Arc<Self>) {
+        if !self.ajustes().ofrecer_enlaces {
+            return;
+        }
+        let app = self.clone();
+        // Otro programa puede tener ocupado el portapapeles un momento.
+        thread::spawn(move || {
+            let copiado = sistema::portapapeles().and_then(|t| info::enlace_copiado(&t));
+            let Some(enlace) = copiado else { return };
+            {
+                let mut ofrecido = app.ofrecido.lock().unwrap();
+                if *ofrecido == enlace {
+                    return;
+                }
+                ofrecido.clone_from(&enlace);
+            }
+            app.pintar(move |_, v| {
+                let e = v.global::<Estado>();
+                if e.get_enlace() != enlace.as_str() {
+                    e.set_copiado(enlace.into());
+                }
             });
         });
     }
@@ -271,6 +315,7 @@ impl App {
             let e = v.global::<Estado>();
             e.set_enlace(limpio.into());
             e.set_fallo(Fallo::default());
+            e.set_copiado("".into());
             e.set_busqueda(Busqueda::Buscando);
         });
         let Some(programas) = programas else {
@@ -1000,6 +1045,7 @@ impl App {
         e.set_caratula(a.caratula);
         e.set_simultaneas(a.simultaneas as i32);
         e.set_limite(a.limite as i32);
+        e.set_ofrece_enlaces(a.ofrecer_enlaces);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
         let (cookies, archivo) = match &a.cookies {
@@ -1026,6 +1072,7 @@ impl App {
             a.caratula = e.get_caratula();
             a.simultaneas = e.get_simultaneas().clamp(1, 4) as usize;
             a.limite = e.get_limite().max(0) as u32;
+            a.ofrecer_enlaces = e.get_ofrece_enlaces();
             a.abrir_carpeta = e.get_abre_carpeta();
             a.actualizar_ytdlp = e.get_actualiza_solo();
         });

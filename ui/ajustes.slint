@@ -154,6 +154,15 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
+                nombre: "Ofrecer los enlaces que copies";
+                ayuda: "Solo mira lo copiado al volver a la app, y no busca nada sin que lo aceptes.";
+                Switch {
+                    accessible-label: "Ofrecer los enlaces que copies";
+                    checked <=> Estado.ofrece-enlaces;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
+            Fila {
                 nombre: "Abrir la carpeta al terminar";
                 Switch {
                     accessible-label: "Abrir la carpeta al terminar";

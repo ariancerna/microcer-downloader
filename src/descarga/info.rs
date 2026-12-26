@@ -111,6 +111,44 @@ pub fn servidor(url: &str) -> String {
     }
 }
 
+/// Sitios de video y música que se reconocen al copiar un enlace.
+const CONOCIDOS: &[&str] = &[
+    "bilibili.com",
+    "dailymotion.com",
+    "facebook.com",
+    "fb.watch",
+    "instagram.com",
+    "kick.com",
+    "pinterest.com",
+    "reddit.com",
+    "soundcloud.com",
+    "streamable.com",
+    "tiktok.com",
+    "twitch.tv",
+    "twitter.com",
+    "vimeo.com",
+    "x.com",
+    "youtube.com",
+];
+
+/// Enlace que vale la pena ofrecer entre lo que el usuario copió.
+///
+/// Solo si copió el enlace y nada más, y es de un video de un sitio conocido.
+pub fn enlace_copiado(texto: &str) -> Option<String> {
+    let texto = texto.trim();
+    if texto.len() > 2000 || texto.contains(char::is_whitespace) || !texto.starts_with("http") {
+        return None;
+    }
+    let enlace = validar_enlace(texto).ok()?;
+    let servidor = servidor(&enlace);
+    let conocido = CONOCIDOS
+        .iter()
+        .any(|c| servidor == *c || servidor.ends_with(&format!(".{c}")));
+    // La portada del sitio no es ningún video.
+    let ruta = enlace.split_once("://")?.1.split_once('/')?.1;
+    (conocido && !ruta.trim_matches('/').is_empty()).then_some(enlace)
+}
+
 /// Dirección de la lista completa si el enlace es de un video dentro de una.
 ///
 /// Las mezclas automáticas (`RD…`) no tienen fin y las listas personales
@@ -341,6 +379,27 @@ mod pruebas {
             interpretar(url(), vivo.into()).unwrap_err().causa,
             Causa::EnVivo
         );
+    }
+
+    #[test]
+    fn ofrece_solo_enlaces_de_video_copiados() {
+        for si in [
+            " https://youtu.be/abc\n",
+            "https://www.youtube.com/watch?v=1",
+            "https://vm.tiktok.com/x/",
+        ] {
+            assert_eq!(enlace_copiado(si).as_deref(), Some(si.trim()));
+        }
+        for no in [
+            "https://www.youtube.com/",
+            "https://mibanco.com/cuenta?id=1",
+            "mira https://youtu.be/abc",
+            "youtu.be/abc",
+            "https://falsoyoutube.com/x",
+            "",
+        ] {
+            assert_eq!(enlace_copiado(no), None, "{no}");
+        }
     }
 
     #[test]

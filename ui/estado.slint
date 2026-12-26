@@ -66,6 +66,8 @@ export global Estado {
     in property <Busqueda> busqueda;
     in property <Ficha> ficha;
     in property <Fallo> fallo;
+    // Enlace copiado que se ofrece buscar; vacío si no hay ninguno
+    in-out property <string> copiado;
     callback buscar(string);
     callback limpiar();
     callback reintentar();
@@ -140,6 +142,7 @@ export global Estado {
     in-out property <int> simultaneas;
     // En KB/s; 0 es sin límite
     in-out property <int> limite;
+    in-out property <bool> ofrece-enlaces;
     in-out property <bool> abre-carpeta;
     in-out property <bool> actualiza-solo;
     // 0: ninguna, 1: Firefox, 2: archivo
