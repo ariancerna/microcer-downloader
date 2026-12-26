@@ -14,7 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::formatos::Pedido;
 use super::info::{self, Hallado};
 use super::progreso::{
-    self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_PROCESO,
+    self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_ESTADO, MARCA_PROCESO,
 };
 use super::recorte::Recorte;
 use super::subtitulos::{self, Subtitulo};
@@ -282,6 +282,12 @@ impl Intento<'_> {
             // Sin esto, un corte dejaría huecos en el video en vez de dar error.
             .arg("--abort-on-unavailable-fragments")
             .arg("--continue")
+            // Un directo no termina nunca: se grabaría hasta llenar el disco.
+            .args(["--match-filters", "!is_live"])
+            .args([
+                "--print",
+                &format!("pre_process:{MARCA_ESTADO}%(live_status)s"),
+            ])
             .args(["--output", "archivo.%(ext)s", "--paths"])
             .arg(self.carpeta);
         if self.tarea.sin_titulo() {
@@ -313,6 +319,7 @@ impl Intento<'_> {
         let mut archivo = None;
         let mut ultimo: Option<Instant> = None;
         let mut errores = String::new();
+        let mut en_vivo = false;
         let contador = &mut self.contador;
         let recibidos = &mut self.datos;
         let fin = proceso::ejecutar(&mut comando, self.cancelacion, None, |linea| {
@@ -336,6 +343,8 @@ impl Intento<'_> {
                     *recibidos = Some(datos.clone());
                     al_cambiar(Evento::Datos(datos));
                 }
+            } else if let Some(estado) = l.strip_prefix(MARCA_ESTADO) {
+                en_vivo = estado == "is_live";
             } else if let Some(ruta) = l.strip_prefix(MARCA_ARCHIVO) {
                 archivo = serde_json::from_str::<PathBuf>(ruta).ok();
             } else if let Linea::Error(l) = linea {
@@ -362,6 +371,9 @@ impl Intento<'_> {
                     ));
                 }
                 Ok(Some(archivo))
+            }
+            (Fin::Terminado(estado), None) if estado.success() && en_vivo => {
+                Err(ErrorApp::nuevo(Causa::EnVivo, &self.tarea.url))
             }
             _ => {
                 let mut error = ErrorApp::de_ytdlp(&errores);

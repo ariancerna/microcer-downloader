@@ -254,6 +254,13 @@ fn renueva_ytdlp_si_quedo_antiguo() {
 }
 
 #[test]
+fn no_graba_un_directo() {
+    let p = Prueba::nueva("directo");
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::EnVivo);
+}
+
+#[test]
 fn avisa_si_falta_la_carpeta() {
     let mut p = Prueba::nueva("carpeta");
     let real = p.tarea.destino.clone();

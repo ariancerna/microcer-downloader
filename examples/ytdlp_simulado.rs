@@ -39,6 +39,11 @@ fn main() {
         );
     }
 
+    // Los directos se filtran antes de empezar, sin ningún error.
+    if caso == "directo" && args.iter().any(|a| a == "!is_live") {
+        println!("[mc-estado]is_live");
+        return;
+    }
     let partes = args.iter().rposition(|a| a == "--playlist-items");
     if caso == "tercero" && partes.is_none_or(|i| args[i + 1] != "3") {
         fallar("pidió otro video");

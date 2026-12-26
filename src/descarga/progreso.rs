@@ -6,6 +6,7 @@ pub const MARCA_AVANCE: &str = "[mc-avance]";
 pub const MARCA_PROCESO: &str = "[mc-proceso]";
 pub const MARCA_ARCHIVO: &str = "[mc-archivo]";
 pub const MARCA_DATOS: &str = "[mc-datos]";
+pub const MARCA_ESTADO: &str = "[mc-estado]";
 
 /// Argumentos para que yt-dlp informe con datos y no con texto.
 pub fn argumentos() -> Vec<String> {
