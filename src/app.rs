@@ -874,6 +874,10 @@ impl App {
                     v.tecnico = detalles(&error);
                 });
                 c.terminar(&id, cola::Estado::Fallida, None);
+                // Insistir con las demás solo alargaría el bloqueo.
+                if error.causa.bloquea_el_sitio() {
+                    c.pausar_sitio(&tarea.url, "el sitio pidió esperar. Reanúdala más tarde.");
+                }
             }),
         }
     }
