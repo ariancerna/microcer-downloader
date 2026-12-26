@@ -42,6 +42,7 @@ Name: "escritorio"; Description: "{cm:CreateDesktopIcon}"
 
 [Files]
 Source: "{#Origen}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Licencias}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\{#Nombre}"; Filename: "{app}\{#Programa}"

@@ -4,9 +4,24 @@
 
 Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust with a native Slint interface: no Electron, no embedded browser. The app interface is in Spanish.
 
-> Work in progress.
+![Choosing the quality of a video](assets/screenshot_download.png)
+
+![Download history with the dark theme](assets/screenshot_history.png)
+
+## Install
+
+Get the [latest version](https://github.com/ariancerna/microcer-downloader/releases/latest):
+
+- **Installer** (`-instalador.exe`): installs the app for the current user, without administrator rights, and adds shortcuts and an uninstaller.
+- **Portable** (`-portable.zip`): needs no installation. Unzip it in any folder you can write to. The app keeps its settings, history and components in `datos`, next to the executable.
+
+Windows may show an "unknown publisher" warning, because the files do not have a commercial code signing certificate.
+
+On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and verifies them with SHA-256.
 
 ## Features
+
+**Download**
 
 - Paste a link to see its thumbnail, title, duration and approximate size
 - Video as MP4, MKV or WebM, up to 4K
@@ -14,19 +29,40 @@ Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust
 - Subtitles inside the video or as a separate `.srt` file
 - Download only part of a video or song
 - Download whole playlists or only the videos you pick, each playlist in its own folder
+- Optional cookies, from Firefox or a file, for videos that need your account (off by default)
+
+**Reliable**
+
 - Download queue with 1 to 4 simultaneous downloads
 - Pause, resume and pick up where you left off, even after closing the app
 - Automatic retries with growing delays when the connection drops
+- Clear error messages with a suggested fix and technical details
+
+**Convenient**
+
 - Optional speed limit
 - Offers to search the video link you just copied; nothing is searched until you accept
 - Windows notification when the queue finishes
-- Optional cookies, from Firefox or a file, for videos that need your account (off by default)
 - Light and dark themes, or the same as Windows
-- Clear error messages with a suggested fix and technical details
-- Download history and settings
 - Automatic yt-dlp updates
 
-On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and verifies them with SHA-256.
+**Light**
+
+| | Microcer Downloader | YT Downloader 1.1.1 (Electron) |
+|---|---|---|
+| Time to open | 47 ms | 362 ms |
+| Private memory when idle | 6 MB | 64 MB |
+| Installer | 8 MB, plus 100 MB of components on first launch | 131 MB |
+
+Measured on the same Windows 11 computer, with the median of 7 launches. YT Downloader is the previous version of this project.
+
+## Updates
+
+The app looks for a new version once a day and shows what changed. Nothing is installed without your permission, and you can turn the search off in the settings. Each release is signed, and the app rejects files that were modified. The portable version tells you about new versions and opens the download page.
+
+## Privacy
+
+The app has no accounts, ads or analytics. It connects only to the sites you download from and to GitHub, to get its components and updates. The error log stays on your computer and does not include links, titles or your user name.
 
 ## Build
 
@@ -39,20 +75,11 @@ cargo build --release
 
 The final executable is `target/release/MicrocerDownloader.exe`. It needs no other files.
 
-## Installer and portable version
-
-You need [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer.
+To create the installer and the portable version in `dist/`, install [Inno Setup 6](https://jrsoftware.org/isinfo.php) and run:
 
 ```
 powershell -ExecutionPolicy Bypass -File instalador\empaquetar.ps1
 ```
-
-This creates two files in `dist/`:
-
-- `MicrocerDownloader-<version>-instalador.exe` installs the app for the current user, without administrator rights, and adds shortcuts and an uninstaller. When uninstalling, you choose whether to delete your settings and history. Your videos and music are never touched.
-- `MicrocerDownloader-<version>-portable.zip` needs no installation. Unzip it in any folder you can write to: the app keeps its settings, history and components in `datos`, next to the executable.
-
-The files are not signed yet, so Windows may show an "unknown publisher" warning.
 
 ## Test
 
@@ -61,12 +88,18 @@ cargo test
 cargo test --test real -- --ignored
 ```
 
-The second command uses the real tools and needs an internet connection.
+The second command uses the real tools and needs an internet connection. Running it many times in a row can make YouTube block the connection for a while.
 
 ## Responsible use
 
 Only download content you own, that is freely licensed or that you have permission to use, and respect the terms of each site.
 
-## Credits
+## License
 
-Made with [Slint](https://slint.dev), [yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://ffmpeg.org) and [Deno](https://deno.com).
+[MIT](LICENSE) © 2026 Arian Cerna
+
+Made with [Slint](https://slint.dev), under its royalty-free license. The licenses of all the included libraries are in `licencias.txt`, next to the installed app.
+
+[yt-dlp](https://github.com/yt-dlp/yt-dlp), [ffmpeg](https://ffmpeg.org) and [Deno](https://deno.com) are separate programs with their own licenses. They are not part of this repository: the app downloads them from their official releases.
+
+The screenshots show videos by [Blender](https://www.blender.org), such as Big Buck Bunny, © Blender Foundation, licensed under CC BY 3.0.
