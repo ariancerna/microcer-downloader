@@ -27,6 +27,8 @@ pub struct Ajustes {
     pub ofrecer_enlaces: bool,
     pub avisar_al_terminar: bool,
     pub abrir_carpeta: bool,
+    /// Al cerrar la ventana, la app sigue junto al reloj.
+    pub bandeja: bool,
     pub actualizar_ytdlp: bool,
     pub cookies: Cookies,
     pub idioma: Idioma,
@@ -62,6 +64,7 @@ impl Default for Ajustes {
             ofrecer_enlaces: true,
             avisar_al_terminar: true,
             abrir_carpeta: false,
+            bandeja: false,
             actualizar_ytdlp: true,
             cookies: Cookies::Ninguna,
             idioma: Idioma::Sistema,

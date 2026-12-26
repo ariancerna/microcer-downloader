@@ -3,6 +3,7 @@
 
 mod ajustes;
 mod avisos;
+mod bandeja;
 mod busqueda;
 mod cola;
 mod componentes;
@@ -93,7 +94,7 @@ impl Entorno for App {
     }
 }
 
-pub fn iniciar(ventana: &Ventana) {
+pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
     let datos = sistema::carpeta_datos();
     let errores = Arc::new(registro::Registro::abrir(&datos));
     anotar_interrupciones(errores.clone());
@@ -118,9 +119,16 @@ pub fn iniciar(ventana: &Ventana) {
     app.conectar(ventana);
     app.mostrar_ajustes(ventana);
     app.aplicar_colores(ventana);
+    app.aplicar_bandeja(ventana);
     app.pintar_cola();
     app.vigilar_ventana(ventana);
     app.ofrecer_enlace();
+    let otra = app.clone();
+    thread::spawn(move || {
+        while llamadas.esperar() {
+            otra.mostrar_ventana();
+        }
+    });
     if app.herramientas.programas().is_none() {
         app.preparar();
     } else {

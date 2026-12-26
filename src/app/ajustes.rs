@@ -22,6 +22,7 @@ impl App {
         e.set_lengua(a.idioma as i32);
         e.set_apariencia(a.apariencia as i32);
         e.set_abre_carpeta(a.abrir_carpeta);
+        e.set_usa_bandeja(a.bandeja);
         e.set_actualiza_solo(a.actualizar_ytdlp);
         let (cookies, archivo) = match &a.cookies {
             Cookies::Ninguna => (0, String::new()),
@@ -64,10 +65,12 @@ impl App {
                 _ => Apariencia::Sistema,
             };
             a.abrir_carpeta = e.get_abre_carpeta();
+            a.bandeja = e.get_usa_bandeja();
             a.actualizar_ytdlp = e.get_actualiza_solo();
             a.buscar_versiones = e.get_busca_versiones();
         });
         self.aplicar_colores(&ventana);
+        self.aplicar_bandeja(&ventana);
         if self.ajustes().idioma != antes {
             self.traducir(&e);
         }

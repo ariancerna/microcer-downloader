@@ -8,16 +8,18 @@ use std::process::Command;
 use std::ptr::{null, null_mut};
 use std::time::Duration;
 
-use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, WAIT_OBJECT_0};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
-use windows_sys::Win32::System::Threading::CreateMutexW;
+use windows_sys::Win32::System::Threading::{
+    CreateEventW, CreateMutexW, INFINITE, SetEvent, WaitForSingleObject,
+};
 use windows_sys::Win32::UI::Shell::{
     NIF_ICON, NIF_INFO, NIF_TIP, NIIF_LARGE_ICON, NIIF_RESPECT_QUIET_TIME, NIIF_USER, NIM_ADD,
     NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW, ShellExecuteW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, LoadIconW, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+    ASFW_ANY, AllowSetForegroundWindow, LoadIconW, SW_SHOWNORMAL,
 };
 
 use crate::errores::{Causa, ErrorApp, Resultado};
@@ -58,23 +60,46 @@ fn ancha(texto: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     texto.as_ref().encode_wide().chain([0]).collect()
 }
 
-/// `false` si la app ya estaba abierta; en ese caso, trae su ventana al frente.
-pub fn es_unica(titulo: &str) -> bool {
-    let nombre = ancha("Local\\MicrocerDownloader");
-    // SAFETY: las cadenas terminan en cero. El candado se deja abierto a
-    // propósito: Windows lo libera cuando el proceso termina.
-    unsafe {
-        CreateMutexW(null(), 0, nombre.as_ptr());
-        if GetLastError() != ERROR_ALREADY_EXISTS {
-            return true;
-        }
-        let ventana = FindWindowW(null(), ancha(titulo).as_ptr());
-        if !ventana.is_null() {
-            ShowWindow(ventana, SW_RESTORE);
-            SetForegroundWindow(ventana);
-        }
+/// Señal con la que otra copia pide ver la ventana de esta.
+pub struct Llamadas(isize);
+
+/// `None` si la app ya estaba abierta; en ese caso, le pide que se muestre.
+///
+/// Una copia no puede mostrar la ventana de la otra: si está oculta en la
+/// bandeja, solo su dueña sabe volver a dibujarla.
+pub fn ser_unica() -> Option<Llamadas> {
+    // El instalador también busca este candado para saber si la app está abierta.
+    #[cfg_attr(not(debug_assertions), allow(unused_mut))]
+    let mut nombre = String::from("Local\\MicrocerDownloader");
+    // Permite probar la app sin cerrar la del usuario.
+    #[cfg(debug_assertions)]
+    if let Ok(otro) = std::env::var("MICROCER_CANDADO") {
+        nombre.push_str(&otro);
     }
-    false
+    let candado = ancha(&nombre);
+    let llamada = ancha(nombre + ".Mostrar");
+    // SAFETY: las cadenas terminan en cero. El candado y la señal se dejan
+    // abiertos a propósito: Windows los libera cuando el proceso termina.
+    unsafe {
+        CreateMutexW(null(), 0, candado.as_ptr());
+        let ocupado = GetLastError() == ERROR_ALREADY_EXISTS;
+        let evento = CreateEventW(null(), 0, 0, llamada.as_ptr());
+        if !ocupado {
+            return Some(Llamadas(evento as isize));
+        }
+        // Cede a la otra copia el permiso para ponerse al frente.
+        AllowSetForegroundWindow(ASFW_ANY);
+        SetEvent(evento);
+    }
+    None
+}
+
+impl Llamadas {
+    /// Espera a la próxima llamada. `false` si ya no puede haber más.
+    pub fn esperar(&self) -> bool {
+        // SAFETY: el identificador sigue abierto hasta que termina el proceso.
+        unsafe { WaitForSingleObject(self.0 as _, INFINITE) == WAIT_OBJECT_0 }
+    }
 }
 
 /// Si Windows muestra las apps con colores oscuros.

@@ -7,11 +7,10 @@ use slint::ComponentHandle;
 slint::include_modules!();
 
 fn main() -> Result<(), slint::PlatformError> {
-    // Debe coincidir con el título de la ventana en ui/app.slint.
-    if !microcer::sistema::es_unica("Microcer Downloader") {
+    let Some(llamadas) = microcer::sistema::ser_unica() else {
         return Ok(());
-    }
+    };
     let ventana = Ventana::new()?;
-    app::iniciar(&ventana);
+    app::iniciar(&ventana, llamadas);
     ventana.run()
 }

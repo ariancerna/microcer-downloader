@@ -179,6 +179,15 @@ export component Ajustes inherits ScrollView {
                     toggled => { Estado.guardar-ajustes(); }
                 }
             }
+            Fila {
+                nombre: @tr("Seguir abierta al cerrar la ventana");
+                ayuda: @tr("La X deja la app junto al reloj y las descargas continúan. Para cerrarla del todo, haz clic derecho en su icono y elige «Salir».");
+                Switch {
+                    accessible-label: @tr("Seguir abierta al cerrar la ventana");
+                    checked <=> Estado.usa-bandeja;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
         }
 
         Seccion {

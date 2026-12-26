@@ -45,6 +45,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 - Optional speed limit
 - Offers to search the video link you just copied; nothing is searched until you accept
 - Windows notification when the queue finishes
+- Optional icon next to the clock: the app keeps downloading after you close the window (off by default)
 - Light and dark themes, or the same as Windows
 - Spanish and English, or the same as Windows
 - Automatic yt-dlp updates
