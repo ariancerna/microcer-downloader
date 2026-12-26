@@ -121,6 +121,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
     });
     cookies::limpiar_copias();
     app.aplicar_idioma();
+    app.actualizar_perfiles();
     app.conectar(ventana);
     app.mostrar_ajustes(ventana);
     app.aplicar_colores(ventana);
@@ -163,6 +164,10 @@ impl App {
         al!(on_aplicar_perfil, |app, cual| app.aplicar_perfil(cual));
         al!(on_guardar_perfil, |app, nombre| app.guardar_perfil(&nombre));
         al!(on_borrar_perfil, |app, cual| app.borrar_perfil(cual));
+        al!(on_renombrar_perfil, |app, cual, nombre| app
+            .renombrar_perfil(cual, &nombre));
+        let app = self.clone();
+        estado.on_nombre_libre(move |cual, nombre| app.nombre_libre(cual, &nombre));
         al!(on_revisar_perfil, |app| app.revisar_perfil());
         let app = self.clone();
         estado.on_existe_perfil(move |nombre| app.existe_perfil(&nombre));

@@ -29,7 +29,8 @@ pub struct Perfil {
     pub voz: Option<String>,
 }
 
-/// Los que trae la app, hasta que el usuario guarda o borra alguno.
+/// Los que trae la app, hasta que el usuario guarda o borra alguno. Se llaman
+/// por su uso para no confundirlos con los formatos, que son video y música.
 pub fn ejemplos() -> Vec<Perfil> {
     let base = Perfil {
         altura: 1080,
@@ -39,15 +40,53 @@ pub fn ejemplos() -> Vec<Perfil> {
     };
     vec![
         Perfil {
-            nombre: tr!("Música", "Music").into(),
+            nombre: tr!("Para escuchar", "To listen").into(),
             musica: true,
             ..base.clone()
         },
         Perfil {
-            nombre: "Video".into(),
+            nombre: tr!("Para ver", "To watch").into(),
             ..base
         },
     ]
+}
+
+/// Hasta la 1.1.0, los de ejemplo se llamaban como los formatos. Cambia el
+/// nombre a los que siguen guardados sin tocar. `true` si cambió alguno.
+pub fn actualizar_nombres(perfiles: &mut [Perfil]) -> bool {
+    const ANTES: [&[&str]; 2] = [&["Música", "Music"], &["Video"]];
+    let mut cambio = false;
+    for (ejemplo, antes) in ejemplos().into_iter().zip(ANTES) {
+        if buscar(perfiles, &ejemplo.nombre).is_some() {
+            continue;
+        }
+        let intacto = perfiles.iter_mut().find(|p| {
+            antes.contains(&p.nombre.as_str())
+                && **p
+                    == Perfil {
+                        nombre: p.nombre.clone(),
+                        ..ejemplo.clone()
+                    }
+        });
+        if let Some(p) = intacto {
+            p.nombre = ejemplo.nombre;
+            cambio = true;
+        }
+    }
+    cambio
+}
+
+/// Cambia el nombre de un perfil. `false` si queda vacío o ya lo tiene otro.
+pub fn renombrar(perfiles: &mut [Perfil], cual: usize, nombre: &str) -> bool {
+    let libre = nombre_libre(perfiles, cual, nombre);
+    if libre && let Some(p) = perfiles.get_mut(cual) {
+        p.nombre = limpiar_nombre(nombre);
+    }
+    libre
+}
+
+pub fn nombre_libre(perfiles: &[Perfil], cual: usize, nombre: &str) -> bool {
+    !limpiar_nombre(nombre).is_empty() && buscar(perfiles, nombre).is_none_or(|i| i == cual)
 }
 
 /// Nombre listo para guardar: sin espacios de más ni saltos de línea.
@@ -94,17 +133,43 @@ mod pruebas {
         let mut p = ejemplos();
         let nuevo = Perfil {
             kbps: 128,
-            ..perfil("  música \n")
+            ..perfil("  para  escuchar \n")
         };
         assert!(guardar(&mut p, nuevo));
         assert_eq!(p.len(), 2);
-        assert_eq!((&*p[0].nombre, p[0].kbps), ("música", 128));
+        assert_eq!((&*p[0].nombre, p[0].kbps), ("para escuchar", 128));
         assert!(!guardar(&mut p, perfil("  ")));
         for i in p.len()..MAXIMO {
             assert!(guardar(&mut p, perfil(&i.to_string())));
         }
         assert!(!guardar(&mut p, perfil("uno más")));
-        assert!(guardar(&mut p, perfil("VIDEO")), "reemplazar siempre cabe");
+        assert!(
+            guardar(&mut p, perfil("PARA VER")),
+            "reemplazar siempre cabe"
+        );
+    }
+
+    #[test]
+    fn cambia_el_nombre_si_esta_libre() {
+        let mut p = ejemplos();
+        assert!(!renombrar(&mut p, 0, " para VER "), "ya lo tiene otro");
+        assert!(!renombrar(&mut p, 0, "  "));
+        assert!(renombrar(&mut p, 0, "PARA ESCUCHAR"), "el suyo sí vale");
+        assert!(renombrar(&mut p, 1, " Tele  del salón "));
+        assert_eq!(p[1].nombre, "Tele del salón");
+    }
+
+    #[test]
+    fn renueva_solo_los_ejemplos_sin_tocar() {
+        let mut p = ejemplos();
+        p[0].nombre = "Música".into();
+        p[1].nombre = "Video".into();
+        p[1].altura = 720;
+        p.push(perfil("Podcast"));
+        assert!(actualizar_nombres(&mut p));
+        let nombres: Vec<_> = p.iter().map(|p| p.nombre.as_str()).collect();
+        assert_eq!(nombres, ["Para escuchar", "Video", "Podcast"]);
+        assert!(!actualizar_nombres(&mut p));
     }
 
     #[test]

@@ -445,8 +445,8 @@ msgstr "Save profile"
 msgid "No tienes ninguno. Busca un video, elige las opciones y pulsa «Guardar perfil»."
 msgstr "You have none. Search for a video, choose the options and press “Save profile”."
 
-msgid "Para cambiar uno, elígelo en un resultado, ajusta las opciones y guárdalo con el mismo nombre."
-msgstr "To change one, choose it in a result, adjust the options and save it with the same name."
+msgid "Para cambiar sus opciones, elígelo en un resultado, ajústalas y guárdalo con el mismo nombre."
+msgstr "To change its options, choose it in a result, adjust them and save it with the same name."
 
 msgid "Recordará el formato, la calidad, la carpeta, los subtítulos y la carátula que tienes elegidos."
 msgstr "It will remember the format, quality, folder, subtitles and cover art you have chosen."
@@ -534,3 +534,15 @@ msgstr "Audio language"
 
 msgid "Los que no lo tengan, en el original."
 msgstr "Those without it, in the original."
+
+msgid "Ponen todas las opciones de una vez"
+msgstr "They set all the options at once"
+
+msgid "Formato"
+msgstr "Format"
+
+msgid "Cambiar nombre"
+msgstr "Rename"
+
+msgid "Ya hay otro con ese nombre."
+msgstr "There is already another one with that name."
