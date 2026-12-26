@@ -9,7 +9,7 @@ import { Cola } from "cola.slint";
 import { Muelle } from "muelle.slint";
 import { Estado } from "estado.slint";
 
-export { Estado }
+export { Estado, Tema }
 
 component Detalles inherits Rectangle {
     background: #0b0d12a0;
@@ -119,7 +119,13 @@ export component Ventana inherits Window {
     background: Tema.fondo;
     default-font-family: "Segoe UI";
 
-    init => { Palette.color-scheme = Tema.oscuro ? ColorScheme.dark : ColorScheme.light; }
+    // Los controles de Slint siguen los mismos colores que el resto.
+    property <bool> oscuro: Tema.oscuro;
+    function igualar-controles() {
+        Palette.color-scheme = root.oscuro ? ColorScheme.dark : ColorScheme.light;
+    }
+    init => { root.igualar-controles(); }
+    changed oscuro => { root.igualar-controles(); }
 
     VerticalLayout {
         Cabecera { }

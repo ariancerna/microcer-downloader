@@ -7,7 +7,7 @@ export component Avance inherits BarraAvance {
 
     relleno: root.estado == Descarga.completa ? Tema.exito
         : root.estado == Descarga.fallida ? Tema.peligro
-        : root.estado == Descarga.activa ? Tema.marca : Tema.suave;
+        : root.estado == Descarga.activa ? Tema.marca-trazo : Tema.suave;
 }
 
 // Título, estado y botones de una descarga.

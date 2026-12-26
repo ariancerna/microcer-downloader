@@ -182,6 +182,23 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
+            nombre: "Apariencia";
+            Fila {
+                nombre: "Colores";
+                ComboBox {
+                    width: 190px;
+                    accessible-label: "Colores";
+                    model: ["Igual que Windows", "Claros", "Oscuros"];
+                    current-index: Estado.apariencia;
+                    selected => {
+                        Estado.apariencia = self.current-index;
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+        }
+
+        Seccion {
             nombre: "Videos que piden una cuenta";
             Fila {
                 nombre: "Usar mis cookies";

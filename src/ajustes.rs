@@ -27,6 +27,17 @@ pub struct Ajustes {
     pub abrir_carpeta: bool,
     pub actualizar_ytdlp: bool,
     pub cookies: Cookies,
+    pub apariencia: Apariencia,
+}
+
+/// Colores de la app.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Apariencia {
+    /// Los mismos que Windows, también si cambian con la app abierta.
+    #[default]
+    Sistema,
+    Clara,
+    Oscura,
 }
 
 impl Default for Ajustes {
@@ -46,6 +57,7 @@ impl Default for Ajustes {
             abrir_carpeta: false,
             actualizar_ytdlp: true,
             cookies: Cookies::Ninguna,
+            apariencia: Apariencia::Sistema,
         }
     }
 }

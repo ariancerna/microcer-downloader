@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use image::RgbImage;
-use microcer::ajustes::Ajustes;
+use microcer::ajustes::{Ajustes, Apariencia};
 use microcer::cola::{self, Arranque, Cola};
 use microcer::cookies::{self, Cookies};
 use microcer::descarga::formatos::{
@@ -31,7 +31,8 @@ use slint::{
 };
 
 use crate::{
-    Busqueda, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Trabajo, Ventana,
+    Busqueda, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Tema, Trabajo,
+    Ventana,
 };
 
 const MINIATURA_MAXIMA: u64 = 10 * 1024 * 1024;
@@ -108,6 +109,7 @@ pub fn iniciar(ventana: &Ventana) {
     cookies::limpiar_copias();
     app.conectar(ventana);
     app.mostrar_ajustes(ventana);
+    app.aplicar_colores(ventana);
     app.pintar_cola();
     app.vigilar_ventana(ventana);
     app.ofrecer_enlace();
@@ -190,14 +192,37 @@ impl App {
     fn vigilar_ventana(self: &Arc<Self>, ventana: &Ventana) {
         let app = self.clone();
         ventana.window().on_winit_window_event(move |_, evento| {
-            if let winit::event::WindowEvent::Focused(si) = evento {
-                app.en_uso.store(*si, Ordering::Relaxed);
-                if *si {
-                    app.ofrecer_enlace();
+            match evento {
+                winit::event::WindowEvent::Focused(si) => {
+                    app.en_uso.store(*si, Ordering::Relaxed);
+                    if *si {
+                        app.ofrecer_enlace();
+                    }
                 }
+                winit::event::WindowEvent::ThemeChanged(_) => {}
+                _ => return EventResult::Propagate,
             }
+            // Windows devuelve la barra de título a sus colores con algunos cambios.
+            app.pintar(|app, v| app.aplicar_colores(v));
             EventResult::Propagate
         });
+    }
+
+    fn aplicar_colores(&self, ventana: &Ventana) {
+        let oscuros = match self.ajustes().apariencia {
+            Apariencia::Sistema => sistema::usa_colores_oscuros(),
+            Apariencia::Clara => false,
+            Apariencia::Oscura => true,
+        };
+        ventana.global::<Tema>().set_oscuro(oscuros);
+        let barra = if oscuros {
+            winit::window::Theme::Dark
+        } else {
+            winit::window::Theme::Light
+        };
+        ventana
+            .window()
+            .with_winit_window(|w| w.set_theme(Some(barra)));
     }
 
     /// Mira si hay un enlace de video copiado y, si es nuevo, ofrece buscarlo.
@@ -1100,6 +1125,7 @@ impl App {
         e.set_limite(a.limite as i32);
         e.set_ofrece_enlaces(a.ofrecer_enlaces);
         e.set_avisa_al_terminar(a.avisar_al_terminar);
+        e.set_apariencia(a.apariencia as i32);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
         let (cookies, archivo) = match &a.cookies {
@@ -1128,9 +1154,15 @@ impl App {
             a.limite = e.get_limite().max(0) as u32;
             a.ofrecer_enlaces = e.get_ofrece_enlaces();
             a.avisar_al_terminar = e.get_avisa_al_terminar();
+            a.apariencia = match e.get_apariencia() {
+                1 => Apariencia::Clara,
+                2 => Apariencia::Oscura,
+                _ => Apariencia::Sistema,
+            };
             a.abrir_carpeta = e.get_abre_carpeta();
             a.actualizar_ytdlp = e.get_actualiza_solo();
         });
+        self.aplicar_colores(&ventana);
         // Puede que ahora quepan más descargas a la vez.
         self.cambiar_cola(|_| {});
     }
