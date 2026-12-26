@@ -81,6 +81,14 @@ To create the installer and the portable version in `dist/`, install [Inno Setup
 powershell -ExecutionPolicy Bypass -File instalador\empaquetar.ps1
 ```
 
+## Release
+
+1. Set the new version in `Cargo.toml`.
+2. Describe the changes in `novedades/<version>.txt` (Spanish, shown in the app) and `novedades/<version>.md` (English, for the release page).
+3. Merge to `main` and push the tag `v<version>`. GitHub Actions tests, builds, signs and publishes it.
+
+The `MICROCER_CLAVE_FIRMA` secret holds the private key. Its public half is in `src/actualizador.rs`, so changing the key leaves installed copies without updates.
+
 ## Test
 
 ```
