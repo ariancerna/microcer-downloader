@@ -1,7 +1,7 @@
-import { ScrollView, TextEdit } from "std-widgets.slint";
+import { LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Titulo, Nota, BarraAvance } from "componentes.slint";
-import { Estado } from "estado.slint";
+import { Estado, Carpeta } from "estado.slint";
 
 // Franja bajo la cabecera: ofrece algo sin interrumpir.
 component Franja inherits Rectangle {
@@ -75,13 +75,16 @@ export component AvisoVersion inherits Franja {
 
 component Dialogo inherits Rectangle {
     in property <string> titulo;
+    in property <length> alto: 420px;
+    // Falso si dentro hay un campo que debe recibir el teclado
+    in property <bool> enfocar: true;
     callback cerrar();
 
     background: #0b0d12a0;
     // Impide pulsar lo que queda detrás.
     TouchArea { }
     FocusScope {
-        init => { self.focus(); }
+        init => { if (root.enfocar) { self.focus(); } }
         key-pressed(evento) => {
             if (evento.text == Key.Escape) {
                 root.cerrar();
@@ -92,7 +95,7 @@ component Dialogo inherits Rectangle {
     }
     Superficie {
         width: min(parent.width - 80px, 680px);
-        height: min(parent.height - 80px, 420px);
+        height: min(parent.height - 80px, root.alto);
         VerticalLayout {
             padding: 24px;
             spacing: 14px;
@@ -184,6 +187,72 @@ export component Novedades inherits Dialogo {
             texto: Estado.instalable ? @tr("Instalar ahora") : @tr("Abrir la página de descarga");
             activo: !root.bajando && !root.ocupada;
             pulsado => { Estado.instalar-version(); }
+        }
+    }
+}
+
+export component NombrePerfil inherits Dialogo {
+    property <bool> existe: campo.text != "" && Estado.existe-perfil(campo.text);
+    property <bool> lleno: !root.existe && Estado.perfiles.length >= 6;
+
+    function guardar() {
+        if (campo.text != "" && !root.lleno) { Estado.guardar-perfil(campo.text); }
+    }
+
+    titulo: @tr("Guardar perfil");
+    alto: 300px;
+    enfocar: false;
+    cerrar => { Estado.nombrando = false; }
+    Nota {
+        text: @tr("Recordará el formato, la calidad, la carpeta, los subtítulos y la carátula que tienes elegidos.");
+        wrap: word-wrap;
+    }
+    campo := LineEdit {
+        accessible-label: @tr("Nombre del perfil");
+        placeholder-text: @tr("Nombre del perfil");
+        text: Estado.perfil >= 0 ? Estado.perfiles[Estado.perfil] : "";
+        accepted => { root.guardar(); }
+        key-pressed(evento) => {
+            if (evento.text == Key.Escape) {
+                root.cerrar();
+                return accept;
+            }
+            return reject;
+        }
+        init => { self.focus(); }
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        Nota {
+            horizontal-stretch: 1;
+            text: @tr("Carpeta: {}", Estado.destino);
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Boton {
+            texto: @tr("Cambiar");
+            pulsado => { Estado.cambiar-carpeta(Carpeta.perfil); }
+        }
+    }
+    Nota {
+        vertical-stretch: 1;
+        text: root.existe ? @tr("Ya hay uno con ese nombre: se reemplazará.")
+            : root.lleno ? @tr("Ya tienes 6, el máximo. Usa el nombre de uno para reemplazarlo o borra alguno en Ajustes.") : "";
+        color: root.lleno ? Tema.peligro : Tema.suave;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Boton {
+            texto: @tr("Cancelar");
+            pulsado => { root.cerrar(); }
+        }
+        Boton {
+            tipo: TipoBoton.principal;
+            texto: root.existe ? @tr("Reemplazar") : @tr("Guardar");
+            activo: campo.text != "" && !root.lleno;
+            pulsado => { root.guardar(); }
         }
     }
 }

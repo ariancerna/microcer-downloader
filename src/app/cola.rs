@@ -41,7 +41,7 @@ impl App {
             calidad: nombre,
             pedido: calidad.pedido,
             bytes,
-            destino: self.ajustes().carpeta.clone(),
+            destino: self.destino(),
             miniatura: video.miniatura,
             subtitulos: self.subtitulos_elegidos(&e).filter(|_| recorte.is_none()),
             recorte,
@@ -63,7 +63,7 @@ impl App {
         let subtitulos = self.subtitulos_elegidos(&e);
         let ahora = chrono::Utc::now().timestamp_millis();
         // Cada lista queda en su propia carpeta, que se crea al empezar.
-        let mut destino = self.ajustes().carpeta.clone();
+        let mut destino = self.destino();
         if self.busqueda().varios.is_none() {
             destino.push(nombre_archivo(&lista.titulo, 60));
         }

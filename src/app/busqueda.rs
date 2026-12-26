@@ -15,6 +15,8 @@ pub(super) struct Hallazgo {
     pub(super) lista: Option<Lista>,
     /// De dónde salió la lista, si son enlaces sueltos.
     pub(super) varios: Option<Leidos>,
+    /// La del perfil aplicado, solo para este resultado.
+    pub(super) carpeta: Option<PathBuf>,
     /// Lista a la que pertenece el video encontrado.
     pub(super) lista_completa: Option<String>,
 }
@@ -39,6 +41,7 @@ impl App {
             b.video = None;
             b.lista = None;
             b.varios = None;
+            b.carpeta = None;
             b.en_espera = programas.is_none().then(|| texto.clone());
             b.cancelacion.clone()
         };
@@ -112,6 +115,7 @@ impl App {
             e.set_ofrece_lista(app.busqueda().lista_completa.is_some());
             app.mostrar_formatos(&e, true);
             e.set_musica(app.ajustes().musica);
+            app.mostrar_perfiles(&e);
             let detalle: Vec<_> = [video.autor, video.sitio]
                 .into_iter()
                 .filter(|t| !t.is_empty())
@@ -172,6 +176,7 @@ impl App {
                 .collect();
             app.mostrar_formatos(&e, true);
             e.set_musica(app.ajustes().musica);
+            app.mostrar_perfiles(&e);
             app.nombrar_lista(&e);
             e.set_elegidos(videos.len() as i32);
             e.set_lista(ModelRc::new(VecModel::from(videos)));

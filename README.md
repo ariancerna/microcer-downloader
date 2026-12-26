@@ -2,7 +2,7 @@
 
 ![Microcer Downloader](assets/microcer_horizontal.png)
 
-Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust with a native Slint interface: no Electron, no embedded browser. The app interface is in Spanish.
+Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust with a native Slint interface: no Electron, no embedded browser. The app is in Spanish and English.
 
 ![Choosing the quality of a video](assets/screenshot_download.png)
 
@@ -29,6 +29,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 - Subtitles inside the video or as a separate `.srt` file
 - Download only part of a video or song
 - Download whole playlists or only the videos you pick, each playlist in its own folder
+- Several links at once: paste them together, open a `.txt` file or drop it on the window
 - Optional cookies, from Firefox or a file, for videos that need your account (off by default)
 
 **Reliable**
@@ -40,10 +41,12 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 
 **Convenient**
 
+- Profiles that save the format, quality, folder and subtitles, and are applied with one click
 - Optional speed limit
 - Offers to search the video link you just copied; nothing is searched until you accept
 - Windows notification when the queue finishes
 - Light and dark themes, or the same as Windows
+- Spanish and English, or the same as Windows
 - Automatic yt-dlp updates
 
 **Light**
@@ -81,10 +84,14 @@ To create the installer and the portable version in `dist/`, install [Inno Setup
 powershell -ExecutionPolicy Bypass -File instalador\empaquetar.ps1
 ```
 
+## Translations
+
+Texts in Rust carry both languages together, with the `tr!` and `trf!` macros. Texts in the Slint files use `@tr` and are translated in `idiomas/en/LC_MESSAGES/microcer-downloader.po`. `cargo test` fails if a translation is missing.
+
 ## Release
 
 1. Set the new version in `Cargo.toml`.
-2. Describe the changes in `novedades/<version>.txt` (Spanish, shown in the app) and `novedades/<version>.md` (English, for the release page).
+2. Describe the changes in `novedades/<version>.txt` and `novedades/<version>.en.txt` (Spanish and English, shown in the app) and `novedades/<version>.md` (for the release page).
 3. Merge to `main` and push the tag `v<version>`. GitHub Actions tests, builds, signs and publishes it.
 
 The `MICROCER_CLAVE_FIRMA` secret holds the private key. Its public half is in `src/actualizador.rs`, so changing the key leaves installed copies without updates.

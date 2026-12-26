@@ -6,7 +6,7 @@ import { Historial } from "historial.slint";
 import { Ajustes } from "ajustes.slint";
 import { Cola } from "cola.slint";
 import { Muelle } from "muelle.slint";
-import { AvisoEnlace, AvisoVersion, Detalles, Novedades } from "avisos.slint";
+import { AvisoEnlace, AvisoVersion, Detalles, NombrePerfil, Novedades } from "avisos.slint";
 import { Estado } from "estado.slint";
 
 export { Estado, Tema }
@@ -60,6 +60,7 @@ export component Ventana inherits Window {
             font-weight: 700;
         }
     }
+    if Estado.nombrando: NombrePerfil { }
     if Estado.ver-novedades: Novedades { }
     if Estado.detalles != "": Detalles { }
 }

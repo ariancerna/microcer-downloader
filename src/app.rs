@@ -8,6 +8,7 @@ mod cola;
 mod componentes;
 mod formatos;
 mod historial;
+mod perfiles;
 mod versiones;
 
 use std::path::PathBuf;
@@ -44,8 +45,8 @@ use slint::{
 };
 
 use crate::{
-    Busqueda, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Tema, Trabajo,
-    Ventana,
+    Busqueda, Carpeta, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Tema,
+    Trabajo, Ventana,
 };
 use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
 use busqueda::{Hallazgo, leer_miniatura, sin_adornos};
@@ -142,9 +143,15 @@ impl App {
         al!(on_abrir_enlaces, |app| app.elegir_archivo_de_enlaces());
         al!(on_limpiar, |app| app.limpiar());
         al!(on_reintentar, |app| app.reintentar());
-        al!(on_cambiar_carpeta, |app| app.cambiar_carpeta());
+        al!(on_cambiar_carpeta, |app, cual| app.cambiar_carpeta(cual));
         al!(on_descargar, |app| app.descargar());
         al!(on_cambiar_formato, |app| app.cambiar_formato());
+        al!(on_aplicar_perfil, |app, cual| app.aplicar_perfil(cual));
+        al!(on_guardar_perfil, |app, nombre| app.guardar_perfil(&nombre));
+        al!(on_borrar_perfil, |app, cual| app.borrar_perfil(cual));
+        al!(on_revisar_perfil, |app| app.revisar_perfil());
+        let app = self.clone();
+        estado.on_existe_perfil(move |nombre| app.existe_perfil(&nombre));
         al!(on_revisar_recorte, |app| app.revisar_recorte());
         al!(on_buscar_lista, |app| app.buscar_lista());
         al!(on_elegir, |app, i| app.elegir(Some(i as usize), None));

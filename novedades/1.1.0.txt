@@ -1,0 +1,6 @@
+Varios enlaces, perfiles e inglés.
+
+- Descarga varios enlaces a la vez: pégalos juntos, abre un archivo .txt o arrástralo a la ventana.
+- Perfiles: guarda el formato, la calidad, la carpeta y los subtítulos, y ponlos con un clic.
+- La app también está en inglés. Cambia el idioma en Ajustes, sin reiniciar.
+- Los campos para descargar solo una parte ya no se salen de su recuadro.

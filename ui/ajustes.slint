@@ -1,7 +1,7 @@
 import { ScrollView, ComboBox, Switch, AboutSlint } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Titulo, Nota } from "componentes.slint";
-import { Estado } from "estado.slint";
+import { Estado, Carpeta } from "estado.slint";
 
 component Seccion inherits Superficie {
     in property <string> nombre;
@@ -71,7 +71,7 @@ export component Ajustes inherits ScrollView {
                 ayuda: Estado.carpeta;
                 Boton {
                     texto: @tr("Cambiar");
-                    pulsado => { Estado.cambiar-carpeta(); }
+                    pulsado => { Estado.cambiar-carpeta(Carpeta.habitual); }
                 }
             }
             Fila {
@@ -178,6 +178,27 @@ export component Ajustes inherits ScrollView {
                     checked <=> Estado.abre-carpeta;
                     toggled => { Estado.guardar-ajustes(); }
                 }
+            }
+        }
+
+        Seccion {
+            nombre: @tr("Perfiles");
+            if Estado.perfiles.length == 0: Nota {
+                text: @tr("No tienes ninguno. Busca un video, elige las opciones y pulsa «Guardar perfil».");
+                wrap: word-wrap;
+            }
+            for perfil[i] in Estado.perfiles: Fila {
+                nombre: perfil;
+                Boton {
+                    tipo: TipoBoton.peligro;
+                    texto: @tr("Borrar");
+                    descripcion: perfil;
+                    pulsado => { Estado.borrar-perfil(i); }
+                }
+            }
+            if Estado.perfiles.length > 0: Nota {
+                text: @tr("Para cambiar uno, elígelo en un resultado, ajusta las opciones y guárdalo con el mismo nombre.");
+                wrap: word-wrap;
             }
         }
 

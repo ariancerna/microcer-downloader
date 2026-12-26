@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::cookies::Cookies;
 use crate::descarga::formatos::{Calidad, Pedido};
 use crate::idioma::Idioma;
+use crate::perfiles::Perfil;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -32,6 +33,8 @@ pub struct Ajustes {
     pub apariencia: Apariencia,
     /// Mirar una vez al día si hay una versión nueva de la app.
     pub buscar_versiones: bool,
+    /// Vacío hasta que se guarda o borra uno: mientras, valen los de ejemplo.
+    pub perfiles: Option<Vec<Perfil>>,
 }
 
 /// Colores de la app.
@@ -64,6 +67,7 @@ impl Default for Ajustes {
             idioma: Idioma::Sistema,
             apariencia: Apariencia::Sistema,
             buscar_versiones: true,
+            perfiles: None,
         }
     }
 }
