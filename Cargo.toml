@@ -5,6 +5,7 @@ edition = "2024"
 description = "Descarga videos y música en Windows, sin complicaciones"
 authors = ["Arian Cerna"]
 repository = "https://github.com/ariancerna/microcer-downloader"
+license = "MIT"
 publish = false
 
 [lib]
