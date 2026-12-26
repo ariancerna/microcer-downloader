@@ -13,6 +13,7 @@ use microcer::descarga::formatos::{
     Calidad, Contenedor, Sonido, calidades, calidades_audio, calidades_lista, contenedores,
 };
 use microcer::descarga::info::{self, Hallado, Lista, Video};
+use microcer::descarga::subtitulos::{self, Eleccion};
 use microcer::descarga::tarea::{self, Evento, Final, Tarea, nombre_archivo};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas};
@@ -418,6 +419,18 @@ impl App {
         if e.get_contenedor() as usize >= posibles.len() {
             e.set_contenedor(0);
         }
+        if nuevo {
+            let idiomas = match &self.busqueda().video {
+                Some(v) => v.subtitulos.iter().map(|s| s.nombre.clone()).collect(),
+                None => subtitulos::PARA_LISTAS
+                    .map(|i| subtitulos::nombre(i, None))
+                    .to_vec(),
+            };
+            let todos = std::iter::once("Sin subtítulos".to_owned()).chain(idiomas);
+            let todos: Vec<SharedString> = todos.map(Into::into).collect();
+            e.set_idiomas(ModelRc::new(VecModel::from(todos)));
+            e.set_idioma(0);
+        }
         e.set_contenedores(nombres(posibles.iter().map(|c| c.extension())));
         e.set_sonidos(nombres(Sonido::TODOS.iter().map(|s| s.extension())));
         e.set_nota_video(Contenedor::TODOS[e.get_contenedor() as usize].nota().into());
@@ -452,6 +465,21 @@ impl App {
         e.set_audios(opciones(&audios, pie));
         e.set_video_elegido(video);
         e.set_audio_elegido(audio);
+    }
+
+    fn subtitulos_elegidos(&self, e: &Estado) -> Option<Eleccion> {
+        let i = usize::try_from(e.get_idioma()).ok()?.checked_sub(1)?;
+        if e.get_musica() {
+            return None;
+        }
+        let idioma = match &self.busqueda().video {
+            Some(v) => v.subtitulos.get(i)?.codigo.clone(),
+            None => (*subtitulos::PARA_LISTAS.get(i)?).to_owned(),
+        };
+        Some(Eleccion {
+            idioma,
+            aparte: e.get_srt_aparte(),
+        })
     }
 
     fn cambiar_formato(&self) {
@@ -496,6 +524,7 @@ impl App {
         let Some(calidad) = self.calidad_elegida(&e) else {
             return;
         };
+        let subtitulos = self.subtitulos_elegidos(&e);
         let ahora = chrono::Utc::now().timestamp_millis();
         // Cada lista queda en su propia carpeta, que se crea al empezar.
         let destino = self
@@ -520,6 +549,7 @@ impl App {
                     bytes: None,
                     destino: destino.clone(),
                     miniatura: video.miniatura,
+                    subtitulos: subtitulos.clone(),
                 };
                 (tarea, None)
             })
@@ -582,6 +612,7 @@ impl App {
             bytes: calidad.bytes,
             destino: self.ajustes().carpeta.clone(),
             miniatura: video.miniatura,
+            subtitulos: self.subtitulos_elegidos(&e),
         };
         self.cambiar_cola(|c| c.agregar([(tarea, Some(video.json))]));
     }
@@ -721,9 +752,18 @@ impl App {
     fn terminar(self: &Arc<Self>, tarea: Tarea, resultado: Resultado<Final>) {
         let id = tarea.id.clone();
         match resultado {
-            Ok(Final::Completa { archivo, bytes }) => {
+            Ok(Final::Completa {
+                archivo,
+                bytes,
+                sin_subtitulos,
+            }) => {
                 let detalle = format!(
-                    "Terminada · {} · {}",
+                    "Terminada{} · {} · {}",
+                    if sin_subtitulos {
+                        " sin subtítulos: el sitio no los entregó"
+                    } else {
+                        ""
+                    },
                     texto::tamano(bytes),
                     archivo.file_name().unwrap_or_default().to_string_lossy()
                 );

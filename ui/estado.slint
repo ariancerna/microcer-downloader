@@ -97,6 +97,10 @@ export global Estado {
     in property <string> nota-audio;
     in property <bool> admite-caratula;
     in-out property <bool> caratula;
+    // El primero de la lista es «Sin subtítulos».
+    in property <[string]> idiomas;
+    in-out property <int> idioma;
+    in-out property <bool> srt-aparte;
     callback cambiar-formato();
     callback cambiar-carpeta();
     callback descargar();

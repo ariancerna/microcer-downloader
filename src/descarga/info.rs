@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::formatos::Formato;
+use super::subtitulos::{self, Subtitulo};
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::Programas;
 use crate::proceso::{self, Cancelacion, Fin, Linea};
@@ -20,6 +21,7 @@ pub struct Video {
     pub duracion: Option<f64>,
     pub miniatura: Option<String>,
     pub formatos: Vec<Formato>,
+    pub subtitulos: Vec<Subtitulo>,
     /// Respuesta completa de yt-dlp: ahorra repetir la consulta al descargar.
     pub json: String,
 }
@@ -218,6 +220,7 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
         duracion,
         miniatura: crudo.thumbnail,
         formatos: crudo.formats.unwrap_or_default(),
+        subtitulos: subtitulos::leer(&json),
         json,
     })))
 }

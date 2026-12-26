@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use microcer::descarga::formatos::Pedido;
+use microcer::descarga::subtitulos::Eleccion;
 use microcer::descarga::tarea::{Entorno, Evento, Final, Tarea, ejecutar};
 use microcer::errores::{Causa, Resultado};
 use microcer::herramientas::Programas;
@@ -56,7 +57,7 @@ impl Prueba {
             },
             tarea: Tarea {
                 id: "1".into(),
-                url: format!("https://prueba/{caso}"),
+                url: format!("https://prueba.test/{caso}"),
                 titulo: "Título: de prueba".into(),
                 autor: String::new(),
                 duracion: None,
@@ -69,6 +70,7 @@ impl Prueba {
                 bytes: None,
                 destino,
                 miniatura: None,
+                subtitulos: None,
             },
         }
     }
@@ -96,7 +98,7 @@ impl Drop for Prueba {
 fn continua_solo_tras_un_corte() {
     let p = Prueba::nueva("corte");
     let (r, eventos) = p.correr(&Cancelacion::nueva());
-    let Final::Completa { archivo, bytes } = r.unwrap() else {
+    let Final::Completa { archivo, bytes, .. } = r.unwrap() else {
         panic!("debió completarse")
     };
     assert_eq!(bytes, 1000);
@@ -123,6 +125,28 @@ fn no_pisa_archivos_existentes() {
             panic!("debió completarse")
         };
         assert_eq!(archivo.file_name().unwrap(), esperado);
+    }
+}
+
+#[test]
+fn sin_subtitulos_igual_entrega_el_video() {
+    let mut p = Prueba::nueva("subtitulos");
+    for (idioma, motivo) in [("es", "el sitio los niega"), ("fr", "no existen")] {
+        p.tarea.subtitulos = Some(Eleccion {
+            idioma: idioma.into(),
+            aparte: true,
+        });
+        let (r, eventos) = p.correr(&Cancelacion::nueva());
+        let Final::Completa { sin_subtitulos, .. } = r.unwrap() else {
+            panic!("debió completarse")
+        };
+        assert!(sin_subtitulos, "{motivo}");
+        assert!(
+            !eventos
+                .iter()
+                .any(|e| matches!(e, Evento::Esperando { .. })),
+            "no debe esperar: {motivo}"
+        );
     }
 }
 

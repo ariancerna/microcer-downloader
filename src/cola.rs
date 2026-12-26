@@ -242,6 +242,7 @@ mod pruebas {
             bytes: None,
             destino: PathBuf::new(),
             miniatura: None,
+            subtitulos: None,
         };
         (tarea, None)
     }

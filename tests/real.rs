@@ -9,6 +9,7 @@ use microcer::descarga::formatos::{
     Calidad, Contenedor, Sonido, calidades, calidades_audio, contenedores,
 };
 use microcer::descarga::info::{Hallado, Video, consultar};
+use microcer::descarga::subtitulos::Eleccion;
 use microcer::descarga::tarea::{Evento, Final, Tarea, ejecutar};
 use microcer::errores::Causa;
 use microcer::herramientas::{Actualizacion, Herramientas};
@@ -68,6 +69,15 @@ fn contiene(datos: &[u8], buscado: &[u8]) -> bool {
 }
 
 fn descargar(nombre: &str, v: &Video, c: &Calidad) -> (Vec<u8>, Vec<Evento>) {
+    descargar_con(nombre, v, c, None)
+}
+
+fn descargar_con(
+    nombre: &str,
+    v: &Video,
+    c: &Calidad,
+    subtitulos: Option<Eleccion>,
+) -> (Vec<u8>, Vec<Evento>) {
     let destino = std::env::temp_dir().join(format!("microcer-real-{nombre}"));
     let _ = fs::remove_dir_all(&destino);
     fs::create_dir_all(&destino).unwrap();
@@ -82,6 +92,7 @@ fn descargar(nombre: &str, v: &Video, c: &Calidad) -> (Vec<u8>, Vec<Evento>) {
         bytes: c.bytes,
         destino: destino.clone(),
         miniatura: None,
+        subtitulos: subtitulos.clone(),
     };
     let mut eventos = Vec::new();
     let r = ejecutar(
@@ -91,9 +102,19 @@ fn descargar(nombre: &str, v: &Video, c: &Calidad) -> (Vec<u8>, Vec<Evento>) {
         &Cancelacion::nueva(),
         |e| eventos.push(e),
     );
-    let Final::Completa { archivo, bytes } = r.unwrap() else {
+    let Final::Completa {
+        archivo,
+        bytes,
+        sin_subtitulos,
+    } = r.unwrap()
+    else {
         panic!("debió completarse")
     };
+    assert!(!sin_subtitulos, "debió encontrar los subtítulos");
+    if let Some(s) = subtitulos.filter(|s| s.aparte) {
+        let srt = fs::read_to_string(archivo.with_extension(format!("{}.srt", s.idioma))).unwrap();
+        assert!(srt.contains(" --> "));
+    }
     println!("{} · {} · {bytes} bytes", archivo.display(), c.nombre);
     let datos = fs::read(archivo).unwrap();
     fs::remove_dir_all(destino).unwrap();
@@ -133,6 +154,28 @@ fn descarga_mp3() {
     assert!(contiene(&datos, b"APIC"), "debe llevar la carátula");
     assert_eq!(&datos[..3], b"ID3");
     assert!(eventos.contains(&Evento::Convirtiendo));
+}
+
+#[test]
+#[ignore = "necesita internet"]
+fn descarga_subtitulos() {
+    let v = video(CORTO);
+    assert!(v.subtitulos.iter().any(|s| s.nombre == "Inglés"));
+    for (contenedor, aparte, marca) in [
+        (Contenedor::Mp4, false, &b"tx3g"[..]),
+        (Contenedor::Mkv, false, b"S_TEXT/UTF8"),
+        (Contenedor::Webm, false, b"D_WEBVTT/SUBTITLES"),
+        (Contenedor::Mp4, true, b"ftyp"),
+    ] {
+        let c = calidades(&v.formatos, v.duracion, contenedor).remove(0);
+        let eleccion = Eleccion {
+            idioma: "en".into(),
+            aparte,
+        };
+        let nombre = format!("subtitulos-{}-{aparte}", contenedor.extension());
+        let (datos, _) = descargar_con(&nombre, &v, &c, Some(eleccion));
+        assert!(contiene(&datos, marca), "{contenedor:?} {aparte}");
+    }
 }
 
 #[test]
@@ -300,6 +343,7 @@ fn sobrevive_a_un_wifi_inestable() {
         bytes: None,
         destino: destino.clone(),
         miniatura: None,
+        subtitulos: None,
     };
     let mut esperas = 0;
     let r = ejecutar(&tarea, None, herramientas(), &Cancelacion::nueva(), |e| {

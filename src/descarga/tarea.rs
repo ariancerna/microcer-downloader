@@ -12,8 +12,9 @@ use windows_sys::Win32::Storage::FileSystem::{
 };
 
 use super::formatos::Pedido;
-use super::info;
+use super::info::{self, Hallado};
 use super::progreso::{self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_PROCESO};
+use super::subtitulos::{self, Subtitulo};
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::{Actualizacion, Herramientas, Programas};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
@@ -38,6 +39,8 @@ pub struct Tarea {
     pub destino: PathBuf,
     #[serde(default)]
     pub miniatura: Option<String>,
+    #[serde(default)]
+    pub subtitulos: Option<subtitulos::Eleccion>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -56,7 +59,12 @@ pub enum Evento {
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Final {
-    Completa { archivo: PathBuf, bytes: u64 },
+    Completa {
+        archivo: PathBuf,
+        bytes: u64,
+        /// Se pidieron subtítulos, pero el sitio no los tiene o no los entregó.
+        sin_subtitulos: bool,
+    },
     Cancelada,
 }
 
@@ -116,27 +124,31 @@ pub fn ejecutar(
         None => olvidar(&consulta)?,
     }
 
-    let mut contador = Contador::nuevo(tarea.bytes, tarea.pedido.partes());
+    let mut intento = Intento {
+        tarea,
+        carpeta: &carpeta,
+        consulta: &consulta,
+        entorno,
+        cancelacion,
+        contador: Contador::nuevo(tarea.bytes, tarea.pedido.partes()),
+        sin_subtitulos: false,
+    };
     let mut reintentos = Reintentos::default();
     let mut renovado = false;
     loop {
         al_cambiar(Evento::Preparando);
         let antes = ocupado(&carpeta);
         let usado = entorno.programas().map(|p| p.ytdlp);
-        let error = match intentar(
-            tarea,
-            &carpeta,
-            &consulta,
-            entorno,
-            cancelacion,
-            &mut contador,
-            &mut al_cambiar,
-        ) {
+        let error = match intento.correr(&mut al_cambiar) {
             Ok(Some(archivo)) => {
                 let bytes = fs::metadata(&archivo)?.len();
-                let archivo = colocar(&archivo, tarea)?;
+                let archivo = entregar(&archivo, &carpeta, tarea)?;
                 let _ = tarea.descartar();
-                return Ok(Final::Completa { archivo, bytes });
+                return Ok(Final::Completa {
+                    archivo,
+                    bytes,
+                    sin_subtitulos: intento.sin_subtitulos,
+                });
             }
             Ok(None) => return Ok(Final::Cancelada),
             Err(e) => e,
@@ -176,69 +188,113 @@ pub fn ejecutar(
     }
 }
 
-/// Un intento con yt-dlp. `None` si se canceló.
-fn intentar(
-    tarea: &Tarea,
-    carpeta: &Path,
-    consulta: &Path,
-    entorno: &dyn Entorno,
-    cancelacion: &Cancelacion,
-    contador: &mut Contador,
-    al_cambiar: &mut impl FnMut(Evento),
-) -> Resultado<Option<PathBuf>> {
-    let programas = entorno
-        .programas()
-        .ok_or_else(|| ErrorApp::nuevo(Causa::HerramientaFalla, "Falta un componente"))?;
-    let mut comando = info::comando(&programas);
-    comando
-        .args(tarea.pedido.argumentos())
-        .args(progreso::argumentos())
-        .args(["--retries", "2", "--fragment-retries", "3"])
-        // Sin esto, un corte dejaría huecos en el video en vez de dar error.
-        .arg("--abort-on-unavailable-fragments")
-        .args(["--concurrent-fragments", "4", "--continue"])
-        .args(["--output", "archivo.%(ext)s", "--paths"])
-        .arg(carpeta);
-    if consulta.is_file() {
-        comando.arg("--load-info-json").arg(consulta);
-    } else {
-        comando.arg("--").arg(&tarea.url);
+struct Intento<'a> {
+    tarea: &'a Tarea,
+    carpeta: &'a Path,
+    consulta: &'a Path,
+    entorno: &'a dyn Entorno,
+    cancelacion: &'a Cancelacion,
+    contador: Contador,
+    sin_subtitulos: bool,
+}
+
+impl Intento<'_> {
+    /// Un intento con yt-dlp. `None` si se canceló.
+    fn correr(&mut self, al_cambiar: &mut impl FnMut(Evento)) -> Resultado<Option<PathBuf>> {
+        let programas = self
+            .entorno
+            .programas()
+            .ok_or_else(|| ErrorApp::nuevo(Causa::HerramientaFalla, "Falta un componente"))?;
+        let subtitulo = self.elegir_subtitulo(&programas)?;
+        if self.cancelacion.cancelada() {
+            return Ok(None);
+        }
+        let mut comando = info::comando(&programas);
+        comando
+            .args(self.tarea.pedido.argumentos())
+            .args(progreso::argumentos())
+            .args(["--retries", "2", "--fragment-retries", "3"])
+            // Sin esto, un corte dejaría huecos en el video en vez de dar error.
+            .arg("--abort-on-unavailable-fragments")
+            .args(["--concurrent-fragments", "4", "--continue"])
+            .args(["--output", "archivo.%(ext)s", "--paths"])
+            .arg(self.carpeta);
+        if let (Some(eleccion), Some(s)) = (&self.tarea.subtitulos, &subtitulo) {
+            comando.args(eleccion.argumentos(s, &self.tarea.pedido));
+        }
+        if self.consulta.is_file() {
+            comando.arg("--load-info-json").arg(self.consulta);
+        } else {
+            comando.arg("--").arg(&self.tarea.url);
+        }
+
+        let mut archivo = None;
+        let mut ultimo: Option<Instant> = None;
+        let mut errores = String::new();
+        let contador = &mut self.contador;
+        let fin = proceso::ejecutar(&mut comando, self.cancelacion, None, |linea| {
+            // yt-dlp reparte sus avisos entre las dos salidas.
+            let (Linea::Salida(l) | Linea::Error(l)) = &linea;
+            if let Some(datos) = l.strip_prefix(MARCA_AVANCE) {
+                if let Some(avance) = contador.anotar(datos)
+                    && ultimo.is_none_or(|u| u.elapsed() >= REFRESCO)
+                {
+                    ultimo = Some(Instant::now());
+                    al_cambiar(Evento::Avance(avance));
+                }
+            } else if let Some(paso) = l.strip_prefix(MARCA_PROCESO) {
+                match paso {
+                    "Merger" => al_cambiar(Evento::Uniendo),
+                    "ExtractAudio" | "VideoRemuxer" => al_cambiar(Evento::Convirtiendo),
+                    _ => {}
+                }
+            } else if let Some(ruta) = l.strip_prefix(MARCA_ARCHIVO) {
+                archivo = serde_json::from_str::<PathBuf>(ruta).ok();
+            } else if let Linea::Error(l) = linea {
+                errores.push_str(&l);
+                errores.push('\n');
+            }
+        })
+        .map_err(|e| ErrorApp::nuevo(Causa::HerramientaFalla, e.to_string()))?;
+
+        match (fin, archivo) {
+            (Fin::Cancelado, _) => Ok(None),
+            (Fin::Terminado(estado), Some(archivo)) if estado.success() && archivo.is_file() => {
+                Ok(Some(archivo))
+            }
+            _ => {
+                let error = ErrorApp::de_ytdlp(&errores);
+                // Más vale el video sin subtítulos que quedarse sin nada.
+                if subtitulo.is_some()
+                    && error.causa != Causa::SinConexion
+                    && errores.contains("video subtitles")
+                {
+                    self.sin_subtitulos = true;
+                    return self.correr(al_cambiar);
+                }
+                Err(error)
+            }
+        }
     }
 
-    let mut archivo = None;
-    let mut ultimo: Option<Instant> = None;
-    let mut errores = String::new();
-    let fin = proceso::ejecutar(&mut comando, cancelacion, None, |linea| {
-        // yt-dlp reparte sus avisos entre las dos salidas.
-        let (Linea::Salida(l) | Linea::Error(l)) = &linea;
-        if let Some(datos) = l.strip_prefix(MARCA_AVANCE) {
-            if let Some(avance) = contador.anotar(datos)
-                && ultimo.is_none_or(|u| u.elapsed() >= REFRESCO)
-            {
-                ultimo = Some(Instant::now());
-                al_cambiar(Evento::Avance(avance));
-            }
-        } else if let Some(paso) = l.strip_prefix(MARCA_PROCESO) {
-            match paso {
-                "Merger" => al_cambiar(Evento::Uniendo),
-                "ExtractAudio" | "VideoRemuxer" => al_cambiar(Evento::Convirtiendo),
-                _ => {}
-            }
-        } else if let Some(ruta) = l.strip_prefix(MARCA_ARCHIVO) {
-            archivo = serde_json::from_str::<PathBuf>(ruta).ok();
-        } else if let Linea::Error(l) = linea {
-            errores.push_str(&l);
-            errores.push('\n');
+    /// Busca los subtítulos pedidos entre los que tiene el video.
+    fn elegir_subtitulo(&mut self, programas: &Programas) -> Resultado<Option<Subtitulo>> {
+        let Some(eleccion) = &self.tarea.subtitulos else {
+            return Ok(None);
+        };
+        if self.sin_subtitulos {
+            return Ok(None);
         }
-    })
-    .map_err(|e| ErrorApp::nuevo(Causa::HerramientaFalla, e.to_string()))?;
-
-    match (fin, archivo) {
-        (Fin::Cancelado, _) => Ok(None),
-        (Fin::Terminado(estado), Some(archivo)) if estado.success() && archivo.is_file() => {
-            Ok(Some(archivo))
+        if !self.consulta.is_file()
+            && let Some(Hallado::Video(video)) =
+                info::consultar(&self.tarea.url, programas, self.cancelacion)?
+        {
+            fs::write(self.consulta, video.json)?;
         }
-        _ => Err(ErrorApp::de_ytdlp(&errores)),
+        let json = fs::read_to_string(self.consulta).unwrap_or_default();
+        let elegido = subtitulos::buscar(&subtitulos::leer(&json), &eleccion.idioma).cloned();
+        self.sin_subtitulos = elegido.is_none();
+        Ok(elegido)
     }
 }
 
@@ -275,15 +331,38 @@ fn ocupado(carpeta: &Path) -> u64 {
     })
 }
 
-/// Lleva el archivo a su carpeta definitiva sin pisar ninguno existente.
-fn colocar(origen: &Path, tarea: &Tarea) -> Resultado<PathBuf> {
-    const YA_EXISTE: [i32; 2] = [80, 183];
+/// Lleva el archivo final a su carpeta y, si los hay, sus subtítulos al lado.
+fn entregar(origen: &Path, carpeta: &Path, tarea: &Tarea) -> Resultado<PathBuf> {
     // La extensión real puede cambiar: lo que no cabe en WebM llega en MKV.
     let extension = origen
         .extension()
         .map_or(tarea.pedido.extension().into(), |e| e.to_string_lossy());
     let libre = 245usize.saturating_sub(tarea.destino.as_os_str().encode_wide().count());
     let nombre = nombre_archivo(&tarea.titulo, libre.clamp(20, 150));
+    let archivo = colocar(origen, &tarea.destino, &nombre, &extension)?;
+
+    if tarea.subtitulos.as_ref().is_some_and(|s| s.aparte) {
+        // Con el mismo nombre que el video, los reproductores los cargan solos.
+        let nombre = archivo.file_stem().unwrap_or_default().to_string_lossy();
+        for entrada in fs::read_dir(carpeta)?.flatten() {
+            let ruta = entrada.path();
+            if let Some(idioma) = entrada
+                .file_name()
+                .to_string_lossy()
+                .strip_prefix("archivo.")
+                .and_then(|n| n.strip_suffix(".srt"))
+            {
+                let idioma = idioma.trim_end_matches("-orig");
+                colocar(&ruta, &tarea.destino, &nombre, &format!("{idioma}.srt"))?;
+            }
+        }
+    }
+    Ok(archivo)
+}
+
+/// Mueve un archivo sin pisar ninguno existente.
+fn colocar(origen: &Path, destino: &Path, nombre: &str, extension: &str) -> Resultado<PathBuf> {
+    const YA_EXISTE: [i32; 2] = [80, 183];
     let origen_ancho = ancha(origen);
     for n in 1.. {
         let nombre = if n == 1 {
@@ -291,7 +370,7 @@ fn colocar(origen: &Path, tarea: &Tarea) -> Resultado<PathBuf> {
         } else {
             format!("{nombre} ({n}).{extension}")
         };
-        let destino = tarea.destino.join(nombre);
+        let destino = destino.join(nombre);
         let destino_ancho = ancha(&destino);
         // SAFETY: ambas rutas son cadenas UTF-16 terminadas en cero. Sin la
         // opción de reemplazar, Windows falla si el archivo ya existe.

@@ -1,7 +1,7 @@
 import { ComboBox, Switch } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Nota, Pulsable } from "componentes.slint";
-import { Estado } from "estado.slint";
+import { Estado, Busqueda } from "estado.slint";
 
 component FilaExtra inherits VerticalLayout {
     in property <string> nombre;
@@ -65,54 +65,103 @@ component Desplegar inherits Pulsable {
     }
 }
 
-// Lo que casi nunca hace falta: empieza plegado.
+component Columna inherits VerticalLayout {
+    horizontal-stretch: 1;
+    preferred-width: 0px;
+    alignment: start;
+    spacing: 14px;
+}
+
+// Lo que casi nunca hace falta: empieza plegado y va debajo del botón de
+// descargar, para no moverlo al abrirse.
 export component MasOpciones inherits VerticalLayout {
     property <length> ancho: 190px;
 
+    padding: 22px;
+    padding-top: 0px;
+    padding-bottom: 14px;
     spacing: 12px;
+    Rectangle {
+        height: 1px;
+        background: Tema.borde;
+    }
     HorizontalLayout {
-        alignment: start;
+        alignment: center;
         Desplegar {
             abierto: Estado.mas-opciones;
             pulsado => { Estado.mas-opciones = !Estado.mas-opciones; }
         }
     }
-    if Estado.mas-opciones: VerticalLayout {
-        spacing: 14px;
-        if !Estado.musica: FilaExtra {
-            nombre: "Tipo de archivo";
-            nota: Estado.nota-video;
-            ComboBox {
-                width: root.ancho;
-                accessible-label: "Tipo de archivo";
-                model: Estado.contenedores;
-                current-index: Estado.contenedor;
-                selected => {
-                    Estado.contenedor = self.current-index;
-                    Estado.cambiar-formato();
+    if Estado.mas-opciones && !Estado.musica: HorizontalLayout {
+        spacing: 32px;
+        Columna {
+            FilaExtra {
+                nombre: "Tipo de archivo";
+                nota: Estado.nota-video;
+                ComboBox {
+                    width: root.ancho;
+                    accessible-label: "Tipo de archivo";
+                    model: Estado.contenedores;
+                    current-index: Estado.contenedor;
+                    selected => {
+                        Estado.contenedor = self.current-index;
+                        Estado.cambiar-formato();
+                    }
                 }
             }
         }
-        if Estado.musica: FilaExtra {
-            nombre: "Tipo de archivo";
-            nota: Estado.nota-audio;
-            ComboBox {
-                width: root.ancho;
-                accessible-label: "Tipo de archivo";
-                model: Estado.sonidos;
-                current-index: Estado.sonido;
-                selected => {
-                    Estado.sonido = self.current-index;
-                    Estado.cambiar-formato();
+        Columna {
+            FilaExtra {
+                nombre: "Subtítulos";
+                nota: Estado.idiomas.length < 2 ? "Este video no tiene subtítulos."
+                    : Estado.idioma > 0 && Estado.busqueda == Busqueda.coleccion ? "Los videos que no los tengan se descargan sin ellos." : "";
+                if Estado.idiomas.length > 1: ComboBox {
+                    width: root.ancho;
+                    accessible-label: "Subtítulos";
+                    model: Estado.idiomas;
+                    current-index: Estado.idioma;
+                    selected => { Estado.idioma = self.current-index; }
+                }
+            }
+            if Estado.idioma > 0: FilaExtra {
+                nombre: "Guardarlos";
+                ComboBox {
+                    width: root.ancho;
+                    accessible-label: "Guardar los subtítulos";
+                    model: ["Dentro del video", "En un archivo .srt"];
+                    current-index: Estado.srt-aparte ? 1 : 0;
+                    selected => { Estado.srt-aparte = self.current-index == 1; }
                 }
             }
         }
-        if Estado.musica && Estado.admite-caratula: FilaExtra {
-            nombre: "Poner la carátula";
-            Switch {
-                accessible-label: "Poner la carátula";
-                checked <=> Estado.caratula;
-                toggled => { Estado.guardar-ajustes(); }
+    }
+    if Estado.mas-opciones && Estado.musica: HorizontalLayout {
+        spacing: 32px;
+        Columna {
+            FilaExtra {
+                nombre: "Tipo de archivo";
+                nota: Estado.nota-audio;
+                ComboBox {
+                    width: root.ancho;
+                    accessible-label: "Tipo de archivo";
+                    model: Estado.sonidos;
+                    current-index: Estado.sonido;
+                    selected => {
+                        Estado.sonido = self.current-index;
+                        Estado.cambiar-formato();
+                    }
+                }
+            }
+        }
+        Columna {
+            FilaExtra {
+                nombre: "Poner la carátula";
+                nota: Estado.admite-caratula ? "" : "Los archivos WAV no admiten imágenes.";
+                if Estado.admite-caratula: Switch {
+                    accessible-label: "Poner la carátula";
+                    checked <=> Estado.caratula;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
             }
         }
     }

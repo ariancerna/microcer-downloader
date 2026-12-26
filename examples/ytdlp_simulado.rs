@@ -21,6 +21,13 @@ fn main() {
         thread::sleep(Duration::from_secs(60));
         return;
     }
+    if args.iter().any(|a| a == "--dump-single-json") {
+        println!(r#"{{"title": "x", "subtitles": {{"es": [{{"ext": "srt"}}]}}}}"#);
+        return;
+    }
+    if args.iter().any(|a| a == "--write-subs") {
+        fallar("Unable to download video subtitles for 'es': HTTP Error 429: Too Many Requests");
+    }
     let carpeta = PathBuf::from(&args[args.iter().position(|a| a == "--paths").unwrap() + 1]);
     let caso = args.last().unwrap().rsplit('/').next().unwrap();
     let parcial = carpeta.join("archivo.mp4.part");
