@@ -1,0 +1,28 @@
+import { Palette } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Titulo } from "componentes.slint";
+import { Cabecera } from "cabecera.slint";
+
+export component App inherits Window {
+    title: "Microcer Downloader";
+    icon: @image-url("recursos/icono.png");
+    preferred-width: 980px;
+    preferred-height: 700px;
+    min-width: 820px;
+    min-height: 600px;
+    background: Tema.fondo;
+    default-font-family: "Segoe UI";
+
+    init => { Palette.color-scheme = Tema.oscuro ? ColorScheme.dark : ColorScheme.light; }
+
+    VerticalLayout {
+        cabecera := Cabecera { }
+        VerticalLayout {
+            padding: Tema.margen;
+            alignment: start;
+            if cabecera.pagina == 0: Titulo { text: "Descargar"; }
+            if cabecera.pagina == 1: Titulo { text: "Historial"; }
+            if cabecera.pagina == 2: Titulo { text: "Ajustes"; }
+        }
+    }
+}

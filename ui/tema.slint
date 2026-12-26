@@ -1,0 +1,21 @@
+// Colores y medidas de toda la app, tomados del logo: negro, blanco y azul.
+export global Tema {
+    in-out property <bool> oscuro: false;
+
+    out property <color> fondo: root.oscuro ? #0f1217 : #f3f5f9;
+    out property <color> superficie: root.oscuro ? #181d25 : #ffffff;
+    out property <color> relieve: root.oscuro ? #232a35 : #e8edf5;
+    out property <color> borde: root.oscuro ? #323b49 : #d3dbe7;
+    out property <color> tinta: root.oscuro ? #f3f6fa : #0b0d12;
+    out property <color> suave: root.oscuro ? #a3aebe : #566173;
+    out property <color> marca: #0052ae;
+    out property <color> marca-viva: #0a68d6;
+    out property <color> marca-tinta: root.oscuro ? #7db7ff : #0052ae;
+    out property <color> marca-clara: root.oscuro ? #17304f : #e2edfb;
+    out property <color> exito: root.oscuro ? #4fd1a0 : #0f7a56;
+    out property <color> peligro: root.oscuro ? #ff8b82 : #b92b24;
+    out property <color> peligro-claro: root.oscuro ? #3a1f20 : #fdeceb;
+
+    out property <length> radio: 14px;
+    out property <length> margen: 28px;
+}

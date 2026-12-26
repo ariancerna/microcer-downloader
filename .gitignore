@@ -1,0 +1,24 @@
+# Compilación
+/target/
+*.pdb
+
+# Instaladores y versión portable
+/dist/
+
+# Descargas sin terminar
+*.part
+*.ytdl
+.microcer/
+
+# Datos privados: nunca se suben
+cookies*.txt
+.env
+
+# Sistema y editores
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Notas de trabajo locales
+CLAUDE.md

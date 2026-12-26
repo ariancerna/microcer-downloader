@@ -1,0 +1,90 @@
+import { Tema } from "tema.slint";
+
+export enum TipoBoton { principal, secundario, texto, peligro }
+
+// Zona pulsable con ratón, teclado y lector de pantalla.
+export component Pulsable inherits Rectangle {
+    in property <string> nombre;
+    in property <bool> activo: true;
+    out property <bool> encima: zona.has-hover && root.activo;
+    out property <bool> enfocada: foco.has-focus;
+    callback pulsado();
+
+    accessible-role: button;
+    accessible-label: root.nombre;
+    accessible-enabled: root.activo;
+    accessible-action-default => { root.accionar(); }
+
+    function accionar() {
+        if (root.activo) { root.pulsado(); }
+    }
+
+    foco := FocusScope {
+        enabled: root.activo;
+        key-pressed(evento) => {
+            if (evento.text == Key.Return || evento.text == " ") {
+                root.accionar();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    zona := TouchArea {
+        enabled: root.activo;
+        mouse-cursor: root.activo ? pointer : default;
+        clicked => { root.accionar(); }
+    }
+    @children
+}
+
+export component Boton inherits Pulsable {
+    in property <string> texto;
+    in property <TipoBoton> tipo: TipoBoton.secundario;
+    in property <bool> grande: false;
+
+    nombre: root.texto;
+    height: root.grande ? 48px : 36px;
+    min-width: etiqueta.preferred-width + (root.grande ? 52px : 30px);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: root.grande ? 12px : 9px;
+    opacity: root.activo ? 1 : 0.45;
+    border-width: root.enfocada ? 2px : (root.tipo == TipoBoton.secundario ? 1px : 0px);
+    border-color: root.enfocada ? Tema.marca-viva : Tema.borde;
+    background: root.tipo == TipoBoton.principal ? (root.encima ? Tema.marca-viva : Tema.marca)
+        : root.tipo == TipoBoton.secundario ? (root.encima ? Tema.relieve : Tema.superficie)
+        : root.tipo == TipoBoton.peligro ? (root.encima ? Tema.peligro-claro : transparent)
+        : (root.encima ? Tema.marca-clara : transparent);
+    animate background { duration: 120ms; }
+
+    etiqueta := Text {
+        width: 100%;
+        height: 100%;
+        text: root.texto;
+        color: root.tipo == TipoBoton.principal ? white
+            : root.tipo == TipoBoton.peligro ? Tema.peligro
+            : root.tipo == TipoBoton.texto ? Tema.marca-tinta : Tema.tinta;
+        font-size: root.grande ? 16px : 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+export component Superficie inherits Rectangle {
+    background: Tema.superficie;
+    border-radius: Tema.radio;
+    border-width: 1px;
+    border-color: Tema.borde;
+}
+
+export component Titulo inherits Text {
+    color: Tema.tinta;
+    font-size: 26px;
+    font-weight: 800;
+}
+
+export component Nota inherits Text {
+    color: Tema.suave;
+    font-size: 13px;
+}

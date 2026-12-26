@@ -1,0 +1,62 @@
+import { Tema } from "tema.slint";
+import { Pulsable } from "componentes.slint";
+
+component Pestana inherits Pulsable {
+    in property <bool> elegida;
+
+    width: etiqueta.preferred-width + 32px;
+    border-radius: 8px;
+    border-width: root.enfocada ? 2px : 0px;
+    border-color: Tema.marca-viva;
+
+    etiqueta := Text {
+        width: 100%;
+        height: 100%;
+        text: root.nombre;
+        color: root.elegida || root.encima ? Tema.tinta : Tema.suave;
+        font-size: 15px;
+        font-weight: root.elegida ? 700 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    Rectangle {
+        y: parent.height - self.height;
+        width: root.elegida ? parent.width - 32px : 0px;
+        height: 4px;
+        border-radius: 2px;
+        background: Tema.marca;
+        animate width { duration: 160ms; easing: ease-out; }
+    }
+}
+
+export component Cabecera inherits Rectangle {
+    in-out property <int> pagina;
+
+    height: 72px;
+    vertical-stretch: 0;
+    background: Tema.superficie;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Tema.borde;
+    }
+    HorizontalLayout {
+        padding-left: Tema.margen;
+        padding-right: Tema.margen - 16px;
+        spacing: 4px;
+        Image {
+            source: Tema.oscuro ? @image-url("recursos/logo_oscuro.png") : @image-url("recursos/logo_claro.png");
+            width: 190px;
+            image-fit: contain;
+            accessible-role: image;
+            accessible-label: "Microcer Downloader";
+        }
+        Rectangle { horizontal-stretch: 1; }
+        for nombre[i] in ["Descargar", "Historial", "Ajustes"]: Pestana {
+            nombre: nombre;
+            elegida: root.pagina == i;
+            pulsado => { root.pagina = i; }
+        }
+    }
+}

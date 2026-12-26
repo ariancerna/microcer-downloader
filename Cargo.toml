@@ -1,0 +1,32 @@
+[package]
+name = "microcer-downloader"
+version = "0.1.0"
+edition = "2024"
+description = "Descarga videos y música en Windows, sin complicaciones"
+authors = ["Arian Cerna"]
+repository = "https://github.com/ariancerna/microcer-downloader"
+publish = false
+
+[lib]
+name = "microcer"
+path = "src/lib.rs"
+
+[[bin]]
+name = "MicrocerDownloader"
+path = "src/main.rs"
+
+[dependencies]
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "raw-window-handle-06"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+
+[build-dependencies]
+slint-build = "1.19.1"
+winresource = "0.1.34"
+
+[profile.dev]
+debug = "line-tables-only"
