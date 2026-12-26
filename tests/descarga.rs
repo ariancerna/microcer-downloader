@@ -5,6 +5,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+use microcer::cookies::Cookies;
 use microcer::descarga::formatos::Pedido;
 use microcer::descarga::subtitulos::Eleccion;
 use microcer::descarga::tarea::{Entorno, Evento, Final, Tarea, ejecutar};
@@ -15,6 +16,7 @@ use microcer::proceso::Cancelacion;
 struct Simulado {
     destino: PathBuf,
     renovaciones: Cell<u32>,
+    cookies: Cookies,
 }
 
 impl Entorno for Simulado {
@@ -38,6 +40,10 @@ impl Entorno for Simulado {
         fs::write(self.destino.join("renovado"), "").unwrap();
         Ok(true)
     }
+
+    fn cookies(&self) -> Cookies {
+        self.cookies.clone()
+    }
 }
 
 struct Prueba {
@@ -54,6 +60,7 @@ impl Prueba {
             entorno: Simulado {
                 destino: destino.clone(),
                 renovaciones: Cell::new(0),
+                cookies: Cookies::Ninguna,
             },
             tarea: Tarea {
                 id: "1".into(),
@@ -149,6 +156,21 @@ fn sin_subtitulos_igual_entrega_el_video() {
             "no debe esperar: {motivo}"
         );
     }
+}
+
+#[test]
+fn entrega_las_cookies_sin_tocar_el_archivo() {
+    let mut p = Prueba::nueva("cookies");
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::PareceRobot);
+
+    let archivo = p.tarea.destino.join("cookies.txt");
+    let contenido = ".prueba.test\tTRUE\t/\tTRUE\t0\tsesion\tabc\n";
+    fs::write(&archivo, contenido).unwrap();
+    p.entorno.cookies = Cookies::Archivo(archivo.clone());
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+    assert_eq!(fs::read_to_string(archivo).unwrap(), contenido);
 }
 
 #[test]

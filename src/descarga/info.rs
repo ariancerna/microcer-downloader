@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::formatos::Formato;
 use super::subtitulos::{self, Subtitulo};
+use crate::cookies::{Cookies, Preparadas};
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::Programas;
 use crate::proceso::{self, Cancelacion, Fin, Linea};
@@ -99,6 +100,17 @@ pub fn validar_enlace(texto: &str) -> Resultado<String> {
     })
 }
 
+/// Sitio de un enlace, sin `www.` ni mayúsculas.
+pub fn servidor(url: &str) -> String {
+    let resto = url.split_once("://").map_or(url, |(_, r)| r);
+    let servidor = resto.split(['/', '?', '#']).next().unwrap_or_default();
+    let servidor = servidor.to_ascii_lowercase();
+    match servidor.strip_prefix("www.").unwrap_or(&servidor) {
+        "youtu.be" | "m.youtube.com" | "music.youtube.com" => "youtube.com".to_owned(),
+        otro => otro.to_owned(),
+    }
+}
+
 /// Dirección de la lista completa si el enlace es de un video dentro de una.
 ///
 /// Las mezclas automáticas (`RD…`) no tienen fin y las listas personales
@@ -122,7 +134,7 @@ pub fn lista_de(url: &str) -> Option<String> {
 }
 
 /// Opciones comunes a consultar y descargar.
-pub(super) fn comando(programas: &Programas) -> Command {
+pub(super) fn comando(programas: &Programas, cookies: &Preparadas) -> Command {
     let mut c = Command::new(&programas.ytdlp);
     let mut deno = std::ffi::OsString::from("deno:");
     deno.push(&programas.deno);
@@ -133,6 +145,7 @@ pub(super) fn comando(programas: &Programas) -> Command {
         .arg(deno)
         .arg("--ffmpeg-location")
         .arg(&programas.ffmpeg);
+    cookies.agregar_a(&mut c);
     c
 }
 
@@ -140,13 +153,15 @@ pub(super) fn comando(programas: &Programas) -> Command {
 pub fn consultar(
     url: &str,
     programas: &Programas,
+    cookies: &Cookies,
     cancelacion: &Cancelacion,
 ) -> Resultado<Option<Hallado>> {
     let url = validar_enlace(url)?;
+    let cookies = cookies.preparar()?;
     let mut json = String::new();
     let mut errores = String::new();
     let fin = proceso::ejecutar(
-        comando(programas)
+        comando(programas, &cookies)
             .args(["--playlist-items", &format!("1:{MAXIMO_LISTA}")])
             .args(["--flat-playlist", "--dump-single-json", "--"])
             .arg(&url),

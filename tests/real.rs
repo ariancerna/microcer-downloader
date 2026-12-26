@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use microcer::cookies::Cookies;
 use microcer::descarga::formatos::{
     Calidad, Contenedor, Sonido, calidades, calidades_audio, contenedores,
 };
@@ -36,6 +37,7 @@ fn hallar(url: &str) -> Hallado {
     consultar(
         url,
         &herramientas().programas().unwrap(),
+        &Cookies::Ninguna,
         &Cancelacion::nueva(),
     )
     .unwrap()
@@ -270,11 +272,46 @@ fn explica_un_video_inexistente() {
     let e = consultar(
         "https://www.youtube.com/watch?v=00000000000",
         &herramientas().programas().unwrap(),
+        &Cookies::Ninguna,
         &Cancelacion::nueva(),
     )
     .unwrap_err();
     println!("{e}");
     assert_eq!(e.causa, Causa::NoDisponible);
+}
+
+/// No sale a internet: comprueba que yt-dlp envía las cookies del archivo.
+#[test]
+#[ignore = "necesita los programas reales"]
+fn ytdlp_envia_las_cookies() {
+    use std::io::{BufRead, BufReader, Write};
+    let escucha = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let direccion = escucha.local_addr().unwrap();
+    let servidor = std::thread::spawn(move || {
+        let (mut c, _) = escucha.accept().unwrap();
+        let lineas = BufReader::new(&c).lines().map_while(Result::ok);
+        let pedido: Vec<String> = lineas.take_while(|l| !l.is_empty()).collect();
+        let _ = write!(
+            c,
+            "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+        pedido
+    });
+    let archivo = std::env::temp_dir().join("microcer-real-cookies.txt");
+    fs::write(&archivo, "127.0.0.1\tFALSE\t/\tFALSE\t0\tsesion\tabc\n").unwrap();
+    let r = consultar(
+        &format!("http://{direccion}/video"),
+        &herramientas().programas().unwrap(),
+        &Cookies::Archivo(archivo.clone()),
+        &Cancelacion::nueva(),
+    );
+    fs::remove_file(archivo).unwrap();
+    assert_eq!(r.unwrap_err().causa, Causa::NoDisponible);
+    let pedido = servidor.join().unwrap();
+    assert!(
+        pedido.iter().any(|l| l.contains("sesion=abc")),
+        "{pedido:?}"
+    );
 }
 
 /// Simula un wifi inestable: el servidor corta a mitad y luego desaparece.

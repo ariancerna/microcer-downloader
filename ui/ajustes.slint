@@ -147,6 +147,44 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
+            nombre: "Videos que piden una cuenta";
+            Fila {
+                nombre: "Usar mis cookies";
+                ayuda: Estado.cookies == 0 ? "Permiten descargar videos que el sitio solo muestra con tu sesión iniciada."
+                    : Estado.cookies == 1 ? "Entra al sitio desde Firefox con tu cuenta. Microcer leerá esa sesión al descargar."
+                    : Estado.cookies-archivo;
+                ComboBox {
+                    width: 190px;
+                    accessible-label: "Usar mis cookies";
+                    model: ["No", "De Firefox", "De un archivo"];
+                    // En los dos sentidos: si no se elige ningún archivo, vuelve atrás.
+                    current-index <=> Estado.cookies;
+                    selected => { Estado.elegir-cookies(self.current-index); }
+                }
+            }
+            if Estado.cookies == 2: Fila {
+                nombre: "Archivo cookies.txt";
+                Boton {
+                    texto: "Elegir otro";
+                    pulsado => { Estado.elegir-cookies(2); }
+                }
+            }
+            if Estado.cookies != 0: Rectangle {
+                background: Tema.peligro-claro;
+                border-radius: 10px;
+                VerticalLayout {
+                    padding: 12px;
+                    Text {
+                        text: "El sitio podría limitar o cerrar la cuenta que uses. Mejor que no sea la principal, y desactiva las cookies cuando no las necesites.";
+                        color: Tema.tinta;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        Seccion {
             nombre: "Motor de descargas";
             Fila {
                 nombre: Estado.version-ytdlp == "" ? "yt-dlp" : "yt-dlp " + Estado.version-ytdlp;
