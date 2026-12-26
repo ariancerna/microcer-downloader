@@ -2,7 +2,7 @@ import { ScrollView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Nota, Pulsable, BarraAvance } from "componentes.slint";
 import { CampoEnlace } from "enlace.slint";
-import { Estado, Busqueda, Descarga, Opcion } from "estado.slint";
+import { Estado, Busqueda, Opcion } from "estado.slint";
 
 component Alternativa inherits Pulsable {
     in property <string> pie;
@@ -161,8 +161,7 @@ component Resultado inherits Superficie {
                 horizontal-stretch: 1;
                 grande: true;
                 tipo: TipoBoton.principal;
-                texto: Estado.descarga == Descarga.activa ? "Hay una descarga en curso" : "Descargar";
-                activo: Estado.descarga != Descarga.activa;
+                texto: Estado.resumen.en-curso > 0 ? "Agregar a la cola" : "Descargar";
                 pulsado => { Estado.descargar(); }
             }
         }

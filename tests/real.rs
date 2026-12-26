@@ -52,6 +52,7 @@ fn descargar(nombre: &str, v: &Video, c: &Calidad) -> (Vec<u8>, Vec<Evento>) {
         pedido: c.pedido.clone(),
         bytes: c.bytes,
         destino: destino.clone(),
+        miniatura: None,
     };
     let mut eventos = Vec::new();
     let r = ejecutar(
@@ -237,6 +238,7 @@ fn sobrevive_a_un_wifi_inestable() {
         },
         bytes: None,
         destino: destino.clone(),
+        miniatura: None,
     };
     let mut esperas = 0;
     let r = ejecutar(&tarea, None, herramientas(), &Cancelacion::nueva(), |e| {

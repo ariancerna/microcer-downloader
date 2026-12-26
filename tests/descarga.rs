@@ -67,6 +67,7 @@ impl Prueba {
                 },
                 bytes: None,
                 destino,
+                miniatura: None,
             },
         }
     }

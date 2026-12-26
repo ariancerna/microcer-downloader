@@ -5,8 +5,9 @@ import { Cabecera } from "cabecera.slint";
 import { Inicio } from "inicio.slint";
 import { Historial } from "historial.slint";
 import { Ajustes } from "ajustes.slint";
+import { Cola } from "cola.slint";
 import { Muelle } from "muelle.slint";
-import { Estado, Descarga } from "estado.slint";
+import { Estado } from "estado.slint";
 
 export { Estado }
 
@@ -74,21 +75,22 @@ export component Ventana inherits Window {
     init => { Palette.color-scheme = Tema.oscuro ? ColorScheme.dark : ColorScheme.light; }
 
     VerticalLayout {
-        cabecera := Cabecera { }
+        Cabecera { }
         Rectangle {
             vertical-stretch: 1;
             clip: true;
-            if cabecera.pagina == 0: Inicio {
+            if Estado.pagina == 0: Inicio {
                 width: 100%;
                 height: 100%;
             }
-            if cabecera.pagina == 1: Historial { }
-            if cabecera.pagina == 2: Ajustes {
+            if Estado.pagina == 1: Cola { }
+            if Estado.pagina == 2: Historial { }
+            if Estado.pagina == 3: Ajustes {
                 width: 100%;
                 height: 100%;
             }
         }
-        if Estado.descarga != Descarga.ninguna: Muelle { }
+        if Estado.cola.length > 0 && Estado.pagina != 1: Muelle { }
     }
     if Estado.detalles != "": Detalles { }
 }

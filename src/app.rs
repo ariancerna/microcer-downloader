@@ -8,6 +8,7 @@ use std::thread;
 
 use image::RgbImage;
 use microcer::ajustes::Ajustes;
+use microcer::cola::{self, Arranque, Cola};
 use microcer::descarga::formatos::Calidad;
 use microcer::descarga::info::{self, Video};
 use microcer::descarga::tarea::{self, Evento, Final, Tarea};
@@ -18,10 +19,12 @@ use microcer::proceso::Cancelacion;
 use microcer::reintentos::Reintentos;
 use microcer::{almacen, red, sistema, texto};
 use slint::{
-    ComponentHandle, Image, ModelExt, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel, Weak,
+    ComponentHandle, Image, Model, ModelExt, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel, Weak,
 };
 
-use crate::{Busqueda, Descarga, Estado, Fallo, Ficha, Opcion, Registro, Ventana};
+use crate::{
+    Busqueda, Descarga, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Trabajo, Ventana,
+};
 
 const MINIATURA_MAXIMA: u64 = 10 * 1024 * 1024;
 
@@ -31,12 +34,8 @@ pub struct App {
     herramientas: Herramientas,
     ajustes: Mutex<Ajustes>,
     historial: Mutex<Historial>,
-    /// Descargas sin terminar; la última es la que se muestra.
-    pendientes: Mutex<Vec<Tarea>>,
+    cola: Mutex<Cola>,
     busqueda: Mutex<Hallazgo>,
-    descarga: Mutex<Option<Cancelacion>>,
-    /// Último archivo terminado, para los botones de la barra inferior.
-    terminado: Mutex<Option<PathBuf>>,
 }
 
 /// La búsqueda en curso o su resultado.
@@ -47,7 +46,6 @@ struct Hallazgo {
     en_espera: Option<String>,
     preparando: bool,
     video: Option<Video>,
-    miniatura: Option<RgbImage>,
 }
 
 pub fn iniciar(ventana: &Ventana) {
@@ -57,15 +55,13 @@ pub fn iniciar(ventana: &Ventana) {
         herramientas: Herramientas::abrir(datos.join("herramientas")),
         ajustes: Mutex::new(almacen::leer(&datos.join("ajustes.json"))),
         historial: Mutex::new(Historial::abrir(&datos)),
-        pendientes: Mutex::new(almacen::leer(&datos.join("pendientes.json"))),
+        cola: Mutex::new(Cola::abrir(&datos)),
         busqueda: Mutex::default(),
-        descarga: Mutex::default(),
-        terminado: Mutex::default(),
         datos,
     });
     app.conectar(ventana);
     app.mostrar_ajustes(ventana);
-    app.mostrar_pendiente(ventana);
+    app.pintar_cola();
     if app.herramientas.programas().is_none() {
         app.preparar();
     } else {
@@ -87,15 +83,18 @@ impl App {
         al!(on_reintentar, |app| app.reintentar());
         al!(on_cambiar_carpeta, |app| app.cambiar_carpeta());
         al!(on_descargar, |app| app.descargar());
-        al!(on_cancelar, |app| app.cancelar());
-        al!(on_reanudar, |app| app.reanudar());
-        al!(on_descartar, |app| app.descartar());
-        al!(on_abrir_descarga, |app| app
-            .abrir_terminado(sistema::abrir_archivo));
-        al!(on_abrir_carpeta_descarga, |app| app
-            .abrir_terminado(sistema::abrir_carpeta));
-        al!(on_cerrar_descarga, |app| app
-            .pintar(|app, v| app.mostrar_pendiente(v)));
+        al!(on_cancelar, |app, id| app.cambiar_cola(|c| c.detener(&id)));
+        al!(on_cancelar_todo, |app| app.cambiar_cola(Cola::detener_todo));
+        al!(on_reanudar, |app, id| app.cambiar_cola(|c| c.reanudar(&id)));
+        al!(on_reanudar_todo, |app| app
+            .cambiar_cola(Cola::reanudar_todo));
+        al!(on_descartar, |app, id| app.descartar(&id));
+        al!(on_quitar_completas, |app| app
+            .cambiar_cola(Cola::quitar_completas));
+        al!(on_abrir_descarga, |app, id| app
+            .abrir_de_la_cola(&id, sistema::abrir_archivo));
+        al!(on_abrir_carpeta_descarga, |app, id| app
+            .abrir_de_la_cola(&id, sistema::abrir_carpeta));
         al!(on_cargar_historial, |app| app.cargar_historial());
         al!(on_abrir, |app, id| app
             .abrir_del_historial(&id, sistema::abrir_archivo));
@@ -227,7 +226,6 @@ impl App {
             b.cancelacion.cancelar();
             b.cancelacion = Cancelacion::nueva();
             b.video = None;
-            b.miniatura = None;
             b.en_espera = programas.is_none().then(|| enlace.clone());
             b.cancelacion.clone()
         };
@@ -316,18 +314,11 @@ impl App {
         });
 
         // La miniatura llega después para no retrasar lo demás.
-        let imagen = miniatura
-            .filter(|url| url.starts_with("http"))
-            .and_then(|url| red::leer_bytes(&url, MINIATURA_MAXIMA).ok())
-            .and_then(|bytes| image::load_from_memory(&bytes).ok())
-            .map(|i| i.thumbnail(640, 640).into_rgb8());
-        let Some(imagen) = imagen else { return };
-        {
-            let mut b = self.busqueda();
-            if cancelacion.cancelada() {
-                return;
-            }
-            b.miniatura = Some(imagen.clone());
+        let Some(imagen) = miniatura.and_then(|url| leer_miniatura(&url)) else {
+            return;
+        };
+        if cancelacion.cancelada() {
+            return;
         }
         self.pintar(move |_, v| {
             let e = v.global::<Estado>();
@@ -346,7 +337,6 @@ impl App {
         b.cancelacion.cancelar();
         b.en_espera = None;
         b.video = None;
-        b.miniatura = None;
         drop(b);
         self.pintar(|_, v| {
             let e = v.global::<Estado>();
@@ -388,83 +378,98 @@ impl App {
         };
         let tarea = Tarea {
             id: chrono::Utc::now().timestamp_millis().to_string(),
-            url: video.url.clone(),
-            titulo: video.titulo.clone(),
-            autor: video.autor.clone(),
+            url: video.url,
+            titulo: video.titulo,
+            autor: video.autor,
             duracion: video.duracion,
-            calidad: format!(
-                "{} · {}",
-                calidad.pedido.extension().to_uppercase(),
-                calidad.nombre
-            ),
+            calidad: nombre_calidad(calidad),
             pedido: calidad.pedido.clone(),
             bytes: calidad.bytes,
             destino: self.ajustes().carpeta.clone(),
+            miniatura: video.miniatura,
         };
-        let miniatura = b.miniatura.clone();
         drop(b);
-        let ruta_miniatura = self.historial().miniatura(&tarea.id);
+        self.cambiar_cola(|c| c.agregar([(tarea, Some(video.json))]));
+    }
+
+    fn cola(&self) -> MutexGuard<'_, Cola> {
+        self.cola.lock().unwrap()
+    }
+
+    /// Cambia la cola, arranca lo que ahora quepa y lo muestra.
+    fn cambiar_cola(self: &Arc<Self>, cambio: impl FnOnce(&mut Cola)) {
+        let simultaneas = self.ajustes().simultaneas;
+        let arranques = {
+            let mut cola = self.cola();
+            cambio(&mut cola);
+            cola.tomar(simultaneas)
+        };
+        self.pintar_cola();
+        for arranque in arranques {
+            let app = self.clone();
+            thread::spawn(move || app.correr(arranque));
+        }
+    }
+
+    fn correr(self: &Arc<Self>, arranque: Arranque) {
+        let Arranque {
+            mut tarea,
+            json,
+            cancelacion,
+        } = arranque;
+        // Si la carpeta ya no existe, se usa la que esté configurada ahora.
+        if !tarea.destino.is_dir() {
+            tarea.destino = self.ajustes().carpeta.clone();
+        }
+        self.guardar_miniatura(&tarea);
+        let r = tarea::ejecutar(
+            &tarea,
+            json.as_deref(),
+            &self.herramientas,
+            &cancelacion,
+            |evento| self.mostrar_evento(&tarea.id, evento),
+        );
+        self.terminar(tarea, r);
+    }
+
+    /// Sin miniatura, el historial sigue funcionando.
+    fn guardar_miniatura(&self, tarea: &Tarea) {
+        let ruta = self.historial().miniatura(&tarea.id);
+        let Some(url) = tarea.miniatura.clone().filter(|_| !ruta.exists()) else {
+            return;
+        };
         thread::spawn(move || {
-            // Sin miniatura, el historial sigue funcionando.
-            if let (Some(imagen), Some(carpeta)) = (miniatura, ruta_miniatura.parent()) {
+            if let (Some(imagen), Some(carpeta)) = (leer_miniatura(&url), ruta.parent()) {
                 let _ = std::fs::create_dir_all(carpeta);
                 let _ = image::DynamicImage::from(imagen)
                     .thumbnail(320, 320)
-                    .save(&ruta_miniatura);
+                    .save(&ruta);
             }
         });
-        self.empezar(tarea, Some(video.json));
     }
 
-    fn reanudar(self: &Arc<Self>) {
-        let tarea = self.pendientes().last().cloned();
-        if let Some(mut tarea) = tarea {
-            // Si la carpeta ya no existe, se usa la que esté configurada ahora.
-            if !tarea.destino.is_dir() {
-                tarea.destino = self.ajustes().carpeta.clone();
-            }
-            self.empezar(tarea, None);
-        }
-    }
-
-    fn empezar(self: &Arc<Self>, tarea: Tarea, json: Option<String>) {
-        let cancelacion = Cancelacion::nueva();
-        {
-            let mut descarga = self.descarga.lock().unwrap();
-            if descarga.is_some() {
+    /// Lleva la cola a la pantalla tocando solo las filas que cambiaron.
+    fn pintar_cola(self: &Arc<Self>) {
+        self.pintar(|app, v| {
+            let filas: Vec<Trabajo> = app.cola().trabajos().iter().map(fila_de_cola).collect();
+            let e = v.global::<Estado>();
+            e.set_resumen(resumen(&filas));
+            let actual = e.get_cola();
+            let mismas = actual.row_count() == filas.len()
+                && actual.iter().zip(&filas).all(|(a, b)| a.id == b.id);
+            if !mismas {
+                e.set_cola(ModelRc::new(VecModel::from(filas)));
                 return;
             }
-            *descarga = Some(cancelacion.clone());
-        }
-        self.cambiar_pendientes(|p| {
-            p.retain(|t| t.id != tarea.id);
-            p.push(tarea.clone());
-        });
-        let titulo = tarea.titulo.clone();
-        self.pintar(move |_, v| {
-            let e = v.global::<Estado>();
-            e.set_descarga_titulo(titulo.into());
-            e.set_descarga_detalle("Preparando la descarga…".into());
-            e.set_descarga_avance(0.0);
-            e.set_descarga_medida(false);
-            e.set_descarga(Descarga::Activa);
-        });
-
-        let app = self.clone();
-        thread::spawn(move || {
-            let r = tarea::ejecutar(
-                &tarea,
-                json.as_deref(),
-                &app.herramientas,
-                &cancelacion,
-                |evento| app.mostrar_evento(evento),
-            );
-            *app.descarga.lock().unwrap() = None;
-            app.terminar(tarea, r);
+            for (i, fila) in filas.into_iter().enumerate() {
+                if actual.row_data(i).as_ref() != Some(&fila) {
+                    actual.set_row_data(i, fila);
+                }
+            }
         });
     }
 
-    fn mostrar_evento(self: &Arc<Self>, evento: Evento) {
+    fn mostrar_evento(self: &Arc<Self>, id: &str, evento: Evento) {
         let (detalle, avance, medida) = match evento {
             Evento::Preparando => ("Conectando…".to_owned(), None, false),
             Evento::Uniendo => ("Uniendo video y audio…".to_owned(), Some(1.0), false),
@@ -505,20 +510,20 @@ impl App {
                 (partes.join(" · "), a.fraccion, a.fraccion.is_some())
             }
         };
-        self.pintar(move |_, v| {
-            let e = v.global::<Estado>();
-            e.set_descarga_detalle(detalle.into());
-            e.set_descarga_medida(medida);
+        self.cola().mostrar(id, |vista| {
+            vista.detalle = detalle;
+            vista.medida = medida;
             if let Some(avance) = avance {
-                e.set_descarga_avance(avance);
+                vista.avance = avance;
             }
         });
+        self.pintar_cola();
     }
 
     fn terminar(self: &Arc<Self>, tarea: Tarea, resultado: Resultado<Final>) {
+        let id = tarea.id.clone();
         match resultado {
             Ok(Final::Completa { archivo, bytes }) => {
-                self.cambiar_pendientes(|p| p.retain(|t| t.id != tarea.id));
                 let detalle = format!(
                     "Lista · {} · {}",
                     texto::tamano(bytes),
@@ -535,72 +540,49 @@ impl App {
                         bytes,
                     })
                 });
-                if self.ajustes().abrir_carpeta {
+                self.cambiar_cola(|c| {
+                    c.mostrar(&id, |v| {
+                        v.detalle = detalle;
+                        v.avance = 1.0;
+                        v.medida = true;
+                    });
+                    c.terminar(&id, cola::Estado::Completa, Some(archivo.clone()));
+                });
+                // Con varias en cola, la carpeta se abre una sola vez, al final.
+                let quedan = {
+                    let c = self.cola();
+                    c.cuantos(cola::Estado::Activa) + c.cuantos(cola::Estado::EnEspera)
+                };
+                if quedan == 0 && self.ajustes().abrir_carpeta {
                     let _ = sistema::abrir_carpeta(&archivo);
                 }
-                *self.terminado.lock().unwrap() = Some(archivo);
-                self.pintar(move |_, v| {
-                    let e = v.global::<Estado>();
-                    e.set_descarga_detalle(detalle.into());
-                    e.set_descarga_avance(1.0);
-                    e.set_descarga(Descarga::Completa);
-                });
             }
-            Ok(Final::Cancelada) => self.pintar(|app, v| app.mostrar_pendiente(v)),
-            Err(error) => self.pintar(move |_, v| {
-                let e = v.global::<Estado>();
-                e.set_descarga_detalle(format!("{}. {}", error.titulo(), error.solucion()).into());
-                e.set_descarga_tecnico(detalles(&error).into());
-                e.set_descarga(Descarga::Fallida);
+            Ok(Final::Cancelada) => {
+                self.cambiar_cola(|c| c.terminar(&id, cola::Estado::Detenida, None));
+            }
+            Err(error) => self.cambiar_cola(|c| {
+                c.mostrar(&id, |v| {
+                    v.detalle = format!("{}. {}", error.titulo(), error.solucion());
+                    v.tecnico = detalles(&error);
+                });
+                c.terminar(&id, cola::Estado::Fallida, None);
             }),
         }
     }
 
-    fn cancelar(&self) {
-        if let Some(cancelacion) = &*self.descarga.lock().unwrap() {
-            cancelacion.cancelar();
-        }
-    }
-
-    fn descartar(self: &Arc<Self>) {
-        let Some(tarea) = self.pendientes().last().cloned() else {
+    /// Quita una descarga; si no terminó, borra lo que había bajado.
+    fn descartar(self: &Arc<Self>, id: &str) {
+        let mut quitado = None;
+        self.cambiar_cola(|c| quitado = c.quitar(id));
+        let Some(trabajo) = quitado.filter(|t| t.estado != cola::Estado::Completa) else {
             return;
         };
-        self.cambiar_pendientes(|p| p.retain(|t| t.id != tarea.id));
-        let _ = std::fs::remove_file(self.historial().miniatura(&tarea.id));
-        thread::spawn(move || tarea.descartar());
-        self.pintar(|app, v| app.mostrar_pendiente(v));
+        let _ = std::fs::remove_file(self.historial().miniatura(id));
+        thread::spawn(move || trabajo.tarea.descartar());
     }
 
-    /// Muestra la última descarga sin terminar o esconde la barra inferior.
-    fn mostrar_pendiente(&self, ventana: &Ventana) {
-        if self.descarga.lock().unwrap().is_some() {
-            return;
-        }
-        let e = ventana.global::<Estado>();
-        match self.pendientes().last() {
-            Some(tarea) => {
-                e.set_descarga_titulo(tarea.titulo.as_str().into());
-                e.set_descarga_detalle("Descarga detenida. Puedes continuarla donde quedó.".into());
-                e.set_descarga(Descarga::Pausada);
-            }
-            None => e.set_descarga(Descarga::Ninguna),
-        }
-    }
-
-    fn pendientes(&self) -> MutexGuard<'_, Vec<Tarea>> {
-        self.pendientes.lock().unwrap()
-    }
-
-    fn cambiar_pendientes(&self, cambio: impl FnOnce(&mut Vec<Tarea>)) {
-        let mut pendientes = self.pendientes();
-        cambio(&mut pendientes);
-        // Si no se puede guardar, la descarga continúa igual en esta sesión.
-        let _ = almacen::guardar(&self.datos.join("pendientes.json"), &*pendientes);
-    }
-
-    fn abrir_terminado(self: &Arc<Self>, abrir: fn(&std::path::Path) -> Resultado<()>) {
-        let archivo = self.terminado.lock().unwrap().clone();
+    fn abrir_de_la_cola(self: &Arc<Self>, id: &str, abrir: fn(&std::path::Path) -> Resultado<()>) {
+        let archivo = self.cola().archivo(id);
         if let Some(archivo) = archivo {
             self.abrir(archivo, abrir);
         }
@@ -693,6 +675,7 @@ impl App {
         e.set_prefiere_musica(a.musica);
         e.set_altura_preferida(a.altura as i32);
         e.set_kbps_preferidos(a.kbps as i32);
+        e.set_simultaneas(a.simultaneas as i32);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
         e.set_version_app(env!("CARGO_PKG_VERSION").into());
@@ -709,9 +692,12 @@ impl App {
             a.musica = e.get_prefiere_musica();
             a.altura = e.get_altura_preferida() as u32;
             a.kbps = e.get_kbps_preferidos() as u32;
+            a.simultaneas = e.get_simultaneas().clamp(1, 4) as usize;
             a.abrir_carpeta = e.get_abre_carpeta();
             a.actualizar_ytdlp = e.get_actualiza_solo();
         });
+        // Puede que ahora quepan más descargas a la vez.
+        self.cambiar_cola(|_| {});
     }
 
     fn cambiar_ajustes(self: &Arc<Self>, cambio: impl FnOnce(&mut Ajustes)) {
@@ -780,6 +766,69 @@ fn opciones(calidades: &[Calidad]) -> ModelRc<Opcion> {
         })
         .collect();
     ModelRc::new(VecModel::from(lista))
+}
+
+fn leer_miniatura(url: &str) -> Option<RgbImage> {
+    if !url.starts_with("http") {
+        return None;
+    }
+    let bytes = red::leer_bytes(url, MINIATURA_MAXIMA).ok()?;
+    let imagen = image::load_from_memory(&bytes).ok()?;
+    Some(imagen.thumbnail(640, 640).into_rgb8())
+}
+
+fn nombre_calidad(calidad: &Calidad) -> String {
+    format!(
+        "{} · {}",
+        calidad.pedido.extension().to_uppercase(),
+        calidad.nombre
+    )
+}
+
+fn fila_de_cola(t: &cola::Trabajo) -> Trabajo {
+    Trabajo {
+        id: t.tarea.id.as_str().into(),
+        titulo: t.tarea.titulo.as_str().into(),
+        calidad: t.tarea.calidad.as_str().into(),
+        detalle: t.vista.detalle.as_str().into(),
+        tecnico: t.vista.tecnico.as_str().into(),
+        avance: t.vista.avance,
+        medida: t.vista.medida,
+        estado: match t.estado {
+            cola::Estado::EnEspera => Descarga::Espera,
+            cola::Estado::Activa => Descarga::Activa,
+            cola::Estado::Detenida => Descarga::Detenida,
+            cola::Estado::Fallida => Descarga::Fallida,
+            cola::Estado::Completa => Descarga::Completa,
+        },
+    }
+}
+
+fn resumen(filas: &[Trabajo]) -> Resumen {
+    let contar = |estado| filas.iter().filter(|f| f.estado == estado).count();
+    let activas = contar(Descarga::Activa);
+    let en_espera = contar(Descarga::Espera);
+    let por_reanudar = contar(Descarga::Detenida) + contar(Descarga::Fallida);
+    let completas = contar(Descarga::Completa);
+    let partes: Vec<String> = [
+        (activas, "descargando"),
+        (en_espera, "en espera"),
+        (contar(Descarga::Detenida), "por continuar"),
+        (contar(Descarga::Fallida), "con problemas"),
+        (completas, "listas"),
+    ]
+    .into_iter()
+    .filter(|(n, _)| *n > 0)
+    .map(|(n, que)| format!("{n} {que}"))
+    .collect();
+    let suma: f32 = filas.iter().map(|f| f.avance).sum();
+    Resumen {
+        texto: partes.join(" · ").into(),
+        avance: suma / filas.len().max(1) as f32,
+        en_curso: (activas + en_espera) as i32,
+        por_reanudar: por_reanudar as i32,
+        completas: completas as i32,
+    }
 }
 
 fn detalles(error: &ErrorApp) -> String {

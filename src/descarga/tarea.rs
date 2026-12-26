@@ -36,6 +36,8 @@ pub struct Tarea {
     pub pedido: Pedido,
     pub bytes: Option<u64>,
     pub destino: PathBuf,
+    #[serde(default)]
+    pub miniatura: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -120,6 +122,7 @@ pub fn ejecutar(
     loop {
         al_cambiar(Evento::Preparando);
         let antes = ocupado(&carpeta);
+        let usado = entorno.programas().map(|p| p.ytdlp);
         let error = match intentar(
             tarea,
             &carpeta,
@@ -145,6 +148,8 @@ pub fn ejecutar(
             al_cambiar(Evento::RenovandoYtdlp);
             match entorno.renovar(cancelacion) {
                 Ok(true) => continue,
+                // Otra descarga simultánea pudo instalar ya la versión nueva.
+                Ok(false) if entorno.programas().map(|p| p.ytdlp) != usado => continue,
                 _ if cancelacion.cancelada() => return Ok(Final::Cancelada),
                 _ => return Err(error),
             }

@@ -1,7 +1,7 @@
 // Datos que Rust muestra en pantalla y acciones que la pantalla pide a Rust.
 
 export enum Busqueda { vacia, buscando, lista }
-export enum Descarga { ninguna, activa, pausada, fallida, completa }
+export enum Descarga { espera, activa, detenida, fallida, completa }
 
 export struct Opcion { nombre: string, tamano: string }
 
@@ -20,6 +20,25 @@ export struct Fallo {
     reintentable: bool,
 }
 
+export struct Trabajo {
+    id: string,
+    titulo: string,
+    calidad: string,
+    detalle: string,
+    tecnico: string,
+    avance: float,
+    medida: bool,
+    estado: Descarga,
+}
+
+export struct Resumen {
+    texto: string,
+    avance: float,
+    en-curso: int,
+    por-reanudar: int,
+    completas: int,
+}
+
 export struct Registro {
     id: string,
     titulo: string,
@@ -29,6 +48,8 @@ export struct Registro {
 }
 
 export global Estado {
+    in-out property <int> pagina;
+
     // Componentes (yt-dlp, ffmpeg y Deno)
     in property <bool> preparando;
     in property <float> preparado;
@@ -57,19 +78,17 @@ export global Estado {
     callback cambiar-carpeta();
     callback descargar();
 
-    // Descarga en curso
-    in property <Descarga> descarga;
-    in property <string> descarga-titulo;
-    in property <string> descarga-detalle;
-    in property <string> descarga-tecnico;
-    in property <float> descarga-avance;
-    in property <bool> descarga-medida;
-    callback cancelar();
-    callback reanudar();
-    callback descartar();
-    callback abrir-descarga();
-    callback abrir-carpeta-descarga();
-    callback cerrar-descarga();
+    // Cola
+    in property <[Trabajo]> cola;
+    in property <Resumen> resumen;
+    callback cancelar(string);
+    callback cancelar-todo();
+    callback reanudar(string);
+    callback reanudar-todo();
+    callback descartar(string);
+    callback quitar-completas();
+    callback abrir-descarga(string);
+    callback abrir-carpeta-descarga(string);
 
     // Historial
     in property <[Registro]> historial;
@@ -83,6 +102,7 @@ export global Estado {
     in-out property <bool> prefiere-musica;
     in-out property <int> altura-preferida;
     in-out property <int> kbps-preferidos;
+    in-out property <int> simultaneas;
     in-out property <bool> abre-carpeta;
     in-out property <bool> actualiza-solo;
     callback guardar-ajustes();

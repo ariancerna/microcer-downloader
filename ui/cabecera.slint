@@ -1,4 +1,5 @@
 import { Tema } from "tema.slint";
+import { Estado } from "estado.slint";
 import { Pulsable } from "componentes.slint";
 
 component Pestana inherits Pulsable {
@@ -31,8 +32,6 @@ component Pestana inherits Pulsable {
 }
 
 export component Cabecera inherits Rectangle {
-    in-out property <int> pagina;
-
     height: 72px;
     vertical-stretch: 0;
     background: Tema.superficie;
@@ -54,10 +53,10 @@ export component Cabecera inherits Rectangle {
             accessible-label: "Microcer Downloader";
         }
         Rectangle { horizontal-stretch: 1; }
-        for nombre[i] in ["Descargar", "Historial", "Ajustes"]: Pestana {
+        for nombre[i] in ["Descargar", Estado.resumen.en-curso > 0 ? "Cola · " + Estado.resumen.en-curso : "Cola", "Historial", "Ajustes"]: Pestana {
             nombre: nombre;
-            elegida: root.pagina == i;
-            pulsado => { root.pagina = i; }
+            elegida: Estado.pagina == i;
+            pulsado => { Estado.pagina = i; }
         }
     }
 }

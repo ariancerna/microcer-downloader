@@ -14,6 +14,8 @@ pub struct Ajustes {
     /// Calidad de video que se propone; si no existe, la inmediata inferior.
     pub altura: u32,
     pub kbps: u32,
+    /// Cuántas descargas corren a la vez.
+    pub simultaneas: usize,
     pub abrir_carpeta: bool,
     pub actualizar_ytdlp: bool,
 }
@@ -27,6 +29,7 @@ impl Default for Ajustes {
             musica: false,
             altura: 1080,
             kbps: 192,
+            simultaneas: 2,
             abrir_carpeta: false,
             actualizar_ytdlp: true,
         }
