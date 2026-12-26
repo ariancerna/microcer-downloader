@@ -159,23 +159,35 @@ impl App {
                     elegido: true,
                 })
                 .collect();
-            let cuantos = if videos.len() == info::MAXIMO_LISTA {
-                format!("Primeros {} videos", videos.len())
-            } else {
-                format!("{} videos", videos.len())
-            };
-            let detalle: Vec<_> = [lista.autor, cuantos]
-                .into_iter()
-                .filter(|t| !t.is_empty())
-                .collect();
+            let detalle = detalle_de(&lista);
             app.mostrar_formatos(&e, true);
             e.set_musica(app.ajustes().musica);
             e.set_lista_titulo(lista.titulo.into());
-            e.set_lista_detalle(detalle.join(" · ").into());
+            e.set_lista_detalle(detalle.into());
             e.set_elegidos(videos.len() as i32);
             e.set_lista(ModelRc::new(VecModel::from(videos)));
             e.set_busqueda(Busqueda::Coleccion);
         });
+    }
+
+    /// El resultado que está en pantalla, en el idioma nuevo.
+    pub(super) fn traducir_resultado(&self, e: &Estado) {
+        let (hay_video, lista) = {
+            let b = self.busqueda();
+            (b.video.is_some(), b.lista.clone())
+        };
+        if let Some(lista) = &lista {
+            e.set_lista_detalle(detalle_de(lista).into());
+            // El idioma de la app va primero: español e inglés cambian de lugar.
+            if let i @ 1..=2 = e.get_idioma() {
+                e.set_idioma(3 - i);
+            }
+        }
+        if hay_video || lista.is_some() {
+            self.nombrar_subtitulos(e);
+            self.mostrar_formatos(e, false);
+            self.revisar_recorte();
+        }
     }
 
     pub(super) fn buscar_lista(self: &Arc<Self>) {
@@ -239,4 +251,18 @@ pub(super) fn leer_miniatura(url: &str) -> Option<RgbImage> {
     let bytes = red::leer_bytes(url, MINIATURA_MAXIMA).ok()?;
     let imagen = image::load_from_memory(&bytes).ok()?;
     Some(imagen.thumbnail(640, 640).into_rgb8())
+}
+
+fn detalle_de(lista: &Lista) -> String {
+    let n = lista.videos.len();
+    let cuantos = if n == info::MAXIMO_LISTA {
+        trf!("Primeros {n} videos", "First {n} videos")
+    } else {
+        trf!("{n} videos", "{n} videos")
+    };
+    if lista.autor.is_empty() {
+        cuantos
+    } else {
+        format!("{} · {cuantos}", lista.autor)
+    }
 }

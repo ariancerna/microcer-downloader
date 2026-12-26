@@ -30,7 +30,7 @@ component FilaExtra inherits VerticalLayout {
 component Desplegar inherits Pulsable {
     in property <bool> abierto;
 
-    nombre: root.abierto ? "Menos opciones" : "Más opciones";
+    nombre: root.abierto ? @tr("Menos opciones") : @tr("Más opciones");
     height: 32px;
     width: fila.preferred-width;
     border-radius: 8px;
@@ -97,11 +97,11 @@ export component MasOpciones inherits VerticalLayout {
         Columna {
             width: root.columna;
             FilaExtra {
-                nombre: "Tipo de archivo";
+                nombre: @tr("Tipo de archivo");
                 nota: Estado.nota-video;
                 ComboBox {
                     width: root.ancho;
-                    accessible-label: "Tipo de archivo";
+                    accessible-label: @tr("Tipo de archivo");
                     model: Estado.contenedores;
                     current-index: Estado.contenedor;
                     selected => {
@@ -114,24 +114,24 @@ export component MasOpciones inherits VerticalLayout {
         Columna {
             width: root.columna;
             FilaExtra {
-                nombre: "Subtítulos";
-                nota: Estado.idiomas.length < 2 ? "Este video no tiene subtítulos."
-                    : root.recortando ? "No se pueden guardar si descargas solo una parte."
-                    : Estado.idioma > 0 && Estado.busqueda == Busqueda.coleccion ? "Los videos que no los tengan se descargan sin ellos." : "";
+                nombre: @tr("Subtítulos");
+                nota: Estado.idiomas.length < 2 ? @tr("Este video no tiene subtítulos.")
+                    : root.recortando ? @tr("No se pueden guardar si descargas solo una parte.")
+                    : Estado.idioma > 0 && Estado.busqueda == Busqueda.coleccion ? @tr("Los videos que no los tengan se descargan sin ellos.") : "";
                 if Estado.idiomas.length > 1 && !root.recortando: ComboBox {
                     width: root.ancho;
-                    accessible-label: "Subtítulos";
+                    accessible-label: @tr("Subtítulos");
                     model: Estado.idiomas;
                     current-index: Estado.idioma;
                     selected => { Estado.idioma = self.current-index; }
                 }
             }
             if Estado.idioma > 0 && !root.recortando: FilaExtra {
-                nombre: "Guardarlos";
+                nombre: @tr("Guardarlos");
                 ComboBox {
                     width: root.ancho;
-                    accessible-label: "Guardar los subtítulos";
-                    model: ["Dentro del video", "En un archivo .srt"];
+                    accessible-label: @tr("Guardar los subtítulos");
+                    model: [@tr("Dentro del video"), @tr("En un archivo .srt")];
                     current-index: Estado.srt-aparte ? 1 : 0;
                     selected => { Estado.srt-aparte = self.current-index == 1; }
                 }
@@ -143,11 +143,11 @@ export component MasOpciones inherits VerticalLayout {
         Columna {
             width: root.columna;
             FilaExtra {
-                nombre: "Tipo de archivo";
+                nombre: @tr("Tipo de archivo");
                 nota: Estado.nota-audio;
                 ComboBox {
                     width: root.ancho;
-                    accessible-label: "Tipo de archivo";
+                    accessible-label: @tr("Tipo de archivo");
                     model: Estado.sonidos;
                     current-index: Estado.sonido;
                     selected => {
@@ -160,10 +160,10 @@ export component MasOpciones inherits VerticalLayout {
         Columna {
             width: root.columna;
             FilaExtra {
-                nombre: "Poner la carátula";
-                nota: Estado.admite-caratula ? "" : "Los archivos WAV no admiten imágenes.";
+                nombre: @tr("Poner la carátula");
+                nota: Estado.admite-caratula ? "" : @tr("Los archivos WAV no admiten imágenes.");
                 if Estado.admite-caratula: Switch {
-                    accessible-label: "Poner la carátula";
+                    accessible-label: @tr("Poner la carátula");
                     checked <=> Estado.caratula;
                     toggled => { Estado.guardar-ajustes(); }
                 }
@@ -175,9 +175,9 @@ export component MasOpciones inherits VerticalLayout {
         Columna {
             width: root.columna;
             FilaExtra {
-                nombre: "Descargar solo una parte";
+                nombre: @tr("Descargar solo una parte");
                 Switch {
-                    accessible-label: "Descargar solo una parte";
+                    accessible-label: @tr("Descargar solo una parte");
                     checked <=> Estado.recortar;
                     toggled => { Estado.revisar-recorte(); }
                 }
@@ -187,18 +187,18 @@ export component MasOpciones inherits VerticalLayout {
             width: root.columna;
             if Estado.recortar: HorizontalLayout {
                 spacing: 10px;
-                Nota { text: "Desde"; vertical-alignment: center; }
+                Nota { text: @tr("Desde"); vertical-alignment: center; }
                 LineEdit {
                     horizontal-stretch: 1;
-                    accessible-label: "Desde";
+                    accessible-label: @tr("Desde");
                     text <=> Estado.desde;
                     placeholder-text: "0:00";
                     edited => { Estado.revisar-recorte(); }
                 }
-                Nota { text: "hasta"; vertical-alignment: center; }
+                Nota { text: @tr("hasta"); vertical-alignment: center; }
                 LineEdit {
                     horizontal-stretch: 1;
-                    accessible-label: "Hasta";
+                    accessible-label: @tr("Hasta");
                     text <=> Estado.hasta;
                     placeholder-text: "1:30";
                     edited => { Estado.revisar-recorte(); }

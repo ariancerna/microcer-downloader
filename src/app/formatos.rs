@@ -41,15 +41,7 @@ impl App {
             e.set_contenedor(0);
         }
         if nuevo {
-            let idiomas = match &self.busqueda().video {
-                Some(v) => v.subtitulos.iter().map(|s| s.nombre.clone()).collect(),
-                None => subtitulos::PARA_LISTAS
-                    .map(|i| subtitulos::nombre(i, None))
-                    .to_vec(),
-            };
-            let todos = std::iter::once("Sin subtítulos".to_owned()).chain(idiomas);
-            let todos: Vec<SharedString> = todos.map(Into::into).collect();
-            e.set_idiomas(ModelRc::new(VecModel::from(todos)));
+            self.nombrar_subtitulos(e);
             e.set_idioma(0);
             let duracion = self.busqueda().video.as_ref().and_then(|v| v.duracion);
             e.set_recortar(false);
@@ -81,15 +73,28 @@ impl App {
         );
         let es_lista = self.busqueda().video.is_none();
         let pie = |c: &Calidad| match c.bytes {
-            Some(b) => format!("Aprox. {}", texto::tamano(b)),
-            None if !es_lista => "Tamaño desconocido".into(),
-            None if c.pedido.es_audio() => "Por canción".into(),
-            None => "Como máximo".into(),
+            Some(b) => trf!("Aprox. {}", "About {}", texto::tamano(b)),
+            None if !es_lista => tr!("Tamaño desconocido", "Unknown size").into(),
+            None if c.pedido.es_audio() => tr!("Por canción", "Per song").into(),
+            None => tr!("Como máximo", "At most").into(),
         };
         e.set_videos(opciones(&videos, pie));
         e.set_audios(opciones(&audios, pie));
         e.set_video_elegido(video);
         e.set_audio_elegido(audio);
+    }
+
+    pub(super) fn nombrar_subtitulos(&self, e: &Estado) {
+        let idiomas = match &self.busqueda().video {
+            Some(v) => v.subtitulos.iter().map(|s| s.nombre()).collect(),
+            None => subtitulos::para_listas()
+                .map(|i| subtitulos::nombre(i, None))
+                .to_vec(),
+        };
+        let ninguno = tr!("Sin subtítulos", "No subtitles").to_owned();
+        let todos = std::iter::once(ninguno).chain(idiomas);
+        let todos: Vec<SharedString> = todos.map(Into::into).collect();
+        e.set_idiomas(ModelRc::new(VecModel::from(todos)));
     }
 
     pub(super) fn subtitulos_elegidos(&self, e: &Estado) -> Option<Eleccion> {
@@ -99,7 +104,7 @@ impl App {
         }
         let idioma = match &self.busqueda().video {
             Some(v) => v.subtitulos.get(i)?.codigo.clone(),
-            None => (*subtitulos::PARA_LISTAS.get(i)?).to_owned(),
+            None => (*subtitulos::para_listas().get(i)?).to_owned(),
         };
         Some(Eleccion {
             idioma,
@@ -124,8 +129,9 @@ impl App {
         let recorte = self.recorte(&e);
         e.set_recorte_valido(!matches!(recorte, Some(Err(_))));
         let nota = match recorte {
-            Some(Ok(r)) => format!(
+            Some(Ok(r)) => trf!(
                 "Se guardará un fragmento de {}.",
+                "A clip of {} will be saved.",
                 texto::duracion(r.segundos())
             ),
             Some(Err(motivo)) => motivo,
@@ -158,10 +164,16 @@ pub(super) fn opciones(calidades: &[Calidad], pie: impl Fn(&Calidad) -> String) 
     ModelRc::new(VecModel::from(lista))
 }
 
+/// Queda guardado con la descarga, así que solo lleva lo que no cambia de idioma.
 pub(super) fn nombre_calidad(calidad: &Calidad) -> String {
-    format!(
-        "{} · {}",
-        calidad.pedido.extension().to_uppercase(),
-        calidad.nombre
-    )
+    let extension = calidad.pedido.extension().to_uppercase();
+    let sin_medida = match &calidad.pedido {
+        Pedido::Video { .. } => calidad.altura == 0,
+        Pedido::Audio { sonido, .. } => matches!(sonido, Sonido::Wav | Sonido::Flac),
+    };
+    if sin_medida {
+        extension
+    } else {
+        format!("{extension} · {}", calidad.nombre)
+    }
 }

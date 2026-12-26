@@ -63,8 +63,14 @@ impl App {
         let app = self.clone();
         thread::spawn(move || {
             let aviso = match app.herramientas.actualizar_ytdlp(&Cancelacion::nueva()) {
-                Ok(Actualizacion::AlDia(_)) => "Ya tienes la última versión.".to_owned(),
-                Ok(Actualizacion::Instalada(v)) => format!("Se instaló la versión {v}."),
+                Ok(Actualizacion::AlDia(_)) => tr!(
+                    "Ya tienes la última versión.",
+                    "You already have the latest version."
+                )
+                .to_owned(),
+                Ok(Actualizacion::Instalada(v)) => {
+                    trf!("Se instaló la versión {v}.", "Version {v} was installed.")
+                }
                 Err(e) => {
                     app.errores.anotar("actualizar yt-dlp", &e, &[]);
                     format!("{}. {}", e.titulo(), e.solucion())

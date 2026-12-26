@@ -32,7 +32,7 @@ export component Muelle inherits Rectangle {
                     alignment: center;
                     spacing: 3px;
                     Text {
-                        text: Estado.cola.length + " descargas en la cola";
+                        text: @tr("{} descargas en la cola", Estado.cola.length);
                         color: Tema.tinta;
                         font-size: 15px;
                         font-weight: 700;
@@ -43,7 +43,7 @@ export component Muelle inherits Rectangle {
                     alignment: center;
                     Boton {
                         tipo: TipoBoton.principal;
-                        texto: "Ver cola";
+                        texto: @tr("Ver cola");
                         pulsado => { Estado.pagina = 1; }
                     }
                 }

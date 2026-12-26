@@ -18,6 +18,7 @@ use crate::almacen;
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
 use crate::red;
+use crate::trf;
 
 const YTDLP: &str = "https://github.com/yt-dlp/yt-dlp/releases";
 /// Tamaño orientativo, solo para la barra de progreso.
@@ -231,7 +232,10 @@ impl Herramientas {
         let sha256 = suma_de(&sumas, ARCHIVO).ok_or_else(|| {
             ErrorApp::nuevo(
                 Causa::DescargaDanada,
-                format!("La versión {version} no publica la suma de {ARCHIVO}"),
+                trf!(
+                    "La versión {version} no publica la suma de {ARCHIVO}",
+                    "Version {version} does not publish the checksum of {ARCHIVO}"
+                ),
             )
         })?;
         let paquete = self.base.join(format!("yt-dlp-{version}.descarga"));
@@ -302,7 +306,10 @@ fn ultima_ytdlp(cancelacion: &Cancelacion) -> Resultado<String> {
     version_de(&destino).map(str::to_owned).ok_or_else(|| {
         ErrorApp::nuevo(
             Causa::ServidorOcupado,
-            format!("Respuesta inesperada: {destino}"),
+            trf!(
+                "Respuesta inesperada: {destino}",
+                "Unexpected response: {destino}"
+            ),
         )
     })
 }

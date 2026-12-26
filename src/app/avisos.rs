@@ -13,14 +13,9 @@ pub(super) struct Tanda {
 impl App {
     pub(super) fn mostrar_fallo(self: &Arc<Self>, error: ErrorApp) {
         self.errores.anotar("aviso", &error, &[]);
-        self.pintar(move |_, v| {
-            v.global::<Estado>().set_fallo(Fallo {
-                visible: true,
-                titulo: error.titulo().into(),
-                solucion: error.solucion().into(),
-                detalles: detalles(&error).into(),
-                reintentable: true,
-            });
+        self.pintar(move |app, v| {
+            v.global::<Estado>().set_fallo(fallo(&error));
+            *app.fallo.lock().unwrap() = Some(error);
         });
     }
 
@@ -36,8 +31,13 @@ impl App {
             self.abrir(ruta, sistema::abrir_archivo);
         } else {
             self.pintar(|_, v| {
-                v.global::<Estado>()
-                    .set_aviso_registro("Todavía no hay ningún error anotado.".into());
+                v.global::<Estado>().set_aviso_registro(
+                    tr!(
+                        "Todavía no hay ningún error anotado.",
+                        "No errors have been logged yet."
+                    )
+                    .into(),
+                );
             });
         }
     }
@@ -144,17 +144,30 @@ pub(super) fn anotar_interrupciones(errores: Arc<registro::Registro>) {
 impl Tanda {
     fn mensaje(&self) -> (String, String) {
         let titulo = match (self.completas, self.fallidas) {
-            (1, 0) => "Descarga terminada".to_owned(),
-            (0, 1) => "No se pudo descargar".to_owned(),
-            (n, 0) => format!("{n} descargas terminadas"),
+            (1, 0) => tr!("Descarga terminada", "Download finished").to_owned(),
+            (0, 1) => tr!("No se pudo descargar", "Download failed").to_owned(),
+            (n, 0) => trf!("{n} descargas terminadas", "{n} downloads finished"),
             (n, f) => {
                 return (
-                    "La cola terminó".to_owned(),
-                    format!("Terminadas: {n}. Con problemas: {f}."),
+                    tr!("La cola terminó", "The queue finished").to_owned(),
+                    trf!(
+                        "Terminadas: {n}. Con problemas: {f}.",
+                        "Finished: {n}. With problems: {f}."
+                    ),
                 );
             }
         };
         (titulo, self.ultima.clone())
+    }
+}
+
+pub(super) fn fallo(error: &ErrorApp) -> Fallo {
+    Fallo {
+        visible: true,
+        titulo: error.titulo().into(),
+        solucion: error.solucion().into(),
+        detalles: detalles(error).into(),
+        reintentable: true,
     }
 }
 

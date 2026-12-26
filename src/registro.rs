@@ -9,16 +9,24 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use crate::errores::{Causa, ErrorApp};
+use crate::tr;
 
 /// Al llegar aquí se olvida la mitad más antigua.
 const MAXIMO: u64 = 256 * 1024;
 const LARGO_LINEA: usize = 600;
-const CABECERA: &str = "Microcer Downloader: registro de errores\r\n\
-    Este archivo se queda en tu equipo. No contiene enlaces, títulos ni tu nombre de usuario.\r\n\r\n";
 
 pub struct Registro {
     ruta: PathBuf,
     turno: Mutex<()>,
+}
+
+fn cabecera() -> &'static str {
+    tr!(
+        "Microcer Downloader: registro de errores\r\n\
+         Este archivo se queda en tu equipo. No contiene enlaces, títulos ni tu nombre de usuario.\r\n\r\n",
+        "Microcer Downloader: error log\r\n\
+         This file stays on your computer. It has no links, titles or your user name.\r\n\r\n"
+    )
 }
 
 impl Registro {
@@ -76,11 +84,11 @@ fn agregar(ruta: &Path, linea: &str) -> io::Result<()> {
         let mitad = (texto.len() / 2..texto.len())
             .find(|i| texto.as_bytes()[i - 1] == b'\n')
             .unwrap_or(texto.len());
-        fs::write(ruta, format!("{CABECERA}{}", &texto[mitad..]))?;
+        fs::write(ruta, format!("{}{}", cabecera(), &texto[mitad..]))?;
     }
     let mut archivo = OpenOptions::new().create(true).append(true).open(ruta)?;
     if tamano == 0 {
-        archivo.write_all(CABECERA.as_bytes())?;
+        archivo.write_all(cabecera().as_bytes())?;
     }
     archivo.write_all(linea.as_bytes())
 }
@@ -260,7 +268,7 @@ mod pruebas {
         let texto = fs::read_to_string(registro.ruta()).unwrap();
         fs::remove_dir_all(&datos).unwrap();
         assert!((texto.len() as u64) < MAXIMO + 2000);
-        assert!(texto.starts_with(CABECERA) && !texto.contains("secreto"));
+        assert!(texto.starts_with(cabecera()) && !texto.contains("secreto"));
         assert_eq!(texto.matches("registro de errores").count(), 1);
         assert!(
             texto

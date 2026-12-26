@@ -18,7 +18,7 @@ component Pestana inherits Pulsable {
     in property <bool> elegida;
     property <color> tono: root.elegida ? white : root.encima ? Tema.tinta : Tema.suave;
 
-    descripcion: root.cuenta > 0 ? root.cuenta + " en curso" : "";
+    descripcion: root.cuenta > 0 ? @tr("{} en curso", root.cuenta) : "";
     height: 38px;
     border-radius: 10px;
     background: root.elegida ? Tema.marca : root.encima ? Tema.superficie : transparent;
@@ -67,7 +67,7 @@ component Pestana inherits Pulsable {
 component BotonAjustes inherits Pulsable {
     in property <bool> elegida;
 
-    nombre: "Ajustes";
+    nombre: @tr("Ajustes");
     width: 42px;
     height: 42px;
     border-radius: 12px;
@@ -114,20 +114,20 @@ export component Cabecera inherits Rectangle {
             padding: 4px;
             spacing: 2px;
             Pestana {
-                nombre: "Descargar";
+                nombre: @tr("Descargar");
                 icono: "M 12 4 L 12 15 M 7 10.5 L 12 15.5 L 17 10.5 M 5 20 L 19 20";
                 elegida: Estado.pagina == 0;
                 pulsado => { Estado.pagina = 0; }
             }
             Pestana {
-                nombre: "Cola";
+                nombre: @tr("Cola");
                 icono: "M 4 6 L 15 6 M 4 12 L 15 12 M 4 18 L 11 18 M 19 11 L 19 19 M 16 16 L 19 19 L 22 16";
                 cuenta: Estado.resumen.en-curso;
                 elegida: Estado.pagina == 1;
                 pulsado => { Estado.pagina = 1; }
             }
             Pestana {
-                nombre: "Historial";
+                nombre: @tr("Historial");
                 icono: "M 12 7 L 12 12 L 15.5 14 M 4.5 12 A 7.5 7.5 0 1 0 6.9 6.5 L 4.5 8 M 4.5 4 L 4.5 8 L 8.5 8";
                 elegida: Estado.pagina == 2;
                 pulsado => { Estado.pagina = 2; }

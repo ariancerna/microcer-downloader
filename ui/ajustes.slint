@@ -62,24 +62,24 @@ export component Ajustes inherits ScrollView {
         padding: Tema.margen;
         alignment: start;
         spacing: 16px;
-        Titulo { text: "Ajustes"; }
+        Titulo { text: @tr("Ajustes"); }
 
         Seccion {
-            nombre: "Descargas";
+            nombre: @tr("Descargas");
             Fila {
-                nombre: "Carpeta";
+                nombre: @tr("Carpeta");
                 ayuda: Estado.carpeta;
                 Boton {
-                    texto: "Cambiar";
+                    texto: @tr("Cambiar");
                     pulsado => { Estado.cambiar-carpeta(); }
                 }
             }
             Fila {
-                nombre: "Formato habitual";
+                nombre: @tr("Formato habitual");
                 ComboBox {
                     width: 190px;
-                    accessible-label: "Formato habitual";
-                    model: ["Video MP4", "Solo música MP3"];
+                    accessible-label: @tr("Formato habitual");
+                    model: [@tr("Video MP4"), @tr("Solo música MP3")];
                     current-index: Estado.prefiere-musica ? 1 : 0;
                     selected => {
                         Estado.prefiere-musica = self.current-index == 1;
@@ -88,11 +88,11 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
-                nombre: "Calidad de video habitual";
-                ayuda: "Si un video no la tiene, se propone la inmediata inferior.";
+                nombre: @tr("Calidad de video habitual");
+                ayuda: @tr("Si un video no la tiene, se propone la inmediata inferior.");
                 ComboBox {
                     width: 190px;
-                    accessible-label: "Calidad de video habitual";
+                    accessible-label: @tr("Calidad de video habitual");
                     model: ["4K (2160p)", "2K (1440p)", "1080p", "720p", "480p", "360p"];
                     current-index: root.posicion(root.alturas, Estado.altura-preferida);
                     selected => {
@@ -102,10 +102,10 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
-                nombre: "Calidad de música habitual";
+                nombre: @tr("Calidad de música habitual");
                 ComboBox {
                     width: 190px;
-                    accessible-label: "Calidad de música habitual";
+                    accessible-label: @tr("Calidad de música habitual");
                     model: ["320 kbps", "192 kbps", "128 kbps"];
                     current-index: root.posicion(root.kbps, Estado.kbps-preferidos);
                     selected => {
@@ -115,20 +115,20 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
-                nombre: "Carátula en la música";
-                ayuda: "Usa la imagen del video como portada de la canción.";
+                nombre: @tr("Carátula en la música");
+                ayuda: @tr("Usa la imagen del video como portada de la canción.");
                 Switch {
-                    accessible-label: "Carátula en la música";
+                    accessible-label: @tr("Carátula en la música");
                     checked <=> Estado.caratula;
                     toggled => { Estado.guardar-ajustes(); }
                 }
             }
             Fila {
-                nombre: "Descargas a la vez";
-                ayuda: "Con muchas a la vez, algunos sitios bloquean las descargas.";
+                nombre: @tr("Descargas a la vez");
+                ayuda: @tr("Con muchas a la vez, algunos sitios bloquean las descargas.");
                 ComboBox {
                     width: 190px;
-                    accessible-label: "Descargas a la vez";
+                    accessible-label: @tr("Descargas a la vez");
                     model: ["1", "2", "3", "4"];
                     current-index: Estado.simultaneas - 1;
                     selected => {
@@ -138,14 +138,14 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
-                nombre: "Velocidad máxima";
-                ayuda: Estado.limite == 0 ? "Ponle un límite si necesitas internet para otras cosas."
-                    : Estado.simultaneas == 1 ? "Se aplica a las próximas descargas."
-                    : "Es para cada descarga: con \{Estado.simultaneas} a la vez, el total puede ser \{Estado.simultaneas} veces mayor.";
+                nombre: @tr("Velocidad máxima");
+                ayuda: Estado.limite == 0 ? @tr("Ponle un límite si necesitas internet para otras cosas.")
+                    : Estado.simultaneas == 1 ? @tr("Se aplica a las próximas descargas.")
+                    : @tr("Es para cada descarga: con {0} a la vez, el total puede ser {0} veces mayor.", Estado.simultaneas);
                 ComboBox {
                     width: 190px;
-                    accessible-label: "Velocidad máxima";
-                    model: ["Sin límite", "500 KB/s", "1 MB/s", "2 MB/s", "5 MB/s", "10 MB/s"];
+                    accessible-label: @tr("Velocidad máxima");
+                    model: [@tr("Sin límite"), "500 KB/s", "1 MB/s", "2 MB/s", "5 MB/s", "10 MB/s"];
                     current-index: root.posicion(root.limites, Estado.limite);
                     selected => {
                         Estado.limite = root.limites[self.current-index];
@@ -154,27 +154,27 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
-                nombre: "Ofrecer los enlaces que copies";
-                ayuda: "Solo mira lo copiado al volver a la app, y no busca nada sin que lo aceptes.";
+                nombre: @tr("Ofrecer los enlaces que copies");
+                ayuda: @tr("Solo mira lo copiado al volver a la app, y no busca nada sin que lo aceptes.");
                 Switch {
-                    accessible-label: "Ofrecer los enlaces que copies";
+                    accessible-label: @tr("Ofrecer los enlaces que copies");
                     checked <=> Estado.ofrece-enlaces;
                     toggled => { Estado.guardar-ajustes(); }
                 }
             }
             Fila {
-                nombre: "Avisar al terminar";
-                ayuda: "Con una notificación de Windows, si estás usando otra ventana.";
+                nombre: @tr("Avisar al terminar");
+                ayuda: @tr("Con una notificación de Windows, si estás usando otra ventana.");
                 Switch {
-                    accessible-label: "Avisar al terminar";
+                    accessible-label: @tr("Avisar al terminar");
                     checked <=> Estado.avisa-al-terminar;
                     toggled => { Estado.guardar-ajustes(); }
                 }
             }
             Fila {
-                nombre: "Abrir la carpeta al terminar";
+                nombre: @tr("Abrir la carpeta al terminar");
                 Switch {
-                    accessible-label: "Abrir la carpeta al terminar";
+                    accessible-label: @tr("Abrir la carpeta al terminar");
                     checked <=> Estado.abre-carpeta;
                     toggled => { Estado.guardar-ajustes(); }
                 }
@@ -182,13 +182,26 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
-            nombre: "Apariencia";
+            nombre: @tr("Apariencia");
             Fila {
-                nombre: "Colores";
+                nombre: @tr("Idioma (Language)");
                 ComboBox {
                     width: 190px;
-                    accessible-label: "Colores";
-                    model: ["Igual que Windows", "Claros", "Oscuros"];
+                    accessible-label: @tr("Idioma (Language)");
+                    model: [@tr("Igual que Windows"), @tr("Español"), @tr("English")];
+                    current-index: Estado.lengua;
+                    selected => {
+                        Estado.lengua = self.current-index;
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+            Fila {
+                nombre: @tr("Colores");
+                ComboBox {
+                    width: 190px;
+                    accessible-label: @tr("Colores");
+                    model: [@tr("Igual que Windows"), @tr("Claros"), @tr("Oscuros")];
                     current-index: Estado.apariencia;
                     selected => {
                         Estado.apariencia = self.current-index;
@@ -199,25 +212,25 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
-            nombre: "Videos que piden una cuenta";
+            nombre: @tr("Videos que piden una cuenta");
             Fila {
-                nombre: "Usar mis cookies";
-                ayuda: Estado.cookies == 0 ? "Permiten descargar videos que el sitio solo muestra con tu sesión iniciada."
-                    : Estado.cookies == 1 ? "Entra al sitio desde Firefox con tu cuenta. Microcer leerá esa sesión al descargar."
+                nombre: @tr("Usar mis cookies");
+                ayuda: Estado.cookies == 0 ? @tr("Permiten descargar videos que el sitio solo muestra con tu sesión iniciada.")
+                    : Estado.cookies == 1 ? @tr("Entra al sitio desde Firefox con tu cuenta. Microcer leerá esa sesión al descargar.")
                     : Estado.cookies-archivo;
                 ComboBox {
                     width: 190px;
-                    accessible-label: "Usar mis cookies";
-                    model: ["No", "De Firefox", "De un archivo"];
+                    accessible-label: @tr("Usar mis cookies");
+                    model: [@tr("No"), @tr("De Firefox"), @tr("De un archivo")];
                     // En los dos sentidos: si no se elige ningún archivo, vuelve atrás.
                     current-index <=> Estado.cookies;
                     selected => { Estado.elegir-cookies(self.current-index); }
                 }
             }
             if Estado.cookies == 2: Fila {
-                nombre: "Archivo cookies.txt";
+                nombre: @tr("Archivo cookies.txt");
                 Boton {
-                    texto: "Elegir otro";
+                    texto: @tr("Elegir otro");
                     pulsado => { Estado.elegir-cookies(2); }
                 }
             }
@@ -227,7 +240,7 @@ export component Ajustes inherits ScrollView {
                 VerticalLayout {
                     padding: 12px;
                     Text {
-                        text: "El sitio podría limitar o cerrar la cuenta que uses. Mejor que no sea la principal, y desactiva las cookies cuando no las necesites.";
+                        text: @tr("El sitio podría limitar o cerrar la cuenta que uses. Mejor que no sea la principal, y desactiva las cookies cuando no las necesites.");
                         color: Tema.tinta;
                         font-size: 13px;
                         wrap: word-wrap;
@@ -237,21 +250,21 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
-            nombre: "Motor de descargas";
+            nombre: @tr("Motor de descargas");
             Fila {
                 nombre: Estado.version-ytdlp == "" ? "yt-dlp" : "yt-dlp " + Estado.version-ytdlp;
                 ayuda: Estado.aviso-ytdlp;
                 Boton {
-                    texto: Estado.actualizando ? "Buscando…" : "Buscar actualización";
+                    texto: Estado.actualizando ? @tr("Buscando…") : @tr("Buscar actualización");
                     activo: !Estado.actualizando && !Estado.preparando;
                     pulsado => { Estado.actualizar-ytdlp(); }
                 }
             }
             Fila {
-                nombre: "Actualizar automáticamente";
-                ayuda: "Una vez al día, sin interrumpir tus descargas.";
+                nombre: @tr("Actualizar automáticamente");
+                ayuda: @tr("Una vez al día, sin interrumpir tus descargas.");
                 Switch {
-                    accessible-label: "Actualizar automáticamente";
+                    accessible-label: @tr("Actualizar automáticamente");
                     checked <=> Estado.actualiza-solo;
                     toggled => { Estado.guardar-ajustes(); }
                 }
@@ -259,26 +272,26 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
-            nombre: "Actualizaciones de la app";
+            nombre: @tr("Actualizaciones de la app");
             Fila {
                 nombre: "Microcer Downloader " + Estado.version-app;
                 ayuda: Estado.estado-version;
                 if Estado.version-nueva == "": Boton {
-                    texto: Estado.buscando-version ? "Buscando…" : "Buscar versión nueva";
+                    texto: Estado.buscando-version ? @tr("Buscando…") : @tr("Buscar versión nueva");
                     activo: !Estado.buscando-version;
                     pulsado => { Estado.buscar-version(); }
                 }
                 if Estado.version-nueva != "": Boton {
                     tipo: TipoBoton.principal;
-                    texto: "Ver novedades";
+                    texto: @tr("Ver novedades");
                     pulsado => { Estado.ver-novedades = true; }
                 }
             }
             Fila {
-                nombre: "Buscar versiones nuevas";
-                ayuda: "Una vez al día. Nada se instala sin tu permiso.";
+                nombre: @tr("Buscar versiones nuevas");
+                ayuda: @tr("Una vez al día. Nada se instala sin tu permiso.");
                 Switch {
-                    accessible-label: "Buscar versiones nuevas";
+                    accessible-label: @tr("Buscar versiones nuevas");
                     checked <=> Estado.busca-versiones;
                     toggled => { Estado.guardar-ajustes(); }
                 }
@@ -286,20 +299,20 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
-            nombre: "Ayuda";
+            nombre: @tr("Ayuda");
             Fila {
-                nombre: "Registro de errores";
+                nombre: @tr("Registro de errores");
                 ayuda: Estado.aviso-registro != "" ? Estado.aviso-registro
-                    : "Sirve para pedir ayuda. Se queda en tu equipo, sin enlaces, títulos ni tu nombre de usuario.";
+                    : @tr("Sirve para pedir ayuda. Se queda en tu equipo, sin enlaces, títulos ni tu nombre de usuario.");
                 Boton {
-                    texto: "Abrir registro";
+                    texto: @tr("Abrir registro");
                     pulsado => { Estado.abrir-registro(); }
                 }
             }
         }
 
         Seccion {
-            nombre: "Acerca de";
+            nombre: @tr("Acerca de");
             HorizontalLayout {
                 spacing: 24px;
                 VerticalLayout {
@@ -313,7 +326,7 @@ export component Ajustes inherits ScrollView {
                         font-weight: 600;
                     }
                     Nota {
-                        text: "Usa yt-dlp, ffmpeg y Deno, proyectos libres de sus autores.\nDescarga solo contenido propio o con permiso.";
+                        text: @tr("Usa yt-dlp, ffmpeg y Deno, proyectos libres de sus autores.\nDescarga solo contenido propio o con permiso.");
                         wrap: word-wrap;
                     }
                 }

@@ -17,16 +17,26 @@ impl App {
         thread::spawn(move || {
             let r = app.versiones.buscar();
             let estado = match &r {
-                Ok(Some(v)) => format!("Está disponible la versión {}.", v.version),
-                Ok(None) => "Ya tienes la última versión.".to_owned(),
+                Ok(Some(v)) => hay_version(v),
+                Ok(None) => tr!(
+                    "Ya tienes la última versión.",
+                    "You already have the latest version."
+                )
+                .to_owned(),
                 // Nadie la pidió: sin internet no se molesta con un error.
                 Err(e) if !a_pedido && e.causa.es_pasajera() => String::new(),
                 Err(e) => {
                     app.errores.anotar("buscar versión", e, &[]);
                     match e.causa {
                         _ if !a_pedido => "",
-                        Causa::SinConexion => "No se pudo buscar: revisa tu conexión a internet.",
-                        _ => "No se pudo buscar ahora. Inténtalo más tarde.",
+                        Causa::SinConexion => tr!(
+                            "No se pudo buscar: revisa tu conexión a internet.",
+                            "Could not check: review your internet connection."
+                        ),
+                        _ => tr!(
+                            "No se pudo buscar ahora. Inténtalo más tarde.",
+                            "Could not check right now. Try again later."
+                        ),
                     }
                     .to_owned()
                 }
@@ -40,8 +50,8 @@ impl App {
                 let Some(nueva) = nueva else { return };
                 // Lo que se rechazó una vez solo se vuelve a ofrecer si se busca a mano.
                 e.set_avisa_version(!a_pedido && !app.versiones.esta_omitida(&nueva.version));
+                e.set_novedades(nueva.novedades().into());
                 e.set_version_nueva(nueva.version.into());
-                e.set_novedades(nueva.cambios.into());
             });
         });
     }
@@ -77,9 +87,11 @@ impl App {
             let cancelada = cancelacion.cancelada();
             let fallo = match r {
                 Ok(true) => return app.pintar(|_, _| drop(slint::quit_event_loop())),
-                Ok(false) => {
-                    "Espera a que terminen tus descargas y vuelve a intentarlo.".to_owned()
-                }
+                Ok(false) => tr!(
+                    "Espera a que terminen tus descargas y vuelve a intentarlo.",
+                    "Wait for your downloads to finish and try again."
+                )
+                .to_owned(),
                 Err(_) if cancelada => String::new(),
                 Err(e) => {
                     app.errores.anotar("instalar versión", &e, &[]);
@@ -116,7 +128,10 @@ impl App {
             return Ok(false);
         }
         if cancelacion.cancelada() {
-            return Err(ErrorApp::nuevo(Causa::Desconocida, "Cancelado"));
+            return Err(ErrorApp::nuevo(
+                Causa::Desconocida,
+                tr!("Cancelado", "Canceled"),
+            ));
         }
         // El instalador espera a que la app se cierre y al terminar la vuelve a abrir.
         proceso::abrir_aparte(
@@ -125,4 +140,12 @@ impl App {
         .map_err(|e| ErrorApp::nuevo(Causa::HerramientaFalla, e.to_string()))?;
         Ok(true)
     }
+}
+
+pub(super) fn hay_version(v: &Version) -> String {
+    trf!(
+        "Está disponible la versión {}.",
+        "Version {} is available.",
+        v.version
+    )
 }

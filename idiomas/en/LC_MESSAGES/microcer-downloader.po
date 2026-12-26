@@ -1,0 +1,428 @@
+# Textos de las pantallas en inglés. Lo comprueba tests/idiomas.rs.
+msgid ""
+msgstr ""
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Ajustes"
+msgstr "Settings"
+
+msgid "Descargas"
+msgstr "Downloads"
+
+msgid "Carpeta"
+msgstr "Folder"
+
+msgid "Cambiar"
+msgstr "Change"
+
+msgid "Formato habitual"
+msgstr "Usual format"
+
+msgid "Video MP4"
+msgstr "MP4 video"
+
+msgid "Solo música MP3"
+msgstr "MP3 music only"
+
+msgid "Calidad de video habitual"
+msgstr "Usual video quality"
+
+msgid "Si un video no la tiene, se propone la inmediata inferior."
+msgstr "If a video doesn't have it, the next one down is suggested."
+
+msgid "Calidad de música habitual"
+msgstr "Usual music quality"
+
+msgid "Carátula en la música"
+msgstr "Cover art in music"
+
+msgid "Usa la imagen del video como portada de la canción."
+msgstr "Uses the video image as the song's cover."
+
+msgid "Descargas a la vez"
+msgstr "Downloads at once"
+
+msgid "Con muchas a la vez, algunos sitios bloquean las descargas."
+msgstr "With many at once, some sites block downloads."
+
+msgid "Velocidad máxima"
+msgstr "Maximum speed"
+
+msgid "Ponle un límite si necesitas internet para otras cosas."
+msgstr "Set a limit if you need the internet for other things."
+
+msgid "Se aplica a las próximas descargas."
+msgstr "Applies to the next downloads."
+
+msgid "Es para cada descarga: con {0} a la vez, el total puede ser {0} veces mayor."
+msgstr "It is per download: with {0} at once, the total can be {0} times higher."
+
+msgid "Sin límite"
+msgstr "No limit"
+
+msgid "Ofrecer los enlaces que copies"
+msgstr "Suggest links you copy"
+
+msgid "Solo mira lo copiado al volver a la app, y no busca nada sin que lo aceptes."
+msgstr "It only looks at what you copied when you return to the app, and searches for nothing unless you accept."
+
+msgid "Avisar al terminar"
+msgstr "Notify when finished"
+
+msgid "Con una notificación de Windows, si estás usando otra ventana."
+msgstr "With a Windows notification, if you are using another window."
+
+msgid "Abrir la carpeta al terminar"
+msgstr "Open the folder when finished"
+
+msgid "Apariencia"
+msgstr "Appearance"
+
+msgid "Idioma (Language)"
+msgstr "Language (Idioma)"
+
+msgid "Igual que Windows"
+msgstr "Same as Windows"
+
+msgid "Español"
+msgstr "Español"
+
+msgid "English"
+msgstr "English"
+
+msgid "Colores"
+msgstr "Colors"
+
+msgid "Claros"
+msgstr "Light"
+
+msgid "Oscuros"
+msgstr "Dark"
+
+msgid "Videos que piden una cuenta"
+msgstr "Videos that require an account"
+
+msgid "Usar mis cookies"
+msgstr "Use my cookies"
+
+msgid "Permiten descargar videos que el sitio solo muestra con tu sesión iniciada."
+msgstr "They let you download videos the site only shows when you are signed in."
+
+msgid "Entra al sitio desde Firefox con tu cuenta. Microcer leerá esa sesión al descargar."
+msgstr "Sign in to the site in Firefox. Microcer will read that session when downloading."
+
+msgid "No"
+msgstr "No"
+
+msgid "De Firefox"
+msgstr "From Firefox"
+
+msgid "De un archivo"
+msgstr "From a file"
+
+msgid "Archivo cookies.txt"
+msgstr "cookies.txt file"
+
+msgid "Elegir otro"
+msgstr "Choose another"
+
+msgid "El sitio podría limitar o cerrar la cuenta que uses. Mejor que no sea la principal, y desactiva las cookies cuando no las necesites."
+msgstr "The site could limit or close the account you use. Avoid your main one, and turn cookies off when you don't need them."
+
+msgid "Motor de descargas"
+msgstr "Download engine"
+
+msgid "Buscando…"
+msgstr "Checking…"
+
+msgid "Buscar actualización"
+msgstr "Check for updates"
+
+msgid "Actualizar automáticamente"
+msgstr "Update automatically"
+
+msgid "Una vez al día, sin interrumpir tus descargas."
+msgstr "Once a day, without interrupting your downloads."
+
+msgid "Actualizaciones de la app"
+msgstr "App updates"
+
+msgid "Buscar versión nueva"
+msgstr "Check for a new version"
+
+msgid "Ver novedades"
+msgstr "See what's new"
+
+msgid "Buscar versiones nuevas"
+msgstr "Check for new versions"
+
+msgid "Una vez al día. Nada se instala sin tu permiso."
+msgstr "Once a day. Nothing is installed without your permission."
+
+msgid "Ayuda"
+msgstr "Help"
+
+msgid "Registro de errores"
+msgstr "Error log"
+
+msgid "Sirve para pedir ayuda. Se queda en tu equipo, sin enlaces, títulos ni tu nombre de usuario."
+msgstr "Useful when asking for help. It stays on your computer, without links, titles or your user name."
+
+msgid "Abrir registro"
+msgstr "Open log"
+
+msgid "Acerca de"
+msgstr "About"
+
+msgid "Usa yt-dlp, ffmpeg y Deno, proyectos libres de sus autores.\nDescarga solo contenido propio o con permiso."
+msgstr "Uses yt-dlp, ffmpeg and Deno, free projects by their authors.\nOnly download content that is yours or that you have permission for."
+
+msgid "Ahora no"
+msgstr "Not now"
+
+msgid "Copiaste un enlace:"
+msgstr "You copied a link:"
+
+msgid "Buscarlo"
+msgstr "Look it up"
+
+msgid "Hay una versión nueva:"
+msgstr "There is a new version:"
+
+msgid "Detalles técnicos"
+msgstr "Technical details"
+
+msgid "Copiar"
+msgstr "Copy"
+
+msgid "Cerrar"
+msgstr "Close"
+
+msgid "Novedades de la versión {}"
+msgstr "What's new in version {}"
+
+msgid "Descargando la versión nueva…"
+msgstr "Downloading the new version…"
+
+msgid "Esta copia no se actualiza sola: descarga la versión nueva y reemplaza los archivos."
+msgstr "This copy does not update itself: download the new version and replace the files."
+
+msgid "Podrás instalarla cuando terminen tus descargas."
+msgstr "You can install it when your downloads finish."
+
+msgid "La app se cerrará un momento y volverá a abrirse. Tus ajustes y tu historial se conservan."
+msgstr "The app will close for a moment and open again. Your settings and history are kept."
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "Instalar ahora"
+msgstr "Install now"
+
+msgid "Abrir la página de descarga"
+msgstr "Open the download page"
+
+msgid "{} en curso"
+msgstr "{} in progress"
+
+msgid "Descargar"
+msgstr "Download"
+
+msgid "Cola"
+msgstr "Queue"
+
+msgid "Historial"
+msgstr "History"
+
+msgid "Quitar terminadas"
+msgstr "Remove finished"
+
+msgid "Cancelar todo"
+msgstr "Cancel all"
+
+msgid "Reanudar todo"
+msgstr "Resume all"
+
+msgid "No hay nada en la cola"
+msgstr "The queue is empty"
+
+msgid "Agrega varios videos y se descargarán por turnos."
+msgstr "Add several videos and they will download in turn."
+
+msgid "Pegar y buscar"
+msgstr "Paste and search"
+
+msgid "Cortar"
+msgstr "Cut"
+
+msgid "Seleccionar todo"
+msgstr "Select all"
+
+msgid "Enlace del video"
+msgstr "Video link"
+
+msgid "Borrar enlace"
+msgstr "Clear link"
+
+msgid "Pegar"
+msgstr "Paste"
+
+msgid "Buscar"
+msgstr "Search"
+
+msgid "Menos opciones"
+msgstr "Fewer options"
+
+msgid "Más opciones"
+msgstr "More options"
+
+msgid "Tipo de archivo"
+msgstr "File type"
+
+msgid "Subtítulos"
+msgstr "Subtitles"
+
+msgid "Este video no tiene subtítulos."
+msgstr "This video has no subtitles."
+
+msgid "No se pueden guardar si descargas solo una parte."
+msgstr "They can't be saved if you download only a part."
+
+msgid "Los videos que no los tengan se descargan sin ellos."
+msgstr "Videos without them are downloaded anyway."
+
+msgid "Guardarlos"
+msgstr "Save them"
+
+msgid "Guardar los subtítulos"
+msgstr "Save subtitles"
+
+msgid "Dentro del video"
+msgstr "Inside the video"
+
+msgid "En un archivo .srt"
+msgstr "In an .srt file"
+
+msgid "Poner la carátula"
+msgstr "Add cover art"
+
+msgid "Los archivos WAV no admiten imágenes."
+msgstr "WAV files don't support images."
+
+msgid "Descargar solo una parte"
+msgstr "Download only a part"
+
+msgid "Desde"
+msgstr "From"
+
+msgid "hasta"
+msgstr "to"
+
+msgid "Hasta"
+msgstr "To"
+
+msgid "Borrar todo"
+msgstr "Clear all"
+
+msgid "¿Borrar el historial? Tus archivos no se tocan."
+msgstr "Clear the history? Your files are not touched."
+
+msgid "Sí, borrar"
+msgstr "Yes, clear"
+
+msgid "Aún no hay descargas"
+msgstr "No downloads yet"
+
+msgid "Cuando termines una, aparecerá aquí para abrirla cuando quieras."
+msgstr "When one finishes, it will appear here so you can open it anytime."
+
+msgid "El archivo se movió o se borró · {}"
+msgstr "The file was moved or deleted · {}"
+
+msgid "Borrar"
+msgstr "Delete"
+
+msgid "Abrir"
+msgstr "Open"
+
+msgid "Video"
+msgstr "Video"
+
+msgid "Archivo {}"
+msgstr "{} file"
+
+msgid "Solo música"
+msgstr "Music only"
+
+msgid "Calidad"
+msgstr "Quality"
+
+msgid "Se guardará en"
+msgstr "Will be saved in"
+
+msgid "Ver la lista completa"
+msgstr "See the full playlist"
+
+msgid "Agregar a la cola"
+msgstr "Add to queue"
+
+msgid "Quitar todos"
+msgstr "Deselect all"
+
+msgid "Elegir todos"
+msgstr "Select all"
+
+msgid "La lista tendrá su propia carpeta dentro de esa."
+msgstr "The playlist will have its own folder inside that one."
+
+msgid "Elige algún video"
+msgstr "Choose a video"
+
+msgid "Descargar 1 video"
+msgstr "Download 1 video"
+
+msgid "Descargar {} videos"
+msgstr "Download {} videos"
+
+msgid "Reintentar"
+msgstr "Try again"
+
+msgid "Ver detalles"
+msgstr "See details"
+
+msgid "Pega un enlace y listo"
+msgstr "Paste a link and you're set"
+
+msgid "YouTube, TikTok, Instagram, Facebook, X y muchos sitios más"
+msgstr "YouTube, TikTok, Instagram, Facebook, X and many more sites"
+
+msgid "Buscaré el video en cuanto termine la preparación"
+msgstr "I'll look up the video as soon as setup finishes"
+
+msgid "Buscando el video…"
+msgstr "Looking for the video…"
+
+msgid "Preparando la app por primera vez · {} % de unos 100 MB"
+msgstr "Setting up the app for the first time · {}% of about 100 MB"
+
+msgid "{} descargas en la cola"
+msgstr "{} downloads in the queue"
+
+msgid "Ver cola"
+msgstr "See queue"
+
+msgid "Descartar"
+msgstr "Discard"
+
+msgid "Reanudar"
+msgstr "Resume"
+
+msgid "Quitar"
+msgstr "Remove"
+
+msgid "Abrir carpeta"
+msgstr "Open folder"

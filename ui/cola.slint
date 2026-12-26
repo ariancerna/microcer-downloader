@@ -15,7 +15,7 @@ export component Cola inherits Rectangle {
             VerticalLayout {
                 horizontal-stretch: 1;
                 spacing: 2px;
-                Titulo { text: "Cola"; }
+                Titulo { text: @tr("Cola"); }
                 if Estado.resumen.texto != "": Nota { text: Estado.resumen.texto; }
             }
             VerticalLayout {
@@ -24,16 +24,16 @@ export component Cola inherits Rectangle {
                     spacing: 8px;
                     if Estado.resumen.completas > 0: Boton {
                         tipo: TipoBoton.texto;
-                        texto: "Quitar terminadas";
+                        texto: @tr("Quitar terminadas");
                         pulsado => { Estado.quitar-completas(); }
                     }
                     if Estado.resumen.en-curso > 0: Boton {
-                        texto: "Cancelar todo";
+                        texto: @tr("Cancelar todo");
                         pulsado => { Estado.cancelar-todo(); }
                     }
                     if Estado.resumen.por-reanudar > 0: Boton {
                         tipo: TipoBoton.principal;
-                        texto: "Reanudar todo";
+                        texto: @tr("Reanudar todo");
                         pulsado => { Estado.reanudar-todo(); }
                     }
                 }
@@ -44,14 +44,14 @@ export component Cola inherits Rectangle {
             alignment: center;
             spacing: 4px;
             Text {
-                text: "No hay nada en la cola";
+                text: @tr("No hay nada en la cola");
                 color: Tema.tinta;
                 font-size: 20px;
                 font-weight: 700;
                 horizontal-alignment: center;
             }
             Nota {
-                text: "Agrega varios videos y se descargarán por turnos.";
+                text: @tr("Agrega varios videos y se descargarán por turnos.");
                 font-size: 14px;
                 horizontal-alignment: center;
             }

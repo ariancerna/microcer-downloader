@@ -19,6 +19,7 @@ impl App {
         e.set_limite(a.limite as i32);
         e.set_ofrece_enlaces(a.ofrecer_enlaces);
         e.set_avisa_al_terminar(a.avisar_al_terminar);
+        e.set_lengua(a.idioma as i32);
         e.set_apariencia(a.apariencia as i32);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
@@ -41,6 +42,7 @@ impl App {
             return;
         };
         let e = ventana.global::<Estado>();
+        let antes = self.ajustes().idioma;
         self.cambiar_ajustes(|a| {
             a.musica = e.get_prefiere_musica();
             a.altura = e.get_altura_preferida() as u32;
@@ -50,6 +52,11 @@ impl App {
             a.limite = e.get_limite().max(0) as u32;
             a.ofrecer_enlaces = e.get_ofrece_enlaces();
             a.avisar_al_terminar = e.get_avisa_al_terminar();
+            a.idioma = match e.get_lengua() {
+                1 => Idioma::Espanol,
+                2 => Idioma::Ingles,
+                _ => Idioma::Sistema,
+            };
             a.apariencia = match e.get_apariencia() {
                 1 => Apariencia::Clara,
                 2 => Apariencia::Oscura,
@@ -60,8 +67,44 @@ impl App {
             a.buscar_versiones = e.get_busca_versiones();
         });
         self.aplicar_colores(&ventana);
+        if self.ajustes().idioma != antes {
+            self.traducir(&e);
+        }
         // Puede que ahora quepan más descargas a la vez.
         self.cambiar_cola(|_| {});
+    }
+
+    pub(super) fn aplicar_idioma(&self) {
+        self.ajustes().idioma.aplicar();
+        // El idioma sin traducir, el español, no tiene nombre para Slint.
+        let nombre = if es_ingles() { "en" } else { "" };
+        if let Err(e) = slint::select_bundled_translation(nombre) {
+            let e = ErrorApp::nuevo(Causa::Desconocida, e.to_string());
+            self.errores.anotar("idioma", &e, &[]);
+        }
+    }
+
+    /// Vuelve a escribir en el idioma nuevo lo que ya estaba en pantalla.
+    fn traducir(self: &Arc<Self>, e: &Estado) {
+        let antes = es_ingles();
+        self.aplicar_idioma();
+        if antes == es_ingles() {
+            return;
+        }
+        e.set_aviso_ytdlp("".into());
+        e.set_aviso_registro("".into());
+        e.set_fallo_version("".into());
+        let nueva = self.nueva().0.clone();
+        e.set_estado_version(nueva.as_ref().map(hay_version).unwrap_or_default().into());
+        e.set_novedades(nueva.as_ref().map_or("", Version::novedades).into());
+        if e.get_fallo().visible
+            && let Some(error) = &*self.fallo.lock().unwrap()
+        {
+            e.set_fallo(fallo(error));
+        }
+        self.traducir_resultado(e);
+        self.pintar_cola();
+        self.cargar_historial();
     }
 
     pub(super) fn cambiar_ajustes(self: &Arc<Self>, cambio: impl FnOnce(&mut Ajustes)) {
@@ -89,8 +132,11 @@ impl App {
             return;
         };
         let dialogo = rfd::FileDialog::new()
-            .set_title("Elige tu archivo cookies.txt")
-            .add_filter("Archivo de cookies", &["txt"])
+            .set_title(tr!(
+                "Elige tu archivo cookies.txt",
+                "Choose your cookies.txt file"
+            ))
+            .add_filter(tr!("Archivo de cookies", "Cookies file"), &["txt"])
             .set_parent(&ventana.window().window_handle());
         let app = self.clone();
         thread::spawn(move || {
@@ -110,7 +156,10 @@ impl App {
             return;
         };
         let dialogo = rfd::FileDialog::new()
-            .set_title("Elige dónde guardar tus descargas")
+            .set_title(tr!(
+                "Elige dónde guardar tus descargas",
+                "Choose where to save your downloads"
+            ))
             .set_directory(&self.ajustes().carpeta)
             .set_parent(&ventana.window().window_handle());
         let app = self.clone();

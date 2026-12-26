@@ -22,7 +22,7 @@ use microcer::ajustes::{Ajustes, Apariencia};
 use microcer::cola::{Arranque, Cola};
 use microcer::cookies::{self, Cookies};
 use microcer::descarga::formatos::{
-    Calidad, Contenedor, Sonido, calidades, calidades_audio, calidades_lista, contenedores,
+    Calidad, Contenedor, Pedido, Sonido, calidades, calidades_audio, calidades_lista, contenedores,
 };
 use microcer::descarga::info::{self, Hallado, Lista, Video};
 use microcer::descarga::recorte::Recorte;
@@ -31,10 +31,11 @@ use microcer::descarga::tarea::{self, Entorno, Evento, Final, Tarea, nombre_arch
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas};
 use microcer::historial::{Entrada, Historial};
+use microcer::idioma::{Frase, Idioma, es_ingles};
 use microcer::proceso::{self, Cancelacion};
 use microcer::registro;
 use microcer::reintentos::Reintentos;
-use microcer::{almacen, red, sistema, texto};
+use microcer::{almacen, red, sistema, texto, tr, trf};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
 use slint::{
     ComponentHandle, Image, Model, ModelExt, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString,
@@ -45,9 +46,10 @@ use crate::{
     Busqueda, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Tema, Trabajo,
     Ventana,
 };
-use avisos::{Tanda, anotar_interrupciones, detalles};
+use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
 use busqueda::{Hallazgo, leer_miniatura};
 use formatos::nombre_calidad;
+use versiones::hay_version;
 
 pub struct App {
     ventana: Weak<Ventana>,
@@ -66,6 +68,8 @@ pub struct App {
     /// Último enlace copiado que se ofreció, para no insistir con él.
     ofrecido: Mutex<String>,
     tanda: Mutex<Tanda>,
+    /// Error a la vista, por si hay que volver a escribirlo en otro idioma.
+    fallo: Mutex<Option<ErrorApp>>,
 }
 
 /// Las descargas usan las cookies que estén elegidas en cada momento.
@@ -104,9 +108,11 @@ pub fn iniciar(ventana: &Ventana) {
         en_uso: AtomicBool::new(false),
         ofrecido: Mutex::default(),
         tanda: Mutex::default(),
+        fallo: Mutex::default(),
         datos,
     });
     cookies::limpiar_copias();
+    app.aplicar_idioma();
     app.conectar(ventana);
     app.mostrar_ajustes(ventana);
     app.aplicar_colores(ventana);

@@ -57,10 +57,10 @@ export component CampoEnlace inherits Rectangle {
                 ContextMenuArea {
                     enabled: Estado.busqueda != Busqueda.buscando;
                     Menu {
-                        MenuItem { title: "Pegar y buscar"; activated => { root.pegar(); } }
-                        MenuItem { title: "Copiar"; activated => { entrada.copy(); } }
-                        MenuItem { title: "Cortar"; activated => { entrada.cut(); } }
-                        MenuItem { title: "Seleccionar todo"; activated => { entrada.select-all(); } }
+                        MenuItem { title: @tr("Pegar y buscar"); activated => { root.pegar(); } }
+                        MenuItem { title: @tr("Copiar"); activated => { entrada.copy(); } }
+                        MenuItem { title: @tr("Cortar"); activated => { entrada.cut(); } }
+                        MenuItem { title: @tr("Seleccionar todo"); activated => { entrada.select-all(); } }
                     }
                     if Estado.enlace == "": Text {
                         width: 100%;
@@ -92,7 +92,7 @@ export component CampoEnlace inherits Rectangle {
                         single-line: true;
                         vertical-alignment: center;
                         accessible-role: text-input;
-                        accessible-label: "Enlace del video";
+                        accessible-label: @tr("Enlace del video");
                         accessible-value: self.text;
                         accessible-action-set-value(v) => { Estado.enlace = v; }
                         accepted => { root.buscar(); }
@@ -107,7 +107,7 @@ export component CampoEnlace inherits Rectangle {
             if Estado.enlace != "" && Estado.busqueda != Busqueda.buscando: VerticalLayout {
                 alignment: center;
                 Pulsable {
-                    nombre: "Borrar enlace";
+                    nombre: @tr("Borrar enlace");
                     width: 32px;
                     height: 32px;
                     border-radius: 16px;
@@ -132,7 +132,7 @@ export component CampoEnlace inherits Rectangle {
                 alignment: center;
                 Boton {
                     tipo: TipoBoton.principal;
-                    texto: Estado.busqueda == Busqueda.buscando ? "Cancelar" : Estado.enlace == "" ? "Pegar" : "Buscar";
+                    texto: Estado.busqueda == Busqueda.buscando ? @tr("Cancelar") : Estado.enlace == "" ? @tr("Pegar") : @tr("Buscar");
                     height: 40px;
                     min-width: 104px;
                     pulsado => {

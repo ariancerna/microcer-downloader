@@ -164,7 +164,7 @@ fn descarga_mp3() {
 #[ignore = "necesita internet"]
 fn descarga_subtitulos() {
     let v = video(CORTO);
-    assert!(v.subtitulos.iter().any(|s| s.nombre == "Inglés"));
+    assert!(v.subtitulos.iter().any(|s| s.nombre() == "Inglés"));
     for (contenedor, aparte, marca) in [
         (Contenedor::Mp4, false, &b"tx3g"[..]),
         (Contenedor::Mkv, false, b"S_TEXT/UTF8"),

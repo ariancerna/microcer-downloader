@@ -9,6 +9,7 @@ pub mod descarga;
 pub mod errores;
 pub mod herramientas;
 pub mod historial;
+pub mod idioma;
 pub mod proceso;
 pub mod red;
 pub mod registro;

@@ -25,7 +25,7 @@ impl App {
         let mut bytes = calidad.bytes;
         if let Some(r) = recorte {
             nombre.push_str(&format!(
-                " · {} a {}",
+                " · {}–{}",
                 texto::duracion(r.desde),
                 texto::duracion(r.hasta)
             ));
@@ -185,47 +185,13 @@ impl App {
     }
 
     pub(super) fn mostrar_evento(self: &Arc<Self>, id: &str, evento: Evento) {
-        let (detalle, avance, medida) = match evento {
-            Evento::Preparando => ("Conectando…".to_owned(), None, false),
-            Evento::Recortando => ("Descargando la parte elegida…".to_owned(), None, false),
-            Evento::Uniendo => ("Uniendo video y audio…".to_owned(), Some(1.0), false),
-            Evento::Convirtiendo => ("Preparando el archivo final…".to_owned(), Some(1.0), false),
-            Evento::RenovandoYtdlp => (
-                "El sitio cambió: actualizando yt-dlp…".to_owned(),
-                None,
-                false,
-            ),
-            Evento::Esperando {
-                segundos,
-                intento,
-                causa,
-            } => (
-                format!(
-                    "{}. Reintento {intento} de {} en {segundos} s",
-                    causa.mensaje().0,
-                    Reintentos::MAXIMO
-                ),
-                None,
-                true,
-            ),
-            Evento::Avance(a) => {
-                let mut partes = Vec::new();
-                if let Some(f) = a.fraccion {
-                    partes.push(format!("{:.0} %", (f * 100.0).floor()));
-                }
-                partes.push(match a.total {
-                    Some(t) => format!("{} de {}", texto::tamano(a.hecho), texto::tamano(t)),
-                    None => texto::tamano(a.hecho),
-                });
-                if let Some(v) = a.velocidad {
-                    partes.push(format!("{}/s", texto::tamano(v as u64)));
-                }
-                if let Some(s) = a.segundos {
-                    partes.push(format!("faltan {}", texto::espera(s)));
-                }
-                (partes.join(" · "), a.fraccion, a.fraccion.is_some())
-            }
+        let (avance, medida) = match &evento {
+            Evento::Uniendo | Evento::Convirtiendo => (Some(1.0), false),
+            Evento::Esperando { .. } => (None, true),
+            Evento::Avance(a) => (a.fraccion, a.fraccion.is_some()),
+            _ => (None, false),
         };
+        let detalle = Frase::nueva(move || describir(&evento));
         self.cola().mostrar(id, |vista| {
             vista.detalle = detalle;
             vista.medida = medida;
@@ -245,16 +211,19 @@ impl App {
                 bytes,
                 sin_subtitulos,
             }) => {
-                let detalle = format!(
-                    "Terminada{} · {} · {}",
-                    if sin_subtitulos {
-                        " sin subtítulos (no disponibles)"
+                let nombre = archivo.file_name().unwrap_or_default();
+                let nombre = nombre.to_string_lossy().into_owned();
+                let detalle = Frase::nueva(move || {
+                    let que = if sin_subtitulos {
+                        tr!(
+                            "Terminada sin subtítulos (no disponibles)",
+                            "Finished without subtitles (not available)"
+                        )
                     } else {
-                        ""
-                    },
-                    texto::tamano(bytes),
-                    archivo.file_name().unwrap_or_default().to_string_lossy()
-                );
+                        tr!("Terminada", "Finished")
+                    };
+                    format!("{que} · {} · {nombre}", texto::tamano(bytes))
+                });
                 self.cambiar_historial(|h| {
                     h.agregar(Entrada {
                         id: tarea.id,
@@ -295,13 +264,22 @@ impl App {
                 );
                 self.cambiar_cola(|c| {
                     c.mostrar(&id, |v| {
-                        v.detalle = format!("{}. {}", error.titulo(), error.solucion());
-                        v.tecnico = detalles(&error);
+                        let (e, otro) = (error.clone(), error.clone());
+                        v.detalle =
+                            Frase::nueva(move || format!("{}. {}", e.titulo(), e.solucion()));
+                        v.tecnico = Frase::nueva(move || detalles(&otro));
                     });
                     c.terminar(&id, cola::Estado::Fallida, None);
                     // Insistir con las demás solo alargaría el bloqueo.
                     if error.causa.bloquea_el_sitio() {
-                        c.pausar_sitio(&tarea.url, "el sitio pidió esperar. Reanúdala más tarde.");
+                        let motivo = Frase::nueva(|| {
+                            tr!(
+                                "En pausa: el sitio pidió esperar. Reanúdala más tarde.",
+                                "Paused: the site asked to wait. Resume it later."
+                            )
+                            .to_owned()
+                        });
+                        c.pausar_sitio(&tarea.url, &motivo);
                     }
                 });
                 self.anotar_final(&titulo, false);
@@ -337,8 +315,8 @@ pub(super) fn fila_de_cola(t: &cola::Trabajo) -> Trabajo {
         id: t.tarea.id.as_str().into(),
         titulo: t.tarea.titulo.as_str().into(),
         calidad: t.tarea.calidad.as_str().into(),
-        detalle: t.vista.detalle.as_str().into(),
-        tecnico: t.vista.tecnico.as_str().into(),
+        detalle: t.vista.detalle.leer().into(),
+        tecnico: t.vista.tecnico.leer().into(),
         avance: t.vista.avance,
         medida: t.vista.medida,
         estado: match t.estado {
@@ -351,23 +329,76 @@ pub(super) fn fila_de_cola(t: &cola::Trabajo) -> Trabajo {
     }
 }
 
-pub(super) fn resumen(filas: &[Trabajo]) -> Resumen {
+pub(super) fn describir(evento: &Evento) -> String {
+    let fijo = match evento {
+        Evento::Preparando => tr!("Conectando…", "Connecting…"),
+        Evento::Recortando => tr!(
+            "Descargando la parte elegida…",
+            "Downloading the chosen part…"
+        ),
+        Evento::Uniendo => tr!("Uniendo video y audio…", "Joining video and audio…"),
+        Evento::Convirtiendo => tr!("Preparando el archivo final…", "Preparing the final file…"),
+        Evento::RenovandoYtdlp => tr!(
+            "El sitio cambió: actualizando yt-dlp…",
+            "The site changed: updating yt-dlp…"
+        ),
+        Evento::Esperando {
+            segundos,
+            intento,
+            causa,
+        } => {
+            let (titulo, total) = (causa.mensaje().0, Reintentos::MAXIMO);
+            return trf!(
+                "{titulo}. Reintento {intento} de {total} en {segundos} s",
+                "{titulo}. Retry {intento} of {total} in {segundos} s"
+            );
+        }
+        Evento::Avance(a) => {
+            let mut partes = Vec::new();
+            if let Some(f) = a.fraccion {
+                let f = (f * 100.0).floor();
+                partes.push(trf!("{f:.0} %", "{f:.0}%"));
+            }
+            let hecho = texto::tamano(a.hecho);
+            partes.push(match a.total.map(texto::tamano) {
+                Some(total) => trf!("{hecho} de {total}", "{hecho} of {total}"),
+                None => hecho,
+            });
+            if let Some(v) = a.velocidad {
+                partes.push(format!("{}/s", texto::tamano(v as u64)));
+            }
+            if let Some(s) = a.segundos.map(texto::espera) {
+                partes.push(trf!("faltan {s}", "{s} left"));
+            }
+            return partes.join(" · ");
+        }
+    };
+    fijo.to_owned()
+}
+
+fn resumen(filas: &[Trabajo]) -> Resumen {
     let contar = |estado| filas.iter().filter(|f| f.estado == estado).count();
     let activas = contar(Descarga::Activa);
     let en_espera = contar(Descarga::Espera);
     let por_reanudar = contar(Descarga::Detenida) + contar(Descarga::Fallida);
     let completas = contar(Descarga::Completa);
     let partes: Vec<String> = [
-        (activas, "descargando"),
-        (en_espera, "en espera"),
-        (contar(Descarga::Detenida), "por continuar"),
-        (contar(Descarga::Fallida), "con problemas"),
+        (activas, tr!("descargando", "downloading")),
+        (en_espera, tr!("en espera", "waiting")),
+        (
+            contar(Descarga::Detenida),
+            tr!("por continuar", "to resume"),
+        ),
+        (
+            contar(Descarga::Fallida),
+            tr!("con problemas", "with problems"),
+        ),
         (
             completas,
             if completas == 1 {
-                "terminada"
+                tr!("terminada", "finished")
             } else {
-                "terminadas"
+                tr!("terminadas", "finished")
             },
         ),
     ]
