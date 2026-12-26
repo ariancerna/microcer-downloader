@@ -1,0 +1,8 @@
+Descarga con la ventana cerrada, a la hora que elijas y en el idioma que quieras.
+
+- Seguir abierta al cerrar la ventana: la X deja la app junto al reloj y las descargas continúan. Está apagado: actívalo en Ajustes.
+- El icono junto al reloj permite abrir la app, pausar o reanudar todo y salir.
+- Programar: elige en Cola a qué hora deben empezar las descargas. El equipo debe estar encendido y la app abierta o junto al reloj. Si se pasa la hora, te preguntará.
+- Idioma del audio: si un video está doblado, elige en qué idioma descargarlo.
+- Subtítulos: ahora se guardan en un .srt junto al video, que es lo que muestra el reproductor de Windows. Dentro del video, solo los muestra si es MKV.
+- Perfiles: los de ejemplo se llaman «Para escuchar» y «Para ver», y puedes cambiar el nombre de cualquiera en Ajustes.
