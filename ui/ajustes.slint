@@ -235,11 +235,11 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
-                nombre: @tr("Colores");
+                nombre: @tr("Tema");
                 ComboBox {
                     width: 190px;
-                    accessible-label: @tr("Colores");
-                    model: [@tr("Igual que Windows"), @tr("Claros"), @tr("Oscuros")];
+                    accessible-label: @tr("Tema");
+                    model: [@tr("Igual que Windows"), @tr("Claro"), @tr("Oscuro")];
                     current-index: Estado.apariencia;
                     selected => {
                         Estado.apariencia = self.current-index;

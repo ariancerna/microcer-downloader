@@ -94,13 +94,13 @@ msgstr "Español"
 msgid "English"
 msgstr "English"
 
-msgid "Colores"
-msgstr "Colors"
+msgid "Tema"
+msgstr "Theme"
 
-msgid "Claros"
+msgid "Claro"
 msgstr "Light"
 
-msgid "Oscuros"
+msgid "Oscuro"
 msgstr "Dark"
 
 msgid "Videos que piden una cuenta"
