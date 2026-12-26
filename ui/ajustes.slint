@@ -259,6 +259,19 @@ export component Ajustes inherits ScrollView {
         }
 
         Seccion {
+            nombre: "Ayuda";
+            Fila {
+                nombre: "Registro de errores";
+                ayuda: Estado.aviso-registro != "" ? Estado.aviso-registro
+                    : "Sirve para pedir ayuda. Se queda en tu equipo, sin enlaces, títulos ni tu nombre de usuario.";
+                Boton {
+                    texto: "Abrir registro";
+                    pulsado => { Estado.abrir-registro(); }
+                }
+            }
+        }
+
+        Seccion {
             nombre: "Acerca de";
             HorizontalLayout {
                 spacing: 24px;

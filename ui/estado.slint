@@ -147,6 +147,8 @@ export global Estado {
     // 0: igual que Windows, 1: clara, 2: oscura
     in-out property <int> apariencia;
     in-out property <bool> abre-carpeta;
+    in property <string> aviso-registro;
+    callback abrir-registro();
     in-out property <bool> actualiza-solo;
     // 0: ninguna, 1: Firefox, 2: archivo
     in-out property <int> cookies;

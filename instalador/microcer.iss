@@ -66,5 +66,6 @@ begin
   DelTree(Datos + '\herramientas', True, True, True);
   DelTree(Datos + '\miniaturas', True, True, True);
   DelTree(Datos + '\*.json', False, True, False);
+  DeleteFile(Datos + '\errores.txt');
   RemoveDir(Datos);
 end;
