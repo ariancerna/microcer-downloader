@@ -5,7 +5,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
-use microcer::descarga::formatos::Calidad;
+use microcer::descarga::formatos::{
+    Calidad, Contenedor, Sonido, calidades, calidades_audio, contenedores,
+};
 use microcer::descarga::info::{Hallado, Video, consultar};
 use microcer::descarga::tarea::{Evento, Final, Tarea, ejecutar};
 use microcer::errores::Causa;
@@ -55,6 +57,14 @@ fn lee_una_lista() {
     };
     println!("{} · {}", l.titulo, l.videos.len());
     assert!(l.videos.len() > 1);
+}
+
+fn mp4(v: &Video) -> Vec<Calidad> {
+    calidades(&v.formatos, v.duracion, Contenedor::Mp4)
+}
+
+fn contiene(datos: &[u8], buscado: &[u8]) -> bool {
+    datos.windows(buscado.len()).any(|v| v == buscado)
 }
 
 fn descargar(nombre: &str, v: &Video, c: &Calidad) -> (Vec<u8>, Vec<Evento>) {
@@ -108,7 +118,7 @@ fn instala_y_queda_al_dia() {
 fn descarga_mp4() {
     let v = video(CORTO);
     assert_eq!(v.titulo, "Me at the zoo");
-    let (datos, eventos) = descargar("mp4", &v, &v.mp4[0]);
+    let (datos, eventos) = descargar("mp4", &v, &mp4(&v)[0]);
     assert_eq!(&datos[4..8], b"ftyp");
     assert!(eventos.iter().any(|e| matches!(e, Evento::Avance(_))));
 }
@@ -117,20 +127,51 @@ fn descarga_mp4() {
 #[ignore = "necesita internet"]
 fn descarga_mp3() {
     let v = video(CORTO);
-    let (datos, eventos) = descargar("mp3", &v, &v.mp3[1]);
+    let mut c = calidades_audio(&v.formatos, v.duracion, Sonido::Mp3).remove(1);
+    c.pedido = c.pedido.con_caratula(true);
+    let (datos, eventos) = descargar("mp3", &v, &c);
+    assert!(contiene(&datos, b"APIC"), "debe llevar la carátula");
     assert_eq!(&datos[..3], b"ID3");
     assert!(eventos.contains(&Evento::Convirtiendo));
 }
 
 #[test]
 #[ignore = "necesita internet"]
+fn descarga_los_demas_formatos() {
+    let v = video(CORTO);
+    // El MKV va primero en la lista de firmas porque comparte cabecera con WebM.
+    for (contenedor, tipo) in [
+        (Contenedor::Mkv, &b"matroska"[..]),
+        (Contenedor::Webm, b"webm"),
+    ] {
+        assert!(contenedores(&v.formatos).contains(&contenedor));
+        let c = calidades(&v.formatos, v.duracion, contenedor).remove(0);
+        let (datos, _) = descargar(contenedor.extension(), &v, &c);
+        assert!(contiene(&datos[..64], tipo), "{contenedor:?}");
+    }
+    for (sonido, firma) in [
+        (Sonido::M4a, &b"ftyp"[..]),
+        (Sonido::Opus, b"OpusHead"),
+        (Sonido::Wav, b"WAVE"),
+        (Sonido::Flac, b"fLaC"),
+    ] {
+        let mut c = calidades_audio(&v.formatos, v.duracion, sonido).remove(0);
+        c.pedido = c.pedido.con_caratula(true);
+        let (datos, _) = descargar(sonido.extension(), &v, &c);
+        assert!(contiene(&datos[..64], firma), "{sonido:?}");
+    }
+}
+
+#[test]
+#[ignore = "necesita internet"]
 fn ofrece_4k_y_miniatura() {
     let v = video(LIBRE_4K);
-    for c in &v.mp4 {
+    let mp4 = mp4(&v);
+    for c in &mp4 {
         println!("{:<18} {:?} {:?}", c.nombre, c.bytes, c.pedido);
     }
-    assert_eq!(v.mp4[0].altura, 2160);
-    assert!(v.mp4.iter().all(|c| c.bytes.is_some()));
+    assert_eq!(mp4[0].altura, 2160);
+    assert!(mp4.iter().all(|c| c.bytes.is_some()));
     assert!(v.miniatura.is_some() && v.duracion.is_some());
 }
 
@@ -254,6 +295,7 @@ fn sobrevive_a_un_wifi_inestable() {
         pedido: microcer::descarga::formatos::Pedido::Video {
             pistas: None,
             lado: None,
+            contenedor: Default::default(),
         },
         bytes: None,
         destino: destino.clone(),

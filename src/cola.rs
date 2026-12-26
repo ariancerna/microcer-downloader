@@ -234,7 +234,11 @@ mod pruebas {
             autor: String::new(),
             duracion: None,
             calidad: String::new(),
-            pedido: Pedido::Audio { kbps: 192 },
+            pedido: Pedido::Audio {
+                kbps: 192,
+                sonido: Default::default(),
+                caratula: false,
+            },
             bytes: None,
             destino: PathBuf::new(),
             miniatura: None,

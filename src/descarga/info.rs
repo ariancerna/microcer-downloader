@@ -6,7 +6,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::formatos::{Calidad, Formato, calidades, calidades_mp3};
+use super::formatos::Formato;
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::Programas;
 use crate::proceso::{self, Cancelacion, Fin, Linea};
@@ -19,8 +19,7 @@ pub struct Video {
     pub sitio: String,
     pub duracion: Option<f64>,
     pub miniatura: Option<String>,
-    pub mp4: Vec<Calidad>,
-    pub mp3: Vec<Calidad>,
+    pub formatos: Vec<Formato>,
     /// Respuesta completa de yt-dlp: ahorra repetir la consulta al descargar.
     pub json: String,
 }
@@ -207,7 +206,6 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
         return Err(ErrorApp::nuevo(Causa::EnVivo, url));
     }
 
-    let formatos = crudo.formats.unwrap_or_default();
     let duracion = crudo.duration.filter(|d| *d > 0.0);
     Ok(Hallado::Video(Box::new(Video {
         url,
@@ -219,8 +217,7 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
         sitio: crudo.extractor_key.unwrap_or_default(),
         duracion,
         miniatura: crudo.thumbnail,
-        mp4: calidades(&formatos, duracion),
-        mp3: calidades_mp3(duracion),
+        formatos: crudo.formats.unwrap_or_default(),
         json,
     })))
 }

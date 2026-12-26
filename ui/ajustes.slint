@@ -114,6 +114,15 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
+                nombre: "Carátula en la música";
+                ayuda: "Usa la imagen del video como portada de la canción.";
+                Switch {
+                    accessible-label: "Carátula en la música";
+                    checked <=> Estado.caratula;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
+            Fila {
                 nombre: "Descargas a la vez";
                 ayuda: "Con muchas a la vez, algunos sitios bloquean las descargas.";
                 ComboBox {

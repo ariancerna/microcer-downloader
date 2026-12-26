@@ -278,7 +278,10 @@ fn ocupado(carpeta: &Path) -> u64 {
 /// Lleva el archivo a su carpeta definitiva sin pisar ninguno existente.
 fn colocar(origen: &Path, tarea: &Tarea) -> Resultado<PathBuf> {
     const YA_EXISTE: [i32; 2] = [80, 183];
-    let extension = tarea.pedido.extension();
+    // La extensión real puede cambiar: lo que no cabe en WebM llega en MKV.
+    let extension = origen
+        .extension()
+        .map_or(tarea.pedido.extension().into(), |e| e.to_string_lossy());
     let libre = 245usize.saturating_sub(tarea.destino.as_os_str().encode_wide().count());
     let nombre = nombre_archivo(&tarea.titulo, libre.clamp(20, 150));
     let origen_ancho = ancha(origen);

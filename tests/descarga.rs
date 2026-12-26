@@ -64,6 +64,7 @@ impl Prueba {
                 pedido: Pedido::Video {
                     pistas: None,
                     lado: None,
+                    contenedor: Default::default(),
                 },
                 bytes: None,
                 destino,

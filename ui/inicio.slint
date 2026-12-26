@@ -2,6 +2,7 @@ import { ScrollView, ListView, CheckBox } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Nota, Pulsable, BarraAvance } from "componentes.slint";
 import { CampoEnlace } from "enlace.slint";
+import { MasOpciones } from "extras.slint";
 import { Estado, Busqueda, Opcion } from "estado.slint";
 
 component Alternativa inherits Pulsable {
@@ -13,6 +14,9 @@ component Alternativa inherits Pulsable {
     accessible-checkable: true;
     accessible-checked: root.elegida;
     height: 58px;
+    // Así las que van juntas miden siempre lo mismo.
+    preferred-width: 0px;
+    horizontal-stretch: 1;
     border-radius: 11px;
     border-width: root.elegida || root.enfocada ? 2px : 1px;
     border-color: root.elegida ? Tema.marca : root.enfocada ? Tema.marca-viva : Tema.borde;
@@ -71,13 +75,13 @@ component Opciones inherits VerticalLayout {
         spacing: 10px;
         Alternativa {
             nombre: "Video";
-            pie: "Archivo MP4";
+            pie: "Archivo " + Estado.contenedores[Estado.contenedor];
             elegida: !Estado.musica;
             pulsado => { Estado.musica = false; }
         }
         Alternativa {
             nombre: "Solo música";
-            pie: "Archivo MP3";
+            pie: "Archivo " + Estado.sonidos[Estado.sonido];
             elegida: Estado.musica;
             pulsado => { Estado.musica = true; }
         }
@@ -91,6 +95,7 @@ component Opciones inherits VerticalLayout {
         opciones: Estado.audios;
         elegida <=> Estado.audio-elegido;
     }
+    MasOpciones { }
     HorizontalLayout {
         spacing: 10px;
         VerticalLayout {

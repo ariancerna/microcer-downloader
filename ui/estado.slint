@@ -88,6 +88,16 @@ export global Estado {
     in-out property <int> video-elegido;
     in-out property <int> audio-elegido;
     in property <string> carpeta;
+    in-out property <bool> mas-opciones;
+    in property <[string]> contenedores;
+    in property <[string]> sonidos;
+    in-out property <int> contenedor;
+    in-out property <int> sonido;
+    in property <string> nota-video;
+    in property <string> nota-audio;
+    in property <bool> admite-caratula;
+    in-out property <bool> caratula;
+    callback cambiar-formato();
     callback cambiar-carpeta();
     callback descargar();
 

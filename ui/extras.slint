@@ -1,0 +1,119 @@
+import { ComboBox, Switch } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Nota, Pulsable } from "componentes.slint";
+import { Estado } from "estado.slint";
+
+component FilaExtra inherits VerticalLayout {
+    in property <string> nombre;
+    in property <string> nota;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text {
+            horizontal-stretch: 1;
+            text: root.nombre;
+            color: Tema.tinta;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        @children
+    }
+    if root.nota != "": Nota {
+        text: root.nota;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+}
+
+component Desplegar inherits Pulsable {
+    in property <bool> abierto;
+
+    nombre: root.abierto ? "Menos opciones" : "Más opciones";
+    height: 32px;
+    width: fila.preferred-width;
+    border-radius: 8px;
+    border-width: root.enfocada ? 2px : 0px;
+    border-color: Tema.marca-viva;
+    background: root.encima ? Tema.marca-clara : transparent;
+
+    fila := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 10px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 10px;
+                height: 6px;
+                viewbox-width: 10;
+                viewbox-height: 6;
+                commands: root.abierto ? "M 1 5 L 5 1 L 9 5" : "M 1 1 L 5 5 L 9 1";
+                stroke: Tema.marca-tinta;
+                stroke-width: 2px;
+            }
+        }
+        Text {
+            accessible-role: none;
+            text: root.nombre;
+            color: Tema.marca-tinta;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Lo que casi nunca hace falta: empieza plegado.
+export component MasOpciones inherits VerticalLayout {
+    property <length> ancho: 190px;
+
+    spacing: 12px;
+    HorizontalLayout {
+        alignment: start;
+        Desplegar {
+            abierto: Estado.mas-opciones;
+            pulsado => { Estado.mas-opciones = !Estado.mas-opciones; }
+        }
+    }
+    if Estado.mas-opciones: VerticalLayout {
+        spacing: 14px;
+        if !Estado.musica: FilaExtra {
+            nombre: "Tipo de archivo";
+            nota: Estado.nota-video;
+            ComboBox {
+                width: root.ancho;
+                accessible-label: "Tipo de archivo";
+                model: Estado.contenedores;
+                current-index: Estado.contenedor;
+                selected => {
+                    Estado.contenedor = self.current-index;
+                    Estado.cambiar-formato();
+                }
+            }
+        }
+        if Estado.musica: FilaExtra {
+            nombre: "Tipo de archivo";
+            nota: Estado.nota-audio;
+            ComboBox {
+                width: root.ancho;
+                accessible-label: "Tipo de archivo";
+                model: Estado.sonidos;
+                current-index: Estado.sonido;
+                selected => {
+                    Estado.sonido = self.current-index;
+                    Estado.cambiar-formato();
+                }
+            }
+        }
+        if Estado.musica && Estado.admite-caratula: FilaExtra {
+            nombre: "Poner la carátula";
+            Switch {
+                accessible-label: "Poner la carátula";
+                checked <=> Estado.caratula;
+                toggled => { Estado.guardar-ajustes(); }
+            }
+        }
+    }
+}
