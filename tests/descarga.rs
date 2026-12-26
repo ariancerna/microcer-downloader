@@ -2,6 +2,7 @@
 
 use std::cell::Cell;
 use std::fs;
+use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -16,6 +17,7 @@ use microcer::proceso::Cancelacion;
 struct Simulado {
     destino: PathBuf,
     renovaciones: Cell<u32>,
+    reparaciones: Cell<u32>,
     cookies: Cookies,
 }
 
@@ -41,6 +43,12 @@ impl Entorno for Simulado {
         Ok(true)
     }
 
+    fn reparar(&self, _: Instant, _: &Cancelacion) -> Resultado<bool> {
+        self.reparaciones.set(self.reparaciones.get() + 1);
+        fs::write(self.destino.join("reparado"), "").unwrap();
+        Ok(true)
+    }
+
     fn cookies(&self) -> Cookies {
         self.cookies.clone()
     }
@@ -60,6 +68,7 @@ impl Prueba {
             entorno: Simulado {
                 destino: destino.clone(),
                 renovaciones: Cell::new(0),
+                reparaciones: Cell::new(0),
                 cookies: Cookies::Ninguna,
             },
             tarea: Tarea {
@@ -251,6 +260,63 @@ fn renueva_ytdlp_si_quedo_antiguo() {
     assert!(matches!(r.unwrap(), Final::Completa { .. }));
     assert!(eventos.contains(&Evento::RenovandoYtdlp));
     assert_eq!(p.entorno.renovaciones.get(), 1);
+}
+
+#[test]
+fn no_graba_un_directo() {
+    let p = Prueba::nueva("directo");
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::EnVivo);
+}
+
+#[test]
+fn prueba_con_los_certificados_de_windows() {
+    let p = Prueba::nueva("certificado");
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+    assert!(!eventos.contains(&Evento::RenovandoYtdlp));
+}
+
+#[test]
+fn repara_una_sola_vez_lo_que_no_arranca() {
+    let p = Prueba::nueva("danado");
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+    assert!(eventos.contains(&Evento::Reparando));
+    assert_eq!(p.entorno.reparaciones.get(), 1);
+
+    let p = Prueba::nueva("mudo");
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::HerramientaFalla);
+    assert_eq!(p.entorno.reparaciones.get(), 1, "no debe insistir");
+}
+
+#[test]
+fn descarga_en_carpetas_muy_hondas() {
+    let mut p = Prueba::nueva("honda");
+    let base = p.tarea.destino.clone();
+    for (largo, cabe) in [(215, true), (235, false)] {
+        let mut carpeta = base.clone();
+        while carpeta.as_os_str().encode_wide().count() < largo {
+            let faltan = largo - carpeta.as_os_str().encode_wide().count();
+            carpeta.push("c".repeat(faltan.saturating_sub(1).clamp(1, 60)));
+        }
+        fs::create_dir_all(&carpeta).unwrap();
+        p.tarea.destino = carpeta;
+        p.tarea.titulo = "Un título bastante largo ".repeat(9);
+        let (r, _) = p.correr(&Cancelacion::nueva());
+        match r {
+            Ok(Final::Completa { archivo, .. }) => {
+                assert!(cabe && archivo.is_file());
+                assert!(archivo.as_os_str().encode_wide().count() < 260);
+            }
+            otro => {
+                assert!(!cabe, "{otro:?}");
+                assert_eq!(otro.unwrap_err().causa, Causa::RutaLarga);
+            }
+        }
+    }
+    p.tarea.destino = base;
 }
 
 #[test]

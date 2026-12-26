@@ -1,0 +1,8 @@
+La app aguanta mejor los imprevistos.
+
+- Si cierras la ventana con descargas sin terminar, la app te pregunta antes.
+- Un directo entre varios enlaces ya no se queda grabando sin fin.
+- El historial, la cola y los ajustes no se pierden si otro programa tiene ocupado el archivo.
+- Si el antivirus borra una parte de yt-dlp, la app la repara sola.
+- Usa el proxy de Windows y se adapta a los antivirus y las redes de colegio o trabajo que revisan las conexiones.
+- Las descargas funcionan en carpetas con rutas largas.

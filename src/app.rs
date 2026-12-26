@@ -18,6 +18,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::Instant;
 
 use image::RgbImage;
 use microcer::actualizador::{self, Actualizador, Version};
@@ -90,6 +91,10 @@ impl Entorno for App {
         self.herramientas.renovar(cancelacion)
     }
 
+    fn reparar(&self, desde: Instant, cancelacion: &Cancelacion) -> Resultado<bool> {
+        self.herramientas.reparar(desde, cancelacion)
+    }
+
     fn cookies(&self) -> Cookies {
         self.ajustes().cookies.clone()
     }
@@ -130,6 +135,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
     app.pintar_cola();
     app.vigilar_hora();
     app.vigilar_ventana(ventana);
+    app.vigilar_cierre(ventana);
     app.ofrecer_enlace();
     let otra = app.clone();
     thread::spawn(move || {
@@ -211,6 +217,7 @@ impl App {
         al!(on_cancelar_version, |app| app.nueva().1.cancelar());
         al!(on_posponer_version, |app| app.posponer_version());
         al!(on_abrir_registro, |app| app.abrir_registro());
+        estado.on_salir(|| drop(slint::quit_event_loop()));
         al!(on_actualizar_ytdlp, |app| app.buscar_actualizacion(true));
     }
 

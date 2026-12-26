@@ -39,6 +39,11 @@ fn main() {
         );
     }
 
+    // Los directos se filtran antes de empezar, sin ningún error.
+    if caso == "directo" && args.iter().any(|a| a == "!is_live") {
+        println!("[mc-estado]is_live");
+        return;
+    }
     let partes = args.iter().rposition(|a| a == "--playlist-items");
     if caso == "tercero" && partes.is_none_or(|i| args[i + 1] != "3") {
         fallar("pidió otro video");
@@ -57,6 +62,14 @@ fn main() {
         },
         "sin-red" => fallar("[generic] Unable to download webpage: getaddrinfo failed"),
         "privado" => fallar("[youtube] x: Private video. Sign in if you've been granted access"),
+        "certificado" if !args.iter().any(|a| a == "no-certifi") => {
+            fallar("[generic] x: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+        }
+        "danado" if !carpeta.join("../../reparado").exists() => {
+            eprintln!("[PYI-1:ERROR] Failed to load Python DLL 'python314.dll'.");
+            exit(1);
+        }
+        "mudo" => exit(1),
         "antiguo" if !carpeta.join("../../renovado").exists() => {
             fallar("[youtube] x: Unable to extract data; please report this issue")
         }

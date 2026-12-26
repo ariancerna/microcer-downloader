@@ -6,7 +6,7 @@ import { Historial } from "historial.slint";
 import { Ajustes } from "ajustes.slint";
 import { Cola } from "cola.slint";
 import { Muelle } from "muelle.slint";
-import { AvisoEnlace, AvisoVersion, Detalles, NombrePerfil, OtroNombre, Novedades } from "avisos.slint";
+import { AvisoEnlace, AvisoVersion, Detalles, NombrePerfil, OtroNombre, Novedades, Cierre } from "avisos.slint";
 import { AvisoHora, Programar } from "programar.slint";
 import { Estado, Programa } from "estado.slint";
 import { Bandeja } from "bandeja.slint";
@@ -68,4 +68,5 @@ export component Ventana inherits Window {
     if Estado.renombrando >= 0: OtroNombre { }
     if Estado.ver-novedades: Novedades { }
     if Estado.detalles != "": Detalles { }
+    if Estado.cerrando: Cierre { }
 }

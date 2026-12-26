@@ -14,7 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 use super::formatos::Pedido;
 use super::info::{self, Hallado};
 use super::progreso::{
-    self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_PROCESO,
+    self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_ESTADO, MARCA_PROCESO,
 };
 use super::recorte::Recorte;
 use super::subtitulos::{self, Subtitulo};
@@ -27,6 +27,8 @@ use crate::tr;
 
 /// Carpeta oculta, junto al destino, con lo que aún no termina.
 const PARCIALES: &str = ".microcer";
+/// Casi ningún programa abre archivos de más de 260 letras, contando su carpeta.
+const CARPETA_MAXIMA: usize = 220;
 /// La barra se ve fluida con diez cambios por segundo; más solo gasta CPU.
 const REFRESCO: Duration = Duration::from_millis(100);
 
@@ -81,6 +83,8 @@ pub enum Evento {
         causa: Causa,
     },
     RenovandoYtdlp,
+    /// Un componente no arranca y se está instalando otra vez.
+    Reparando,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -101,6 +105,11 @@ pub trait Entorno {
     fn programas(&self) -> Option<Programas>;
     /// Busca una versión nueva de yt-dlp. `true` si instaló una.
     fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool>;
+    /// Vuelve a poner lo que falte o esté dañado. `desde` es cuándo empezó el
+    /// intento que falló. `true` si vale la pena probar otra vez.
+    fn reparar(&self, _desde: Instant, _cancelacion: &Cancelacion) -> Resultado<bool> {
+        Ok(false)
+    }
     fn cookies(&self) -> Cookies {
         Cookies::Ninguna
     }
@@ -120,6 +129,10 @@ impl Entorno for Herramientas {
             self.actualizar_ytdlp(cancelacion)?,
             Actualizacion::Instalada(_)
         ))
+    }
+
+    fn reparar(&self, desde: Instant, cancelacion: &Cancelacion) -> Resultado<bool> {
+        self.reparar(desde, cancelacion)
     }
 }
 
@@ -185,11 +198,13 @@ pub fn ejecutar(
     };
     let mut reintentos = Reintentos::default();
     let mut renovado = false;
+    let mut reparado = false;
     loop {
         al_cambiar(Evento::Preparando);
         let antes = ocupado(&carpeta);
+        let inicio = Instant::now();
         let usado = entorno.programas().map(|p| p.ytdlp);
-        let error = match intento.correr(&mut al_cambiar) {
+        let error = match info::con_certificados(|| intento.correr(&mut al_cambiar)) {
             Ok(Some(archivo)) => {
                 let bytes = fs::metadata(&archivo)?.len();
                 let mut tarea = tarea.clone();
@@ -223,6 +238,15 @@ pub fn ejecutar(
                 Ok(true) => continue,
                 // Otra descarga simultánea pudo instalar ya la versión nueva.
                 Ok(false) if entorno.programas().map(|p| p.ytdlp) != usado => continue,
+                _ if cancelacion.cancelada() => return Ok(Final::Cancelada),
+                _ => return Err(error),
+            }
+        }
+        if error.causa == Causa::HerramientaFalla && !reparado {
+            reparado = true;
+            al_cambiar(Evento::Reparando);
+            match entorno.reparar(inicio, cancelacion) {
+                Ok(true) => continue,
                 _ if cancelacion.cancelada() => return Ok(Final::Cancelada),
                 _ => return Err(error),
             }
@@ -282,8 +306,14 @@ impl Intento<'_> {
             // Sin esto, un corte dejaría huecos en el video en vez de dar error.
             .arg("--abort-on-unavailable-fragments")
             .arg("--continue")
+            // Un directo no termina nunca: se grabaría hasta llenar el disco.
+            .args(["--match-filters", "!is_live"])
+            .args([
+                "--print",
+                &format!("pre_process:{MARCA_ESTADO}%(live_status)s"),
+            ])
             .args(["--output", "archivo.%(ext)s", "--paths"])
-            .arg(self.carpeta);
+            .arg(sin_limite(self.carpeta));
         if self.tarea.sin_titulo() {
             comando.arg("--print").arg(format!(
                 "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,duration,thumbnail,playlist_count}})j"
@@ -302,7 +332,9 @@ impl Intento<'_> {
             al_cambiar(Evento::Recortando);
         }
         if self.consulta.is_file() {
-            comando.arg("--load-info-json").arg(self.consulta);
+            comando
+                .arg("--load-info-json")
+                .arg(sin_limite(self.consulta));
         } else {
             if let Some(parte) = self.tarea.parte {
                 comando.args(["--playlist-items", &parte.to_string()]);
@@ -313,6 +345,7 @@ impl Intento<'_> {
         let mut archivo = None;
         let mut ultimo: Option<Instant> = None;
         let mut errores = String::new();
+        let mut en_vivo = false;
         let contador = &mut self.contador;
         let recibidos = &mut self.datos;
         let fin = proceso::ejecutar(&mut comando, self.cancelacion, None, |linea| {
@@ -336,6 +369,8 @@ impl Intento<'_> {
                     *recibidos = Some(datos.clone());
                     al_cambiar(Evento::Datos(datos));
                 }
+            } else if let Some(estado) = l.strip_prefix(MARCA_ESTADO) {
+                en_vivo = estado == "is_live";
             } else if let Some(ruta) = l.strip_prefix(MARCA_ARCHIVO) {
                 archivo = serde_json::from_str::<PathBuf>(ruta).ok();
             } else if let Linea::Error(l) = linea {
@@ -363,8 +398,14 @@ impl Intento<'_> {
                 }
                 Ok(Some(archivo))
             }
-            _ => {
-                let mut error = ErrorApp::de_ytdlp(&errores);
+            (Fin::Terminado(estado), None) if estado.success() && en_vivo => {
+                Err(ErrorApp::nuevo(Causa::EnVivo, &self.tarea.url))
+            }
+            (fin, _) => {
+                let mut error = match fin {
+                    Fin::Terminado(estado) => info::fallo(estado, &errores),
+                    _ => ErrorApp::de_ytdlp(&errores),
+                };
                 // Al recortar es ffmpeg quien lee de la red, y no explica sus fallos.
                 if self.tarea.recorte.is_some()
                     && error.causa == Causa::Desconocida
@@ -411,6 +452,13 @@ impl Intento<'_> {
 }
 
 fn preparar_carpeta(tarea: &Tarea, carpeta: &Path) -> Resultado<()> {
+    let largo = tarea.destino.as_os_str().encode_wide().count();
+    if largo > CARPETA_MAXIMA {
+        return Err(ErrorApp::nuevo(
+            Causa::RutaLarga,
+            format!("{largo}: {}", tarea.destino.display()),
+        ));
+    }
     if !tarea.destino.is_dir() {
         return Err(ErrorApp::nuevo(
             Causa::CarpetaNoExiste,
@@ -504,8 +552,26 @@ fn colocar(origen: &Path, destino: &Path, nombre: &str, extension: &str) -> Resu
     unreachable!("siempre hay un número libre")
 }
 
+/// La misma ruta, escrita de la forma en que Windows no la limita a 260 letras.
+/// Lo que está a medias vive en una carpeta más honda que el archivo final.
+fn sin_limite(ruta: &Path) -> PathBuf {
+    let larga = ruta.as_os_str().encode_wide().count() > 150;
+    let texto = ruta.to_string_lossy().replace('/', "\\");
+    if !larga || texto.starts_with(r"\\?\") {
+        ruta.to_owned()
+    } else if let Some(red) = texto.strip_prefix(r"\\") {
+        PathBuf::from(format!(r"\\?\UNC\{red}"))
+    } else {
+        PathBuf::from(format!(r"\\?\{texto}"))
+    }
+}
+
 fn ancha(ruta: &Path) -> Vec<u16> {
-    ruta.as_os_str().encode_wide().chain([0]).collect()
+    sin_limite(ruta)
+        .as_os_str()
+        .encode_wide()
+        .chain([0])
+        .collect()
 }
 
 /// Convierte un título en un nombre de archivo válido en Windows.

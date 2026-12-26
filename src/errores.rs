@@ -8,6 +8,8 @@ use crate::tr;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Causa {
     SinConexion,
+    /// La conexión no es de fiar: un certificado que nadie reconoce o la hora mal.
+    Certificado,
     ServidorOcupado,
     EnlaceCaducado,
     ExtractorAntiguo,
@@ -32,6 +34,7 @@ pub enum Causa {
     DiscoLleno,
     SinPermiso,
     CarpetaNoExiste,
+    RutaLarga,
     ArchivoNoExiste,
     Conversion,
     SinSonido,
@@ -65,6 +68,16 @@ impl Causa {
                 tr!(
                     "Revisa tu wifi o cable de red. Lo descargado se conserva y podrás continuar donde quedó.",
                     "Check your Wi-Fi or network cable. What was downloaded is kept and you can continue where it stopped."
+                ),
+            ),
+            Self::Certificado => (
+                tr!(
+                    "No se pudo comprobar que la conexión sea segura",
+                    "The connection could not be verified as secure"
+                ),
+                tr!(
+                    "Revisa que la fecha y la hora del equipo sean correctas. Si estás en la red de un colegio o trabajo, o tu antivirus revisa las conexiones, prueba con otra red.",
+                    "Check that your computer's date and time are correct. If you are on a school or work network, or your antivirus inspects connections, try another network."
                 ),
             ),
             Self::ServidorOcupado => (
@@ -269,6 +282,16 @@ impl Causa {
                     "Choose another folder. If it is on a USB drive or external disk, reconnect it."
                 ),
             ),
+            Self::RutaLarga => (
+                tr!(
+                    "La carpeta tiene una ruta demasiado larga",
+                    "The folder path is too long"
+                ),
+                tr!(
+                    "Windows no podría abrir el archivo ahí dentro. Elige una carpeta con menos carpetas por encima, como Descargas.",
+                    "Windows could not open the file in there. Choose a folder that is not so deeply nested, such as Downloads."
+                ),
+            ),
             Self::ArchivoNoExiste => (
                 tr!(
                     "El archivo ya no está en su sitio",
@@ -383,6 +406,20 @@ impl From<io::Error> for ErrorApp {
 /// Orden de búsqueda: primero lo más concreto. La red va antes que los fallos
 /// del extractor porque yt-dlp mezcla ambos textos cuando se corta la conexión.
 const PISTAS: &[(Causa, &[&str])] = &[
+    (
+        Causa::Certificado,
+        &["certificate_verify_failed", "certificate verify failed"],
+    ),
+    // yt-dlp no llegó a arrancar: le falta alguno de sus archivos.
+    (
+        Causa::HerramientaFalla,
+        &[
+            "[pyi-",
+            "fatal python error",
+            "modulenotfounderror",
+            "no module named",
+        ],
+    ),
     (
         Causa::DiscoLleno,
         &["no space left on device", "errno 28", "not enough space"],
@@ -634,6 +671,14 @@ mod pruebas {
             (
                 "ERROR: [facebook] 1: Cannot parse data; please report this issue on  https://github.com/yt-dlp",
                 Causa::ExtractorAntiguo,
+            ),
+            (
+                "ERROR: [generic] x: Unable to download webpage: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate; please report this issue on  https://github.com/yt-dlp",
+                Causa::Certificado,
+            ),
+            (
+                "[PYI-6660:ERROR] Failed to load Python DLL 'C:\\x\\_internal\\python314.dll'.\nLoadLibrary: x",
+                Causa::HerramientaFalla,
             ),
             ("algo nunca visto", Causa::Desconocida),
         ];

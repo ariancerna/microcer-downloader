@@ -570,3 +570,21 @@ msgstr "This link only has audio"
 
 msgid "Este video no tiene sonido"
 msgstr "This video has no sound"
+
+msgid "¿Cerrar la app?"
+msgstr "Close the app?"
+
+msgid "Tus descargas se detendrán. Al volver a abrir la app podrás continuarlas donde quedaron."
+msgstr "Your downloads will stop. When you open the app again, you can continue them where they left off."
+
+msgid "Las descargas programadas no empezarán si la app está cerrada a esa hora."
+msgstr "Scheduled downloads will not start if the app is closed at that time."
+
+msgid "Para que sigan sin la ventana, activa «Seguir abierta al cerrar la ventana» en Ajustes."
+msgstr "To keep them going without the window, turn on “Keep running when the window is closed” in Settings."
+
+msgid "Cerrar la app"
+msgstr "Close the app"
+
+msgid "Dejarla abierta"
+msgstr "Keep it open"

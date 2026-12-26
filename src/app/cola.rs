@@ -411,6 +411,7 @@ pub(super) fn describir(evento: &Evento) -> String {
             "El sitio cambió: actualizando yt-dlp…",
             "The site changed: updating yt-dlp…"
         ),
+        Evento::Reparando => tr!("Reparando un componente…", "Repairing a component…"),
         Evento::Esperando {
             segundos,
             intento,

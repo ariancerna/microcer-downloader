@@ -1,6 +1,7 @@
 //! Consulta los datos de un video antes de descargarlo.
 
-use std::process::Command;
+use std::process::{Command, ExitStatus};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde::Deserialize;
@@ -191,12 +192,45 @@ pub(super) fn comando(programas: &Programas, cookies: &Preparadas) -> Command {
         .arg(deno)
         .arg("--ffmpeg-location")
         .arg(&programas.ffmpeg);
+    if CON_LOS_DE_WINDOWS.load(Ordering::Relaxed) {
+        c.args(["--compat-options", "no-certifi"]);
+    }
     cookies.agregar_a(&mut c);
     c
 }
 
+/// yt-dlp se fía de su propia lista de certificados. Los antivirus y las redes
+/// que revisan las conexiones ponen el suyo, que solo está en la de Windows.
+static CON_LOS_DE_WINDOWS: AtomicBool = AtomicBool::new(false);
+
+/// Si se rechaza el certificado, prueba una vez con la otra lista y se queda
+/// con la que funcione. Nunca se deja de comprobar.
+pub(super) fn con_certificados<T>(mut intento: impl FnMut() -> Resultado<T>) -> Resultado<T> {
+    let rechazado = |r: &Resultado<T>| matches!(r, Err(e) if e.causa == Causa::Certificado);
+    let usada = CON_LOS_DE_WINDOWS.load(Ordering::Relaxed);
+    let r = intento();
+    if !rechazado(&r) {
+        return r;
+    }
+    CON_LOS_DE_WINDOWS.store(!usada, Ordering::Relaxed);
+    let r = intento();
+    if rechazado(&r) {
+        CON_LOS_DE_WINDOWS.store(usada, Ordering::Relaxed);
+    }
+    r
+}
+
 /// Consulta un enlace. Devuelve `None` si se canceló.
 pub fn consultar(
+    url: &str,
+    programas: &Programas,
+    cookies: &Cookies,
+    cancelacion: &Cancelacion,
+) -> Resultado<Option<Hallado>> {
+    con_certificados(|| consultar_una_vez(url, programas, cookies, cancelacion))
+}
+
+fn consultar_una_vez(
     url: &str,
     programas: &Programas,
     cookies: &Cookies,
@@ -233,8 +267,17 @@ pub fn consultar(
             ),
         )),
         Fin::Terminado(estado) if estado.success() => interpretar(url, json).map(Some),
-        Fin::Terminado(_) => Err(ErrorApp::de_ytdlp(&errores)),
+        Fin::Terminado(estado) => Err(fallo(estado, &errores)),
     }
+}
+
+/// Por qué terminó mal yt-dlp.
+pub(super) fn fallo(estado: ExitStatus, errores: &str) -> ErrorApp {
+    if errores.trim().is_empty() && !estado.success() {
+        // Ni siquiera pudo quejarse: Windows no consiguió arrancarlo.
+        return ErrorApp::nuevo(Causa::HerramientaFalla, format!("yt-dlp: {estado}"));
+    }
+    ErrorApp::de_ytdlp(errores)
 }
 
 fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
