@@ -190,6 +190,7 @@ export component MasOpciones inherits VerticalLayout {
                 Nota { text: @tr("Desde"); vertical-alignment: center; }
                 LineEdit {
                     horizontal-stretch: 1;
+                    min-width: 80px;
                     accessible-label: @tr("Desde");
                     text <=> Estado.desde;
                     placeholder-text: "0:00";
@@ -198,6 +199,7 @@ export component MasOpciones inherits VerticalLayout {
                 Nota { text: @tr("hasta"); vertical-alignment: center; }
                 LineEdit {
                     horizontal-stretch: 1;
+                    min-width: 80px;
                     accessible-label: @tr("Hasta");
                     text <=> Estado.hasta;
                     placeholder-text: "1:30";
