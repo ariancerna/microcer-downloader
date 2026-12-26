@@ -3,6 +3,7 @@
 pub mod ajustes;
 pub mod almacen;
 pub mod cola;
+pub mod cookies;
 pub mod descarga;
 pub mod errores;
 pub mod herramientas;

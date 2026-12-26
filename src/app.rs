@@ -9,15 +9,16 @@ use std::thread;
 use image::RgbImage;
 use microcer::ajustes::Ajustes;
 use microcer::cola::{self, Arranque, Cola};
+use microcer::cookies::{self, Cookies};
 use microcer::descarga::formatos::{
     Calidad, Contenedor, Sonido, calidades, calidades_audio, calidades_lista, contenedores,
 };
 use microcer::descarga::info::{self, Hallado, Lista, Video};
 use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::{self, Eleccion};
-use microcer::descarga::tarea::{self, Evento, Final, Tarea, nombre_archivo};
+use microcer::descarga::tarea::{self, Entorno, Evento, Final, Tarea, nombre_archivo};
 use microcer::errores::{Causa, ErrorApp, Resultado};
-use microcer::herramientas::{Actualizacion, Herramientas};
+use microcer::herramientas::{Actualizacion, Herramientas, Programas};
 use microcer::historial::{Entrada, Historial};
 use microcer::proceso::Cancelacion;
 use microcer::reintentos::Reintentos;
@@ -41,6 +42,21 @@ pub struct App {
     historial: Mutex<Historial>,
     cola: Mutex<Cola>,
     busqueda: Mutex<Hallazgo>,
+}
+
+/// Las descargas usan las cookies que estén elegidas en cada momento.
+impl Entorno for App {
+    fn programas(&self) -> Option<Programas> {
+        self.herramientas.programas()
+    }
+
+    fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool> {
+        self.herramientas.renovar(cancelacion)
+    }
+
+    fn cookies(&self) -> Cookies {
+        self.ajustes().cookies.clone()
+    }
 }
 
 /// La búsqueda en curso o su resultado.
@@ -67,6 +83,7 @@ pub fn iniciar(ventana: &Ventana) {
         busqueda: Mutex::default(),
         datos,
     });
+    cookies::limpiar_copias();
     app.conectar(ventana);
     app.mostrar_ajustes(ventana);
     app.pintar_cola();
@@ -119,6 +136,7 @@ impl App {
         al!(on_vaciar_historial, |app| app
             .cambiar_historial(Historial::vaciar));
         al!(on_guardar_ajustes, |app| app.leer_ajustes());
+        al!(on_elegir_cookies, |app, cual| app.elegir_cookies(cual));
         al!(on_actualizar_ytdlp, |app| app.buscar_actualizacion(true));
     }
 
@@ -260,7 +278,7 @@ impl App {
             let mut renovado = false;
             let mut programas = programas;
             let r = loop {
-                match info::consultar(&enlace, &programas, &cancelacion) {
+                match info::consultar(&enlace, &programas, &app.cookies(), &cancelacion) {
                     // Dos reintentos bastan: aquí hay alguien esperando delante.
                     Err(e) if e.causa.es_pasajera() && reintentos.numero() < 2 => {
                         match reintentos.siguiente() {
@@ -705,7 +723,7 @@ impl App {
         let r = tarea::ejecutar(
             &tarea,
             json.as_deref(),
-            &self.herramientas,
+            self.as_ref(),
             &cancelacion,
             |evento| self.mostrar_evento(&tarea.id, evento),
         );
@@ -856,6 +874,10 @@ impl App {
                     v.tecnico = detalles(&error);
                 });
                 c.terminar(&id, cola::Estado::Fallida, None);
+                // Insistir con las demás solo alargaría el bloqueo.
+                if error.causa.bloquea_el_sitio() {
+                    c.pausar_sitio(&tarea.url, "el sitio pidió esperar. Reanúdala más tarde.");
+                }
             }),
         }
     }
@@ -883,10 +905,14 @@ impl App {
         let app = self.clone();
         thread::spawn(move || {
             if let Err(e) = abrir(&archivo) {
-                let texto = format!("{}\n{}\n\n{}", e.titulo(), e.solucion(), e.detalles);
-                app.pintar(move |_, v| v.global::<Estado>().set_detalles(texto.into()));
+                app.explicar(&e);
             }
         });
+    }
+
+    fn explicar(self: &Arc<Self>, e: &ErrorApp) {
+        let texto = format!("{}\n{}\n\n{}", e.titulo(), e.solucion(), e.detalles);
+        self.pintar(move |_, v| v.global::<Estado>().set_detalles(texto.into()));
     }
 
     // ---- Historial ----
@@ -969,6 +995,13 @@ impl App {
         e.set_simultaneas(a.simultaneas as i32);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
+        let (cookies, archivo) = match &a.cookies {
+            Cookies::Ninguna => (0, String::new()),
+            Cookies::Firefox => (1, String::new()),
+            Cookies::Archivo(ruta) => (2, ruta.display().to_string()),
+        };
+        e.set_cookies(cookies);
+        e.set_cookies_archivo(archivo.into());
         e.set_version_app(env!("CARGO_PKG_VERSION").into());
         drop(a);
         self.mostrar_version(ventana);
@@ -1000,6 +1033,37 @@ impl App {
         if let Err(e) = r {
             self.mostrar_fallo(e.into());
         }
+    }
+
+    fn elegir_cookies(self: &Arc<Self>, cual: i32) {
+        let elegidas = match cual {
+            0 => Cookies::Ninguna,
+            1 => Cookies::Firefox,
+            _ => return self.elegir_archivo_de_cookies(),
+        };
+        self.cambiar_ajustes(|a| a.cookies = elegidas);
+        self.pintar(|app, v| app.mostrar_ajustes(v));
+    }
+
+    fn elegir_archivo_de_cookies(self: &Arc<Self>) {
+        let Some(ventana) = self.ventana.upgrade() else {
+            return;
+        };
+        let dialogo = rfd::FileDialog::new()
+            .set_title("Elige tu archivo cookies.txt")
+            .add_filter("Archivo de cookies", &["txt"])
+            .set_parent(&ventana.window().window_handle());
+        let app = self.clone();
+        thread::spawn(move || {
+            if let Some(archivo) = dialogo.pick_file() {
+                match cookies::comprobar(&archivo) {
+                    Ok(()) => app.cambiar_ajustes(|a| a.cookies = Cookies::Archivo(archivo)),
+                    Err(e) => app.explicar(&e),
+                }
+            }
+            // Si no se eligió nada, la pantalla vuelve a lo que había.
+            app.pintar(|app, v| app.mostrar_ajustes(v));
+        });
     }
 
     fn cambiar_carpeta(self: &Arc<Self>) {

@@ -140,6 +140,10 @@ export global Estado {
     in-out property <int> simultaneas;
     in-out property <bool> abre-carpeta;
     in-out property <bool> actualiza-solo;
+    // 0: ninguna, 1: Firefox, 2: archivo
+    in-out property <int> cookies;
+    in property <string> cookies-archivo;
+    callback elegir-cookies(int);
     callback guardar-ajustes();
 
     // Ventana de detalles

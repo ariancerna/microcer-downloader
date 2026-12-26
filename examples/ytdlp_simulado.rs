@@ -39,6 +39,11 @@ fn main() {
             avance(600);
             fallar("unable to download video data: [WinError 10054] Connection reset");
         }
+        "cookies" => match args.iter().position(|a| a == "--cookies") {
+            // yt-dlp reescribe el archivo de cookies al terminar.
+            Some(i) => fs::write(&args[i + 1], "cambiado").unwrap(),
+            None => fallar("[youtube] x: Sign in to confirm you're not a bot"),
+        },
         "sin-red" => fallar("[generic] Unable to download webpage: getaddrinfo failed"),
         "privado" => fallar("[youtube] x: Private video. Sign in if you've been granted access"),
         "antiguo" if !carpeta.join("../../renovado").exists() => {

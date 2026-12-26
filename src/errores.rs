@@ -13,6 +13,7 @@ pub enum Causa {
     /// El sitio desconfía de toda la conexión, no de un video concreto.
     PareceRobot,
     PideIniciarSesion,
+    CookiesNoValidas,
     Edad,
     Privado,
     SoloMiembros,
@@ -43,6 +44,11 @@ impl Causa {
         )
     }
 
+    /// El sitio no atenderá más pedidos por un rato: insistir lo empeora.
+    pub fn bloquea_el_sitio(self) -> bool {
+        matches!(self, Self::PareceRobot | Self::DemasiadasSolicitudes)
+    }
+
     /// Título y solución que ve el usuario.
     pub fn mensaje(self) -> (&'static str, &'static str) {
         match self {
@@ -68,23 +74,27 @@ impl Causa {
             ),
             Self::PareceRobot => (
                 "El sitio bloqueó tu conexión por un tiempo",
-                "Recibió muchas consultas desde tu red y sospecha que es un robot. El video está bien: espera unas horas o prueba con otra red, como los datos del celular. Si usas una VPN, desactívala.",
+                "Recibió muchas consultas desde tu red y sospecha que es un robot. El video está bien: espera unas horas o prueba con otra red, como los datos del celular. Si usas una VPN, desactívala. También puedes activar las cookies en Ajustes.",
             ),
             Self::PideIniciarSesion => (
                 "El sitio pide iniciar sesión",
-                "Este video solo se ve con una cuenta, así que por ahora no se puede descargar.",
+                "Este video solo se ve con una cuenta. Si tienes una, activa las cookies en Ajustes.",
+            ),
+            Self::CookiesNoValidas => (
+                "No se pudieron leer las cookies",
+                "Abre Ajustes y revisa esa opción: elige otra vez el archivo cookies.txt o entra al sitio desde Firefox. También puedes desactivarlas.",
             ),
             Self::Edad => (
                 "El video tiene restricción de edad",
-                "El sitio exige una cuenta que confirme la edad, así que por ahora no se puede descargar.",
+                "El sitio exige una cuenta que confirme la edad. Si tienes una, activa las cookies en Ajustes.",
             ),
             Self::Privado => (
                 "El video es privado",
-                "Pide a quien lo publicó que lo haga público o comparta otro enlace.",
+                "Pide a quien lo publicó que lo haga público. Si tu cuenta tiene acceso, activa las cookies en Ajustes.",
             ),
             Self::SoloMiembros => (
                 "El video es solo para miembros",
-                "Está reservado a suscriptores de pago del canal.",
+                "Está reservado a suscriptores de pago del canal. Si lo eres, activa las cookies en Ajustes.",
             ),
             Self::NoDisponible => (
                 "El video no está disponible",
@@ -303,6 +313,10 @@ const PISTAS: &[(Causa, &[&str])] = &[
             "live event has ended",
         ],
     ),
+    (
+        Causa::CookiesNoValidas,
+        &["cookies database", "netscape format cookies file"],
+    ),
     (Causa::PareceRobot, &["not a bot"]),
     (
         Causa::PideIniciarSesion,
@@ -421,6 +435,10 @@ mod pruebas {
             (
                 "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies",
                 Causa::PareceRobot,
+            ),
+            (
+                "ERROR: could not find firefox cookies database in 'C:/x'",
+                Causa::CookiesNoValidas,
             ),
             (
                 "ERROR: [instagram] abc: This content requires login. Use --cookies",

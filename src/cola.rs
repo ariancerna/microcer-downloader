@@ -3,6 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::almacen;
+use crate::descarga::info::servidor;
 use crate::descarga::tarea::Tarea;
 use crate::proceso::Cancelacion;
 
@@ -154,6 +155,19 @@ impl Cola {
         }
     }
 
+    /// Deja en pausa lo que espera del mismo sitio. Devuelve cuántas eran.
+    pub fn pausar_sitio(&mut self, url: &str, motivo: &str) -> usize {
+        let mut cuantas = 0;
+        for t in &mut self.trabajos {
+            if t.estado == Estado::EnEspera && servidor(&t.tarea.url) == servidor(url) {
+                t.pasar_a(Estado::Detenida);
+                t.vista.detalle = format!("En pausa: {motivo}");
+                cuantas += 1;
+            }
+        }
+        cuantas
+    }
+
     pub fn reanudar(&mut self, id: &str) {
         if let Some(t) = self.buscar(id)
             && t.se_puede_reanudar()
@@ -301,6 +315,24 @@ mod pruebas {
         let titulos: Vec<_> = otra.trabajos().iter().map(|t| &t.tarea.id).collect();
         assert_eq!(titulos, ["b", "c"]);
         assert_eq!(otra.cuantos(Estado::Detenida), 2);
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn un_bloqueo_pausa_solo_ese_sitio() {
+        let (mut c, datos) = cola("bloqueo");
+        for (t, url) in c.trabajos.iter_mut().zip([
+            "https://www.youtube.com/watch?v=1",
+            "https://youtu.be/2",
+            "https://vimeo.com/3",
+            "https://m.youtube.com/watch?v=4",
+        ]) {
+            t.tarea.url = url.into();
+        }
+        c.tomar(1);
+        assert_eq!(c.pausar_sitio("https://youtube.com/watch?v=1", "x"), 2);
+        assert_eq!(c.trabajos()[2].estado, Estado::EnEspera);
+        assert_eq!(c.trabajos()[3].vista.detalle, "En pausa: x");
         std::fs::remove_dir_all(datos).unwrap();
     }
 }

@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cookies::Cookies;
 use crate::descarga::formatos::{Calidad, Pedido};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +21,7 @@ pub struct Ajustes {
     pub simultaneas: usize,
     pub abrir_carpeta: bool,
     pub actualizar_ytdlp: bool,
+    pub cookies: Cookies,
 }
 
 impl Default for Ajustes {
@@ -35,6 +37,7 @@ impl Default for Ajustes {
             simultaneas: 2,
             abrir_carpeta: false,
             actualizar_ytdlp: true,
+            cookies: Cookies::Ninguna,
         }
     }
 }

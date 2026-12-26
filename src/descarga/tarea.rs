@@ -16,6 +16,7 @@ use super::info::{self, Hallado};
 use super::progreso::{self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_PROCESO};
 use super::recorte::Recorte;
 use super::subtitulos::{self, Subtitulo};
+use crate::cookies::Cookies;
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::{Actualizacion, Herramientas, Programas};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
@@ -78,6 +79,9 @@ pub trait Entorno {
     fn programas(&self) -> Option<Programas>;
     /// Busca una versión nueva de yt-dlp. `true` si instaló una.
     fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool>;
+    fn cookies(&self) -> Cookies {
+        Cookies::Ninguna
+    }
 }
 
 impl Entorno for Herramientas {
@@ -155,7 +159,11 @@ pub fn ejecutar(
                     sin_subtitulos: intento.sin_subtitulos,
                 });
             }
-            Ok(None) => return Ok(Final::Cancelada),
+            // La consulta puede llevar datos de la sesión: no se deja en el disco.
+            Ok(None) => {
+                olvidar(&consulta)?;
+                return Ok(Final::Cancelada);
+            }
             Err(e) => e,
         };
         olvidar(&consulta)?;
@@ -214,7 +222,8 @@ impl Intento<'_> {
         if self.cancelacion.cancelada() {
             return Ok(None);
         }
-        let mut comando = info::comando(&programas);
+        let cookies = self.entorno.cookies().preparar()?;
+        let mut comando = info::comando(&programas, &cookies);
         comando
             .args(self.tarea.pedido.argumentos())
             .args(progreso::argumentos())
@@ -312,8 +321,12 @@ impl Intento<'_> {
             return Ok(None);
         }
         if !self.consulta.is_file()
-            && let Some(Hallado::Video(video)) =
-                info::consultar(&self.tarea.url, programas, self.cancelacion)?
+            && let Some(Hallado::Video(video)) = info::consultar(
+                &self.tarea.url,
+                programas,
+                &self.entorno.cookies(),
+                self.cancelacion,
+            )?
         {
             fs::write(self.consulta, video.json)?;
         }
