@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
 use image::RgbImage;
+use microcer::actualizador::{self, Actualizador, Version};
 use microcer::ajustes::{Ajustes, Apariencia};
 use microcer::cola::{self, Arranque, Cola};
 use microcer::cookies::{self, Cookies};
@@ -21,7 +22,7 @@ use microcer::descarga::tarea::{self, Entorno, Evento, Final, Tarea, nombre_arch
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas};
 use microcer::historial::{Entrada, Historial};
-use microcer::proceso::Cancelacion;
+use microcer::proceso::{self, Cancelacion};
 use microcer::registro;
 use microcer::reintentos::Reintentos;
 use microcer::{almacen, red, sistema, texto};
@@ -43,6 +44,9 @@ pub struct App {
     datos: PathBuf,
     errores: Arc<registro::Registro>,
     herramientas: Herramientas,
+    versiones: Actualizador,
+    /// Versión nueva encontrada y la señal para detener su descarga.
+    nueva: Mutex<(Option<Version>, Cancelacion)>,
     ajustes: Mutex<Ajustes>,
     historial: Mutex<Historial>,
     cola: Mutex<Cola>,
@@ -101,6 +105,8 @@ pub fn iniciar(ventana: &Ventana) {
     let app = Arc::new(App {
         ventana: ventana.as_weak(),
         errores,
+        versiones: Actualizador::abrir(&datos),
+        nueva: Mutex::default(),
         herramientas: Herramientas::abrir(datos.join("herramientas")),
         ajustes: Mutex::new(almacen::leer(&datos.join("ajustes.json"))),
         historial: Mutex::new(Historial::abrir(&datos)),
@@ -123,6 +129,7 @@ pub fn iniciar(ventana: &Ventana) {
     } else {
         app.buscar_actualizacion(false);
     }
+    app.buscar_version(false);
 }
 
 impl App {
@@ -168,6 +175,10 @@ impl App {
             .cambiar_historial(Historial::vaciar));
         al!(on_guardar_ajustes, |app| app.leer_ajustes());
         al!(on_elegir_cookies, |app, cual| app.elegir_cookies(cual));
+        al!(on_buscar_version, |app| app.buscar_version(true));
+        al!(on_instalar_version, |app| app.instalar_version());
+        al!(on_cancelar_version, |app| app.nueva().1.cancelar());
+        al!(on_posponer_version, |app| app.posponer_version());
         al!(on_abrir_registro, |app| app.abrir_registro());
         al!(on_actualizar_ytdlp, |app| app.buscar_actualizacion(true));
     }
@@ -372,6 +383,131 @@ impl App {
     fn mostrar_version(&self, ventana: &Ventana) {
         let version = self.herramientas.version_ytdlp().unwrap_or_default();
         ventana.global::<Estado>().set_version_ytdlp(version.into());
+    }
+
+    // ---- Versiones de la app ----
+
+    fn nueva(&self) -> MutexGuard<'_, (Option<Version>, Cancelacion)> {
+        self.nueva.lock().unwrap()
+    }
+
+    fn buscar_version(self: &Arc<Self>, a_pedido: bool) {
+        let automatica = self.ajustes().buscar_versiones && self.versiones.toca_buscar();
+        if !a_pedido && !automatica {
+            return;
+        }
+        self.pintar(|_, v| v.global::<Estado>().set_buscando_version(true));
+        let app = self.clone();
+        thread::spawn(move || {
+            let r = app.versiones.buscar();
+            let estado = match &r {
+                Ok(Some(v)) => format!("Está disponible la versión {}.", v.version),
+                Ok(None) => "Ya tienes la última versión.".to_owned(),
+                // Nadie la pidió: sin internet no se molesta con un error.
+                Err(e) if !a_pedido && e.causa.es_pasajera() => String::new(),
+                Err(e) => {
+                    app.errores.anotar("buscar versión", e, &[]);
+                    match e.causa {
+                        _ if !a_pedido => "",
+                        Causa::SinConexion => "No se pudo buscar: revisa tu conexión a internet.",
+                        _ => "No se pudo buscar ahora. Inténtalo más tarde.",
+                    }
+                    .to_owned()
+                }
+            };
+            let nueva = r.ok().flatten();
+            app.nueva().0.clone_from(&nueva);
+            app.pintar(move |app, v| {
+                let e = v.global::<Estado>();
+                e.set_buscando_version(false);
+                e.set_estado_version(estado.into());
+                let Some(nueva) = nueva else { return };
+                // Lo que se rechazó una vez solo se vuelve a ofrecer si se busca a mano.
+                e.set_avisa_version(!a_pedido && !app.versiones.esta_omitida(&nueva.version));
+                e.set_version_nueva(nueva.version.into());
+                e.set_novedades(nueva.cambios.into());
+            });
+        });
+    }
+
+    fn posponer_version(self: &Arc<Self>) {
+        if let Some(v) = &self.nueva().0 {
+            self.versiones.omitir(&v.version);
+        }
+        self.pintar(|_, v| v.global::<Estado>().set_avisa_version(false));
+    }
+
+    fn instalar_version(self: &Arc<Self>) {
+        if !sistema::es_instalada() {
+            if let Err(e) = sistema::abrir_pagina(actualizador::PAGINA) {
+                self.explicar(&e);
+            }
+            return;
+        }
+        let (version, cancelacion) = {
+            let mut nueva = self.nueva();
+            nueva.1 = Cancelacion::nueva();
+            nueva.clone()
+        };
+        let Some(version) = version else { return };
+        self.pintar(|_, v| {
+            let e = v.global::<Estado>();
+            e.set_fallo_version("".into());
+            e.set_avance_version(0.0);
+        });
+        let app = self.clone();
+        thread::spawn(move || {
+            let r = app.bajar_e_instalar(&version, &cancelacion);
+            let cancelada = cancelacion.cancelada();
+            let fallo = match r {
+                Ok(true) => return app.pintar(|_, _| drop(slint::quit_event_loop())),
+                Ok(false) => {
+                    "Espera a que terminen tus descargas y vuelve a intentarlo.".to_owned()
+                }
+                Err(_) if cancelada => String::new(),
+                Err(e) => {
+                    app.errores.anotar("instalar versión", &e, &[]);
+                    format!("{}. {}", e.titulo(), e.solucion())
+                }
+            };
+            app.pintar(move |_, v| {
+                let e = v.global::<Estado>();
+                e.set_avance_version(-1.0);
+                e.set_fallo_version(fallo.into());
+            });
+        });
+    }
+
+    /// Abre el instalador ya comprobado. `false` si hay descargas en marcha.
+    fn bajar_e_instalar(
+        self: &Arc<Self>,
+        version: &Version,
+        cancelacion: &Cancelacion,
+    ) -> Resultado<bool> {
+        let mut ultimo = 0;
+        let instalador = self.versiones.descargar(version, cancelacion, |hecho| {
+            let porcentaje = hecho * 100 / version.bytes.max(1);
+            if porcentaje > ultimo {
+                ultimo = porcentaje;
+                self.pintar(move |_, v| {
+                    let avance = porcentaje as f32 / 100.0;
+                    v.global::<Estado>().set_avance_version(avance.min(1.0));
+                });
+            }
+        })?;
+        // Pudo empezar alguna mientras tanto: reiniciar la cortaría.
+        if self.quedan() > 0 {
+            return Ok(false);
+        }
+        if cancelacion.cancelada() {
+            return Err(ErrorApp::nuevo(Causa::Desconocida, "Cancelado"));
+        }
+        // El instalador espera a que la app se cierre y al terminar la vuelve a abrir.
+        proceso::abrir_aparte(
+            std::process::Command::new(&instalador).args(["/SILENT", "/ACTUALIZAR=si"]),
+        )
+        .map_err(|e| ErrorApp::nuevo(Causa::HerramientaFalla, e.to_string()))?;
+        Ok(true)
     }
 
     // ---- Búsqueda ----
@@ -1163,6 +1299,8 @@ impl App {
         };
         e.set_cookies(cookies);
         e.set_cookies_archivo(archivo.into());
+        e.set_busca_versiones(a.buscar_versiones);
+        e.set_instalable(sistema::es_instalada());
         e.set_version_app(env!("CARGO_PKG_VERSION").into());
         drop(a);
         self.mostrar_version(ventana);
@@ -1189,6 +1327,7 @@ impl App {
             };
             a.abrir_carpeta = e.get_abre_carpeta();
             a.actualizar_ytdlp = e.get_actualiza_solo();
+            a.buscar_versiones = e.get_busca_versiones();
         });
         self.aplicar_colores(&ventana);
         // Puede que ahora quepan más descargas a la vez.

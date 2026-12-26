@@ -147,6 +147,23 @@ export global Estado {
     // 0: igual que Windows, 1: clara, 2: oscura
     in-out property <int> apariencia;
     in-out property <bool> abre-carpeta;
+    // ---- Versión nueva de la app; vacía si no hay ninguna
+    in property <string> version-nueva;
+    in property <string> novedades;
+    in property <bool> avisa-version;
+    in-out property <bool> ver-novedades;
+    in property <bool> buscando-version;
+    in property <string> estado-version;
+    in property <string> fallo-version;
+    // De 0 a 1 mientras se descarga; negativo si no se está descargando
+    in property <float> avance-version: -1;
+    // Falso en la portable: solo puede avisar
+    in property <bool> instalable;
+    in-out property <bool> busca-versiones;
+    callback buscar-version();
+    callback instalar-version();
+    callback cancelar-version();
+    callback posponer-version();
     in property <string> aviso-registro;
     callback abrir-registro();
     in-out property <bool> actualiza-solo;

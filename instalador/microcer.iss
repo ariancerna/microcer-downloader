@@ -4,6 +4,7 @@
 #endif
 #define Nombre "Microcer Downloader"
 #define Programa "MicrocerDownloader.exe"
+#define Candado "Local\MicrocerDownloader"
 
 [Setup]
 ; Identifica la app entre versiones: no cambiarlo nunca.
@@ -27,7 +28,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 ; La app crea este candado al abrirse (sistema::es_unica).
-AppMutex=Local\MicrocerDownloader
+AppMutex={#Candado}
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\dist
@@ -48,8 +49,29 @@ Name: "{autodesktop}\{#Nombre}"; Filename: "{app}\{#Programa}"; Tasks: escritori
 
 [Run]
 Filename: "{app}\{#Programa}"; Description: "{cm:LaunchProgram,{#Nombre}}"; Flags: nowait postinstall skipifsilent
+; Tras actualizarse sola, la app vuelve a abrirse.
+Filename: "{app}\{#Programa}"; Flags: nowait; Check: EsActualizacion
 
 [Code]
+// La propia app abre el instalador con /ACTUALIZAR=si y se cierra.
+function EsActualizacion: Boolean;
+begin
+  Result := ExpandConstant('{param:ACTUALIZAR|no}') = 'si';
+end;
+
+function InitializeSetup: Boolean;
+var
+  Espera: Integer;
+begin
+  Espera := 0;
+  while EsActualizacion and CheckForMutexes('{#Candado}') and (Espera < 100) do
+  begin
+    Sleep(200);
+    Espera := Espera + 1;
+  end;
+  Result := True;
+end;
+
 // Los datos solo se borran si el usuario lo acepta, y solo lo que creó la app.
 procedure CurUninstallStepChanged(Paso: TUninstallStep);
 var
@@ -65,6 +87,7 @@ begin
     Exit;
   DelTree(Datos + '\herramientas', True, True, True);
   DelTree(Datos + '\miniaturas', True, True, True);
+  DelTree(Datos + '\actualizacion', True, True, True);
   DelTree(Datos + '\*.json', False, True, False);
   DeleteFile(Datos + '\errores.txt');
   RemoveDir(Datos);

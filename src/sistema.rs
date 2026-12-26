@@ -46,6 +46,14 @@ fn datos_portables(carpeta: &Path) -> Option<PathBuf> {
         .then(|| carpeta.join("datos"))
 }
 
+/// La app se puso con el instalador, y por tanto puede actualizarse sola.
+pub fn es_instalada() -> bool {
+    std::env::current_exe().is_ok_and(|programa| {
+        programa.with_file_name("unins000.exe").is_file()
+            && !programa.with_file_name("portable.txt").is_file()
+    })
+}
+
 fn ancha(texto: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
     texto.as_ref().encode_wide().chain([0]).collect()
 }
@@ -136,7 +144,16 @@ pub fn notificar(ventana: isize, titulo: &str, texto: &str) {
 /// Abre un archivo con su programa predeterminado.
 pub fn abrir_archivo(archivo: &Path) -> Resultado<()> {
     comprobar(archivo)?;
-    let ruta = ancha(archivo);
+    abrir(archivo.as_os_str())
+}
+
+/// Abre una página en el navegador.
+pub fn abrir_pagina(url: &str) -> Resultado<()> {
+    abrir(url.as_ref())
+}
+
+fn abrir(objeto: &std::ffi::OsStr) -> Resultado<()> {
+    let ruta = ancha(objeto);
     // SAFETY: las cadenas terminan en cero y los demás parámetros son opcionales.
     let r = unsafe {
         ShellExecuteW(

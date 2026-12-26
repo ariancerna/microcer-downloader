@@ -28,6 +28,8 @@ pub struct Ajustes {
     pub actualizar_ytdlp: bool,
     pub cookies: Cookies,
     pub apariencia: Apariencia,
+    /// Mirar una vez al día si hay una versión nueva de la app.
+    pub buscar_versiones: bool,
 }
 
 /// Colores de la app.
@@ -58,6 +60,7 @@ impl Default for Ajustes {
             actualizar_ytdlp: true,
             cookies: Cookies::Ninguna,
             apariencia: Apariencia::Sistema,
+            buscar_versiones: true,
         }
     }
 }

@@ -166,6 +166,19 @@ impl Cancelacion {
     }
 }
 
+/// Abre un programa que debe seguir vivo cuando la app se cierre.
+///
+/// Es la única excepción al grupo de procesos: el instalador de una versión
+/// nueva necesita que la app termine para poder reemplazarla.
+pub fn abrir_aparte(comando: &mut Command) -> io::Result<()> {
+    comando
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(drop)
+}
+
 /// Línea emitida por un programa.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Linea {
