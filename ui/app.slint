@@ -7,6 +7,7 @@ import { Ajustes } from "ajustes.slint";
 import { Cola } from "cola.slint";
 import { Muelle } from "muelle.slint";
 import { AvisoEnlace, AvisoVersion, Detalles, NombrePerfil, Novedades } from "avisos.slint";
+import { AvisoHora, Programar } from "programar.slint";
 import { Estado } from "estado.slint";
 import { Bandeja } from "bandeja.slint";
 
@@ -33,6 +34,7 @@ export component Ventana inherits Window {
     VerticalLayout {
         Cabecera { }
         if Estado.avisa-version: AvisoVersion { }
+        if Estado.hora-perdida != "": AvisoHora { }
         if Estado.copiado != "": AvisoEnlace { }
         Rectangle {
             vertical-stretch: 1;
@@ -61,6 +63,7 @@ export component Ventana inherits Window {
             font-weight: 700;
         }
     }
+    if Estado.programando: Programar { }
     if Estado.nombrando: NombrePerfil { }
     if Estado.ver-novedades: Novedades { }
     if Estado.detalles != "": Detalles { }

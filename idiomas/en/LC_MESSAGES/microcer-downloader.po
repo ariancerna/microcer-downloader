@@ -480,3 +480,42 @@ msgstr "Pause all"
 
 msgid "Salir"
 msgstr "Exit"
+
+msgid "La cola empezará {}"
+msgstr "The queue will start {}"
+
+msgid "Deja el equipo encendido y sin suspender. Puedes cerrar la ventana."
+msgstr "Keep the computer on and awake. You can close the window."
+
+msgid "Deja el equipo encendido y sin suspender, y la app abierta."
+msgstr "Keep the computer on and awake, and the app open."
+
+msgid "Quitar hora"
+msgstr "Remove time"
+
+msgid "Empezar ya"
+msgstr "Start now"
+
+msgid "La cola no empezó a su hora:"
+msgstr "The queue did not start on time:"
+
+msgid "debía empezar {}"
+msgstr "it should have started {}"
+
+msgid "Programar la cola"
+msgstr "Schedule the queue"
+
+msgid "Hora"
+msgstr "Hour"
+
+msgid "Minutos"
+msgstr "Minutes"
+
+msgid "Empezará {}"
+msgstr "It will start {}"
+
+msgid "Todo lo pendiente esperará a esa hora, y lo que se esté descargando se detendrá y continuará entonces.\nEl equipo debe estar encendido y sin suspender, y la app, abierta o junto al reloj. Si se pasa la hora, te preguntará."
+msgstr "Everything pending will wait until then, and the current downloads will stop and continue at that time.\nThe computer must be on and awake, and the app open or next to the clock. If the time is missed, it will ask you."
+
+msgid "Programar"
+msgstr "Schedule"

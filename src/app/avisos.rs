@@ -131,10 +131,17 @@ impl App {
             return;
         }
         let tanda = std::mem::take(&mut *tanda);
-        if self.en_uso.load(Ordering::Relaxed) || !self.ajustes().avisar_al_terminar {
+        if self.ajustes().avisar_al_terminar {
+            let (titulo, texto) = tanda.mensaje();
+            self.notificar(titulo, texto);
+        }
+    }
+
+    /// Con la ventana a la vista no hace falta: el usuario ya lo está viendo.
+    pub(super) fn notificar(self: &Arc<Self>, titulo: String, texto: String) {
+        if self.en_uso.load(Ordering::Relaxed) {
             return;
         }
-        let (titulo, texto) = tanda.mensaje();
         self.pintar(move |_, v| {
             use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
             let manija = v.window().window_handle();
