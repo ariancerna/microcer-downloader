@@ -1,0 +1,8 @@
+Microcer Downloader, versión portable
+
+Mientras este archivo esté junto a MicrocerDownloader.exe, la app guarda sus
+ajustes, el historial y los componentes en la carpeta "datos", aquí mismo.
+Si lo borras, los guardará en tu usuario de Windows, como la versión instalada.
+
+Usa una carpeta donde puedas escribir, por ejemplo Documentos o una memoria USB.
+Para quitar la app, borra esta carpeta.
