@@ -1,13 +1,71 @@
-import { Palette } from "std-widgets.slint";
+import { Palette, TextEdit } from "std-widgets.slint";
 import { Tema } from "tema.slint";
-import { Titulo } from "componentes.slint";
+import { Boton, TipoBoton, Superficie, Titulo } from "componentes.slint";
 import { Cabecera } from "cabecera.slint";
+import { Inicio } from "inicio.slint";
+import { Historial } from "historial.slint";
+import { Ajustes } from "ajustes.slint";
+import { Muelle } from "muelle.slint";
+import { Estado, Descarga } from "estado.slint";
 
-export component App inherits Window {
+export { Estado }
+
+component Detalles inherits Rectangle {
+    background: #0b0d12a0;
+    // Impide pulsar lo que queda detrás.
+    TouchArea { }
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(evento) => {
+            if (evento.text == Key.Escape) {
+                Estado.detalles = "";
+                return accept;
+            }
+            return reject;
+        }
+    }
+    Superficie {
+        width: min(parent.width - 80px, 680px);
+        height: min(parent.height - 80px, 420px);
+        VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            Titulo {
+                text: "Detalles técnicos";
+                font-size: 20px;
+            }
+            texto := TextEdit {
+                vertical-stretch: 1;
+                read-only: true;
+                wrap: word-wrap;
+                font-size: 13px;
+                text: Estado.detalles;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                Boton {
+                    texto: "Copiar";
+                    pulsado => {
+                        texto.select-all();
+                        texto.copy();
+                    }
+                }
+                Boton {
+                    tipo: TipoBoton.principal;
+                    texto: "Cerrar";
+                    pulsado => { Estado.detalles = ""; }
+                }
+            }
+        }
+    }
+}
+
+export component Ventana inherits Window {
     title: "Microcer Downloader";
     icon: @image-url("recursos/icono.png");
     preferred-width: 980px;
-    preferred-height: 700px;
+    preferred-height: 720px;
     min-width: 820px;
     min-height: 600px;
     background: Tema.fondo;
@@ -17,12 +75,20 @@ export component App inherits Window {
 
     VerticalLayout {
         cabecera := Cabecera { }
-        VerticalLayout {
-            padding: Tema.margen;
-            alignment: start;
-            if cabecera.pagina == 0: Titulo { text: "Descargar"; }
-            if cabecera.pagina == 1: Titulo { text: "Historial"; }
-            if cabecera.pagina == 2: Titulo { text: "Ajustes"; }
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            if cabecera.pagina == 0: Inicio {
+                width: 100%;
+                height: 100%;
+            }
+            if cabecera.pagina == 1: Historial { }
+            if cabecera.pagina == 2: Ajustes {
+                width: 100%;
+                height: 100%;
+            }
         }
+        if Estado.descarga != Descarga.ninguna: Muelle { }
     }
+    if Estado.detalles != "": Detalles { }
 }

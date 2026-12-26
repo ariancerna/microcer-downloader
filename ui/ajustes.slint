@@ -1,0 +1,174 @@
+import { ScrollView, ComboBox, Switch, AboutSlint } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Superficie, Titulo, Nota } from "componentes.slint";
+import { Estado } from "estado.slint";
+
+component Seccion inherits Superficie {
+    in property <string> nombre;
+    vertical-stretch: 0;
+    VerticalLayout {
+        padding: 22px;
+        spacing: 16px;
+        Text {
+            text: root.nombre;
+            color: Tema.marca-tinta;
+            font-size: 16px;
+            font-weight: 700;
+        }
+        @children
+    }
+}
+
+component Fila inherits HorizontalLayout {
+    in property <string> nombre;
+    in property <string> ayuda;
+    spacing: 16px;
+    VerticalLayout {
+        horizontal-stretch: 1;
+        alignment: center;
+        spacing: 2px;
+        Text {
+            text: root.nombre;
+            color: Tema.tinta;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        if root.ayuda != "": Nota {
+            text: root.ayuda;
+            wrap: word-wrap;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        @children
+    }
+}
+
+export component Ajustes inherits ScrollView {
+    property <[int]> alturas: [2160, 1440, 1080, 720, 480, 360];
+    property <[int]> kbps: [320, 192, 128];
+
+    pure function posicion(lista: [int], valor: int) -> int {
+        return lista[0] == valor ? 0 : lista[1] == valor ? 1 : lista[2] == valor ? 2
+            : lista[3] == valor ? 3 : lista[4] == valor ? 4 : lista[5] == valor ? 5 : 0;
+    }
+
+    content-width: self.visible-width;
+    content-height: contenido.preferred-height;
+
+    contenido := VerticalLayout {
+        width: root.visible-width;
+        padding: Tema.margen;
+        alignment: start;
+        spacing: 16px;
+        Titulo { text: "Ajustes"; }
+
+        Seccion {
+            nombre: "Descargas";
+            Fila {
+                nombre: "Carpeta";
+                ayuda: Estado.carpeta;
+                Boton {
+                    texto: "Cambiar";
+                    pulsado => { Estado.cambiar-carpeta(); }
+                }
+            }
+            Fila {
+                nombre: "Formato habitual";
+                ComboBox {
+                    width: 190px;
+                    accessible-label: "Formato habitual";
+                    model: ["Video MP4", "Solo música MP3"];
+                    current-index: Estado.prefiere-musica ? 1 : 0;
+                    selected => {
+                        Estado.prefiere-musica = self.current-index == 1;
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+            Fila {
+                nombre: "Calidad de video habitual";
+                ayuda: "Si un video no la tiene, se propone la inmediata inferior.";
+                ComboBox {
+                    width: 190px;
+                    accessible-label: "Calidad de video habitual";
+                    model: ["4K (2160p)", "2K (1440p)", "1080p", "720p", "480p", "360p"];
+                    current-index: root.posicion(root.alturas, Estado.altura-preferida);
+                    selected => {
+                        Estado.altura-preferida = root.alturas[self.current-index];
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+            Fila {
+                nombre: "Calidad de música habitual";
+                ComboBox {
+                    width: 190px;
+                    accessible-label: "Calidad de música habitual";
+                    model: ["320 kbps", "192 kbps", "128 kbps"];
+                    current-index: root.posicion(root.kbps, Estado.kbps-preferidos);
+                    selected => {
+                        Estado.kbps-preferidos = root.kbps[self.current-index];
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+            Fila {
+                nombre: "Abrir la carpeta al terminar";
+                Switch {
+                    accessible-label: "Abrir la carpeta al terminar";
+                    checked <=> Estado.abre-carpeta;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
+        }
+
+        Seccion {
+            nombre: "Motor de descargas";
+            Fila {
+                nombre: Estado.version-ytdlp == "" ? "yt-dlp" : "yt-dlp " + Estado.version-ytdlp;
+                ayuda: Estado.aviso-ytdlp;
+                Boton {
+                    texto: Estado.actualizando ? "Buscando…" : "Buscar actualización";
+                    activo: !Estado.actualizando && !Estado.preparando;
+                    pulsado => { Estado.actualizar-ytdlp(); }
+                }
+            }
+            Fila {
+                nombre: "Actualizar automáticamente";
+                ayuda: "Una vez al día, sin interrumpir tus descargas.";
+                Switch {
+                    accessible-label: "Actualizar automáticamente";
+                    checked <=> Estado.actualiza-solo;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
+        }
+
+        Seccion {
+            nombre: "Acerca de";
+            HorizontalLayout {
+                spacing: 24px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 4px;
+                    Text {
+                        text: "Microcer Downloader " + Estado.version-app;
+                        color: Tema.tinta;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                    Nota {
+                        text: "Usa yt-dlp, ffmpeg y Deno, proyectos libres de sus autores.\nDescarga solo contenido propio o con permiso.";
+                        wrap: word-wrap;
+                    }
+                }
+                AboutSlint {
+                    width: 170px;
+                    height: 96px;
+                }
+            }
+        }
+    }
+}

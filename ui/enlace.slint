@@ -1,0 +1,139 @@
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Pulsable } from "componentes.slint";
+import { Estado, Busqueda } from "estado.slint";
+
+// Campo del enlace: borde negro y esquina azul doblada, como el logo.
+export component CampoEnlace inherits Rectangle {
+    property <length> esquina: 22px;
+    property <int> largo-anterior;
+
+    height: 64px;
+    vertical-stretch: 0;
+
+    public function enfocar() { entrada.focus(); }
+
+    function pegar() {
+        entrada.select-all();
+        entrada.paste();
+        root.largo-anterior = entrada.text.character-count;
+        root.buscar();
+    }
+    function buscar() {
+        if (Estado.enlace != "" && Estado.busqueda != Busqueda.buscando) {
+            Estado.buscar(Estado.enlace);
+        }
+    }
+
+    Rectangle {
+        background: Tema.superficie;
+        border-width: 3px;
+        border-color: entrada.has-focus ? Tema.marca : Tema.tinta;
+        border-radius: 16px;
+        border-top-right-radius: root.esquina;
+        clip: true;
+        animate border-color { duration: 140ms; }
+
+        Path {
+            x: parent.width - self.width;
+            y: 0;
+            width: root.esquina;
+            height: root.esquina;
+            viewbox-width: 22;
+            viewbox-height: 22;
+            commands: "M 0 0 L 22 0 L 22 22 L 6 22 Q 0 22 0 16 Z";
+            fill: Tema.marca;
+        }
+
+        HorizontalLayout {
+            padding-left: 22px;
+            padding-right: 30px;
+            spacing: 10px;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+                ContextMenuArea {
+                    enabled: Estado.busqueda != Busqueda.buscando;
+                    Menu {
+                        MenuItem { title: "Pegar y buscar"; activated => { root.pegar(); } }
+                        MenuItem { title: "Copiar"; activated => { entrada.copy(); } }
+                        MenuItem { title: "Cortar"; activated => { entrada.cut(); } }
+                        MenuItem { title: "Seleccionar todo"; activated => { entrada.select-all(); } }
+                    }
+                    if Estado.enlace == "": Text {
+                        width: 100%;
+                        height: 100%;
+                        text: "https://…";
+                        color: Tema.suave;
+                        font-size: 17px;
+                        vertical-alignment: center;
+                    }
+                    entrada := TextInput {
+                        width: 100%;
+                        height: 100%;
+                        text <=> Estado.enlace;
+                        enabled: Estado.busqueda != Busqueda.buscando;
+                        color: Tema.tinta;
+                        selection-background-color: Tema.marca;
+                        selection-foreground-color: white;
+                        font-size: 17px;
+                        single-line: true;
+                        vertical-alignment: center;
+                        accessible-role: text-input;
+                        accessible-label: "Enlace del video";
+                        accessible-value: self.text;
+                        accessible-action-set-value(v) => { Estado.enlace = v; }
+                        accepted => { root.buscar(); }
+                        edited => {
+                            // Un salto grande de texto significa que se pegó un enlace.
+                            if (self.text.character-count - root.largo-anterior > 10) { root.buscar(); }
+                            root.largo-anterior = self.text.character-count;
+                        }
+                    }
+                }
+            }
+            if Estado.enlace != "" && Estado.busqueda != Busqueda.buscando: VerticalLayout {
+                alignment: center;
+                Pulsable {
+                    nombre: "Borrar enlace";
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 16px;
+                    background: self.encima || self.enfocada ? Tema.relieve : transparent;
+                    Path {
+                        width: 11px;
+                        height: 11px;
+                        viewbox-width: 10;
+                        viewbox-height: 10;
+                        commands: "M 0 0 L 10 10 M 10 0 L 0 10";
+                        stroke: Tema.suave;
+                        stroke-width: 2px;
+                    }
+                    pulsado => {
+                        Estado.limpiar();
+                        root.largo-anterior = 0;
+                        entrada.focus();
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                Boton {
+                    tipo: TipoBoton.principal;
+                    texto: Estado.busqueda == Busqueda.buscando ? "Cancelar" : Estado.enlace == "" ? "Pegar" : "Buscar";
+                    height: 40px;
+                    min-width: 104px;
+                    pulsado => {
+                        if (Estado.busqueda == Busqueda.buscando) {
+                            Estado.limpiar();
+                        } else if (Estado.enlace == "") {
+                            root.pegar();
+                        } else {
+                            root.buscar();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

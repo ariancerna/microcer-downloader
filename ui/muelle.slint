@@ -1,0 +1,89 @@
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Nota, BarraAvance } from "componentes.slint";
+import { Estado, Descarga } from "estado.slint";
+
+// Barra inferior con la descarga, visible desde cualquier pantalla.
+export component Muelle inherits Rectangle {
+    vertical-stretch: 0;
+    background: Tema.superficie;
+
+    VerticalLayout {
+        BarraAvance {
+            height: 5px;
+            border-radius: 0px;
+            avance: Estado.descarga-avance;
+            medida: Estado.descarga != Descarga.activa || Estado.descarga-medida;
+            relleno: Estado.descarga == Descarga.completa ? Tema.exito
+                : Estado.descarga == Descarga.fallida ? Tema.peligro
+                : Estado.descarga == Descarga.pausada ? Tema.suave : Tema.marca;
+        }
+        HorizontalLayout {
+            padding: 16px;
+            padding-left: Tema.margen;
+            padding-right: Tema.margen;
+            spacing: 10px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 3px;
+                Text {
+                    text: Estado.descarga-titulo;
+                    color: Tema.tinta;
+                    font-size: 15px;
+                    font-weight: 700;
+                    overflow: elide;
+                }
+                Nota {
+                    text: Estado.descarga-detalle;
+                    color: Estado.descarga == Descarga.fallida ? Tema.peligro
+                        : Estado.descarga == Descarga.completa ? Tema.exito : Tema.suave;
+                    wrap: word-wrap;
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: 8px;
+                    if Estado.descarga == Descarga.activa: Boton {
+                        texto: "Cancelar";
+                        pulsado => { Estado.cancelar(); }
+                    }
+                    if Estado.descarga == Descarga.fallida: Boton {
+                        tipo: TipoBoton.texto;
+                        texto: "Ver detalles";
+                        pulsado => { Estado.detalles = Estado.descarga-tecnico; }
+                    }
+                    if Estado.descarga == Descarga.pausada || Estado.descarga == Descarga.fallida: Boton {
+                        tipo: TipoBoton.peligro;
+                        texto: "Descartar";
+                        pulsado => { Estado.descartar(); }
+                    }
+                    if Estado.descarga == Descarga.pausada || Estado.descarga == Descarga.fallida: Boton {
+                        tipo: TipoBoton.principal;
+                        texto: "Reanudar";
+                        pulsado => { Estado.reanudar(); }
+                    }
+                    if Estado.descarga == Descarga.completa: Boton {
+                        tipo: TipoBoton.texto;
+                        texto: "Cerrar";
+                        pulsado => { Estado.cerrar-descarga(); }
+                    }
+                    if Estado.descarga == Descarga.completa: Boton {
+                        texto: "Abrir carpeta";
+                        pulsado => { Estado.abrir-carpeta-descarga(); }
+                    }
+                    if Estado.descarga == Descarga.completa: Boton {
+                        tipo: TipoBoton.principal;
+                        texto: "Abrir";
+                        pulsado => { Estado.abrir-descarga(); }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle {
+        y: 0;
+        height: 1px;
+        background: Tema.borde;
+    }
+}

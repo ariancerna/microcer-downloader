@@ -1,0 +1,92 @@
+// Datos que Rust muestra en pantalla y acciones que la pantalla pide a Rust.
+
+export enum Busqueda { vacia, buscando, lista }
+export enum Descarga { ninguna, activa, pausada, fallida, completa }
+
+export struct Opcion { nombre: string, tamano: string }
+
+export struct Ficha {
+    titulo: string,
+    detalle: string,
+    duracion: string,
+    miniatura: image,
+}
+
+export struct Fallo {
+    visible: bool,
+    titulo: string,
+    solucion: string,
+    detalles: string,
+    reintentable: bool,
+}
+
+export struct Registro {
+    id: string,
+    titulo: string,
+    detalle: string,
+    existe: bool,
+    miniatura: image,
+}
+
+export global Estado {
+    // Componentes (yt-dlp, ffmpeg y Deno)
+    in property <bool> preparando;
+    in property <float> preparado;
+    in property <string> version-app;
+    in property <string> version-ytdlp;
+    in property <bool> actualizando;
+    in property <string> aviso-ytdlp;
+    callback actualizar-ytdlp();
+
+    // Búsqueda
+    in-out property <string> enlace;
+    in property <Busqueda> busqueda;
+    in property <Ficha> ficha;
+    in property <Fallo> fallo;
+    callback buscar(string);
+    callback limpiar();
+    callback reintentar();
+
+    // Opciones de descarga
+    in-out property <bool> musica;
+    in property <[Opcion]> videos;
+    in property <[Opcion]> audios;
+    in-out property <int> video-elegido;
+    in-out property <int> audio-elegido;
+    in property <string> carpeta;
+    callback cambiar-carpeta();
+    callback descargar();
+
+    // Descarga en curso
+    in property <Descarga> descarga;
+    in property <string> descarga-titulo;
+    in property <string> descarga-detalle;
+    in property <string> descarga-tecnico;
+    in property <float> descarga-avance;
+    in property <bool> descarga-medida;
+    callback cancelar();
+    callback reanudar();
+    callback descartar();
+    callback abrir-descarga();
+    callback abrir-carpeta-descarga();
+    callback cerrar-descarga();
+
+    // Historial
+    in property <[Registro]> historial;
+    callback cargar-historial();
+    callback abrir(string);
+    callback abrir-carpeta(string);
+    callback quitar(string);
+    callback vaciar-historial();
+
+    // Ajustes
+    in-out property <bool> prefiere-musica;
+    in-out property <int> altura-preferida;
+    in-out property <int> kbps-preferidos;
+    in-out property <bool> abre-carpeta;
+    in-out property <bool> actualiza-solo;
+    callback guardar-ajustes();
+
+    // Ventana de detalles
+    in-out property <string> detalles;
+}

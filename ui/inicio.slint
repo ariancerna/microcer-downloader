@@ -1,0 +1,265 @@
+import { ScrollView } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Superficie, Nota, Pulsable, BarraAvance } from "componentes.slint";
+import { CampoEnlace } from "enlace.slint";
+import { Estado, Busqueda, Descarga, Opcion } from "estado.slint";
+
+component Alternativa inherits Pulsable {
+    in property <string> pie;
+    in property <bool> elegida;
+
+    descripcion: root.pie;
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.elegida;
+    height: 58px;
+    border-radius: 11px;
+    border-width: root.elegida || root.enfocada ? 2px : 1px;
+    border-color: root.elegida ? Tema.marca : root.enfocada ? Tema.marca-viva : Tema.borde;
+    background: root.elegida ? Tema.marca-clara : root.encima ? Tema.relieve : Tema.superficie;
+
+    VerticalLayout {
+        padding-left: 14px;
+        padding-right: 8px;
+        alignment: center;
+        spacing: 1px;
+        Text {
+            accessible-role: none;
+            text: root.nombre;
+            color: root.elegida ? Tema.marca-tinta : Tema.tinta;
+            font-size: 14px;
+            font-weight: 700;
+            overflow: elide;
+        }
+        Nota {
+            accessible-role: none;
+            text: root.pie;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+}
+
+component Rejilla inherits Rectangle {
+    in property <[Opcion]> opciones;
+    in-out property <int> elegida;
+    property <length> ancho: (self.width - 2 * 10px) / 3;
+
+    height: ceil(root.opciones.length / 3) * 68px - 10px;
+    vertical-stretch: 0;
+    for opcion[i] in root.opciones: Alternativa {
+        x: mod(i, 3) * (root.ancho + 10px);
+        y: floor(i / 3) * 68px;
+        width: root.ancho;
+        nombre: opcion.nombre;
+        pie: opcion.tamano;
+        elegida: root.elegida == i;
+        pulsado => { root.elegida = i; }
+    }
+}
+
+component Rotulo inherits Text {
+    color: Tema.tinta;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+component Resultado inherits Superficie {
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding: 22px;
+        spacing: 26px;
+
+        VerticalLayout {
+            width: 300px;
+            alignment: start;
+            spacing: 12px;
+            Rectangle {
+                height: 169px;
+                border-radius: 10px;
+                background: Tema.relieve;
+                clip: true;
+                Image {
+                    width: 100%;
+                    height: 100%;
+                    source: Estado.ficha.miniatura;
+                    image-fit: cover;
+                }
+                if Estado.ficha.duracion != "": Rectangle {
+                    x: parent.width - self.width - 8px;
+                    y: parent.height - self.height - 8px;
+                    width: tiempo.preferred-width + 14px;
+                    height: 24px;
+                    border-radius: 6px;
+                    background: #000000d0;
+                    tiempo := Text {
+                        text: Estado.ficha.duracion;
+                        color: white;
+                        font-size: 12px;
+                        font-weight: 600;
+                    }
+                }
+            }
+            Text {
+                text: Estado.ficha.titulo;
+                color: Tema.tinta;
+                font-size: 17px;
+                font-weight: 700;
+                wrap: word-wrap;
+                overflow: elide;
+                max-height: 70px;
+            }
+            Nota {
+                text: Estado.ficha.detalle;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: start;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 10px;
+                Alternativa {
+                    nombre: "Video";
+                    pie: "Archivo MP4";
+                    elegida: !Estado.musica;
+                    pulsado => { Estado.musica = false; }
+                }
+                Alternativa {
+                    nombre: "Solo música";
+                    pie: "Archivo MP3";
+                    elegida: Estado.musica;
+                    pulsado => { Estado.musica = true; }
+                }
+            }
+            Rotulo { text: "Calidad"; }
+            if !Estado.musica: Rejilla {
+                opciones: Estado.videos;
+                elegida <=> Estado.video-elegido;
+            }
+            if Estado.musica: Rejilla {
+                opciones: Estado.audios;
+                elegida <=> Estado.audio-elegido;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Rotulo { text: "Se guardará en"; }
+                    Nota { text: Estado.carpeta; overflow: elide; }
+                }
+                Boton {
+                    texto: "Cambiar";
+                    y: 6px;
+                    pulsado => { Estado.cambiar-carpeta(); }
+                }
+            }
+            Boton {
+                horizontal-stretch: 1;
+                grande: true;
+                tipo: TipoBoton.principal;
+                texto: Estado.descarga == Descarga.activa ? "Hay una descarga en curso" : "Descargar";
+                activo: Estado.descarga != Descarga.activa;
+                pulsado => { Estado.descargar(); }
+            }
+        }
+    }
+}
+
+component PanelFallo inherits Rectangle {
+    vertical-stretch: 0;
+    background: Tema.peligro-claro;
+    border-radius: Tema.radio;
+    accessible-role: groupbox;
+    accessible-label: Estado.fallo.titulo;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 6px;
+        Text {
+            text: Estado.fallo.titulo;
+            color: Tema.peligro;
+            font-size: 17px;
+            font-weight: 700;
+            wrap: word-wrap;
+        }
+        Text {
+            text: Estado.fallo.solucion;
+            color: Tema.tinta;
+            font-size: 14px;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            padding-top: 10px;
+            spacing: 10px;
+            alignment: start;
+            if Estado.fallo.reintentable: Boton {
+                tipo: TipoBoton.principal;
+                texto: "Reintentar";
+                pulsado => { Estado.reintentar(); }
+            }
+            Boton {
+                texto: "Ver detalles";
+                pulsado => { Estado.detalles = Estado.fallo.detalles; }
+            }
+        }
+    }
+}
+
+export component Inicio inherits ScrollView {
+    property <bool> portada: Estado.busqueda != Busqueda.lista;
+
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, contenido.preferred-height);
+
+    contenido := VerticalLayout {
+        width: root.visible-width;
+        padding: Tema.margen;
+        padding-left: root.portada ? max(Tema.margen, (root.visible-width - 720px) / 2) : Tema.margen;
+        padding-right: self.padding-left;
+        padding-top: root.portada ? max(Tema.margen, (root.visible-height - 300px) / 2) : Tema.margen;
+        alignment: start;
+        spacing: 18px;
+
+        if root.portada: VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: "Pega un enlace y listo";
+                color: Tema.tinta;
+                font-size: 38px;
+                font-weight: 800;
+                horizontal-alignment: center;
+            }
+            Nota {
+                text: "YouTube, TikTok, Instagram, Facebook, X y muchos sitios más";
+                font-size: 15px;
+                horizontal-alignment: center;
+            }
+        }
+
+        campo := CampoEnlace { }
+
+        if Estado.busqueda == Busqueda.buscando: VerticalLayout {
+            spacing: 8px;
+            BarraAvance { medida: false; }
+            Nota {
+                text: Estado.preparando ? "Buscaré el video en cuanto termine la preparación" : "Buscando el video…";
+                horizontal-alignment: center;
+            }
+        }
+        if Estado.preparando: VerticalLayout {
+            spacing: 8px;
+            BarraAvance { avance: Estado.preparado; medida: true; }
+            Nota {
+                text: "Preparando la app por primera vez · \{round(Estado.preparado * 100)} % de unos 100 MB";
+                horizontal-alignment: center;
+            }
+        }
+        if Estado.fallo.visible: PanelFallo { }
+        if Estado.busqueda == Busqueda.lista: Resultado { }
+    }
+
+    init => { campo.enfocar(); }
+}
