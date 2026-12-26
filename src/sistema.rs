@@ -25,14 +25,25 @@ use crate::errores::{Causa, ErrorApp, Resultado};
 /// Carpeta con ajustes, historial y componentes.
 pub fn carpeta_datos() -> PathBuf {
     // Permite probar la app sin tocar los datos del usuario.
-    std::env::var_os("MICROCER_DATOS").map_or_else(
-        || {
+    if let Some(carpeta) = std::env::var_os("MICROCER_DATOS") {
+        return carpeta.into();
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|programa| datos_portables(programa.parent()?))
+        .unwrap_or_else(|| {
             dirs::data_local_dir()
                 .unwrap_or_else(std::env::temp_dir)
                 .join("Microcer Downloader")
-        },
-        PathBuf::from,
-    )
+        })
+}
+
+/// La versión portable se reconoce por su `portable.txt` y guarda todo a su lado.
+fn datos_portables(carpeta: &Path) -> Option<PathBuf> {
+    carpeta
+        .join("portable.txt")
+        .is_file()
+        .then(|| carpeta.join("datos"))
 }
 
 fn ancha(texto: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
@@ -162,5 +173,21 @@ fn comprobar(archivo: &Path) -> Resultado<()> {
             Causa::ArchivoNoExiste,
             archivo.display().to_string(),
         ))
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn la_version_portable_guarda_todo_a_su_lado() {
+        let carpeta =
+            std::env::temp_dir().join(format!("microcer-portable-{}", std::process::id()));
+        std::fs::create_dir_all(&carpeta).unwrap();
+        assert_eq!(datos_portables(&carpeta), None);
+        std::fs::write(carpeta.join("portable.txt"), "").unwrap();
+        assert_eq!(datos_portables(&carpeta), Some(carpeta.join("datos")));
+        std::fs::remove_dir_all(&carpeta).unwrap();
     }
 }
