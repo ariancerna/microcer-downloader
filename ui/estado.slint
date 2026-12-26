@@ -1,6 +1,8 @@
 // Datos que Rust muestra en pantalla y acciones que la pantalla pide a Rust.
 
 export enum Busqueda { vacia, buscando, lista, coleccion }
+// La de siempre, la de esta descarga (la de siempre si no hay perfil) o la de un perfil
+export enum Carpeta { habitual, actual, perfil }
 export enum Descarga { espera, activa, detenida, fallida, completa }
 
 export struct Opcion { nombre: string, tamano: string }
@@ -119,7 +121,18 @@ export global Estado {
     out property <bool> admite-recorte: self.busqueda == Busqueda.lista && (self.musica || self.contenedor == 0);
     callback revisar-recorte();
     callback cambiar-formato();
-    callback cambiar-carpeta();
+    callback cambiar-carpeta(Carpeta);
+    in property <string> destino;
+
+    // Perfiles; -1 si ninguno coincide con lo elegido
+    in property <[string]> perfiles;
+    in property <int> perfil: -1;
+    in-out property <bool> nombrando;
+    callback aplicar-perfil(int);
+    callback guardar-perfil(string);
+    callback borrar-perfil(int);
+    callback revisar-perfil();
+    pure callback existe-perfil(string) -> bool;
     callback descargar();
 
     // Cola

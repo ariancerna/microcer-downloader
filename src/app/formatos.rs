@@ -5,8 +5,13 @@ use super::*;
 impl App {
     /// Calidades de video y de música para los tipos de archivo elegidos.
     pub(super) fn calidades(&self, e: &Estado) -> [Vec<Calidad>; 2] {
-        let contenedor = Contenedor::TODOS[e.get_contenedor().clamp(0, 2) as usize];
-        let sonido = Sonido::TODOS[e.get_sonido().clamp(0, 4) as usize];
+        self.calidades_de(
+            Contenedor::TODOS[e.get_contenedor().clamp(0, 2) as usize],
+            Sonido::TODOS[e.get_sonido().clamp(0, 4) as usize],
+        )
+    }
+
+    pub(super) fn calidades_de(&self, contenedor: Contenedor, sonido: Sonido) -> [Vec<Calidad>; 2] {
         match &self.busqueda().video {
             Some(v) => [
                 calidades(&v.formatos, v.duracion, contenedor),

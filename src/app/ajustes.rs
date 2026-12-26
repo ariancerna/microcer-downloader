@@ -34,6 +34,7 @@ impl App {
         e.set_instalable(sistema::es_instalada());
         e.set_version_app(env!("CARGO_PKG_VERSION").into());
         drop(a);
+        self.mostrar_perfiles(&e);
         self.mostrar_version(ventana);
     }
 
@@ -103,6 +104,7 @@ impl App {
             e.set_fallo(fallo(error));
         }
         self.traducir_resultado(e);
+        self.mostrar_perfiles(e);
         self.pintar_cola();
         self.cargar_historial();
     }
@@ -151,7 +153,8 @@ impl App {
         });
     }
 
-    pub(super) fn cambiar_carpeta(self: &Arc<Self>) {
+    /// La de un perfil no cambia la habitual.
+    pub(super) fn cambiar_carpeta(self: &Arc<Self>, cual: Carpeta) {
         let Some(ventana) = self.ventana.upgrade() else {
             return;
         };
@@ -160,12 +163,29 @@ impl App {
                 "Elige dónde guardar tus descargas",
                 "Choose where to save your downloads"
             ))
-            .set_directory(&self.ajustes().carpeta)
+            .set_directory(if cual == Carpeta::Habitual {
+                self.ajustes().carpeta.clone()
+            } else {
+                self.destino()
+            })
             .set_parent(&ventana.window().window_handle());
         let app = self.clone();
         thread::spawn(move || {
             if let Some(carpeta) = dialogo.pick_folder() {
-                app.cambiar_ajustes(|a| a.carpeta = carpeta);
+                {
+                    let mut b = app.busqueda();
+                    let propia = match cual {
+                        Carpeta::Habitual => false,
+                        Carpeta::Actual => b.carpeta.is_some(),
+                        Carpeta::Perfil => true,
+                    };
+                    if propia {
+                        b.carpeta = Some(carpeta);
+                    } else {
+                        drop(b);
+                        app.cambiar_ajustes(|a| a.carpeta = carpeta);
+                    }
+                }
                 app.pintar(|app, v| app.mostrar_ajustes(v));
             }
         });

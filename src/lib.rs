@@ -11,6 +11,7 @@ pub mod errores;
 pub mod herramientas;
 pub mod historial;
 pub mod idioma;
+pub mod perfiles;
 pub mod proceso;
 pub mod red;
 pub mod registro;

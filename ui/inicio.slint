@@ -3,7 +3,7 @@ import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Nota, Pulsable, BarraAvance } from "componentes.slint";
 import { CampoEnlace } from "enlace.slint";
 import { MasOpciones } from "extras.slint";
-import { Estado, Busqueda, Opcion } from "estado.slint";
+import { Estado, Busqueda, Carpeta, Opcion } from "estado.slint";
 
 component Alternativa inherits Pulsable {
     in property <string> pie;
@@ -68,9 +68,69 @@ component Rotulo inherits Text {
     font-weight: 700;
 }
 
+component Etiqueta inherits Pulsable {
+    in property <bool> elegida;
+
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.elegida;
+    height: 32px;
+    border-radius: 16px;
+    border-width: root.elegida || root.enfocada ? 2px : 1px;
+    border-color: root.elegida ? Tema.marca-trazo : root.enfocada ? Tema.marca-viva : Tema.borde;
+    background: root.elegida ? Tema.marca-clara : root.encima ? Tema.relieve : Tema.superficie;
+    Text {
+        accessible-role: none;
+        width: parent.width - 20px;
+        text: root.nombre;
+        color: root.elegida ? Tema.marca-tinta : Tema.tinta;
+        font-size: 13px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        overflow: elide;
+    }
+}
+
+// Perfiles, de tres en tres.
+component Perfiles inherits VerticalLayout {
+    property <length> ancho: (self.width - 2 * 10px) / 3;
+
+    spacing: 8px;
+    HorizontalLayout {
+        Rotulo {
+            horizontal-stretch: 1;
+            text: @tr("Perfiles");
+            vertical-alignment: center;
+        }
+        Boton {
+            tipo: TipoBoton.texto;
+            height: 28px;
+            texto: @tr("Guardar perfil");
+            pulsado => { Estado.nombrando = true; }
+        }
+    }
+    if Estado.perfiles.length > 0: Rectangle {
+        height: ceil(Estado.perfiles.length / 3) * 40px - 8px;
+        for perfil[i] in Estado.perfiles: Etiqueta {
+            x: mod(i, 3) * (root.ancho + 10px);
+            y: floor(i / 3) * 40px;
+            width: root.ancho;
+            nombre: perfil;
+            elegida: Estado.perfil == i;
+            pulsado => { Estado.aplicar-perfil(i); }
+        }
+    }
+}
+
 // Formato, calidad y carpeta.
 component Opciones inherits VerticalLayout {
+    // Cualquier cambio puede hacer que coincida otro perfil, o ninguno.
+    property <string> huella: (Estado.musica ? "m" : "v") + Estado.contenedor + "|" + Estado.sonido + "|" + Estado.video-elegido
+        + "|" + Estado.audio-elegido + "|" + Estado.idioma + (Estado.caratula ? "c" : "") + (Estado.srt-aparte ? "s" : "") + (Estado.recortar ? "r" : "");
+    changed huella => { Estado.revisar-perfil(); }
+
     spacing: 12px;
+    Perfiles { }
     HorizontalLayout {
         spacing: 10px;
         Alternativa {
@@ -101,12 +161,12 @@ component Opciones inherits VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
             Rotulo { text: @tr("Se guardará en"); }
-            Nota { text: Estado.carpeta; overflow: elide; }
+            Nota { text: Estado.destino; overflow: elide; }
         }
         Boton {
             texto: @tr("Cambiar");
             y: 6px;
-            pulsado => { Estado.cambiar-carpeta(); }
+            pulsado => { Estado.cambiar-carpeta(Carpeta.actual); }
         }
     }
 }

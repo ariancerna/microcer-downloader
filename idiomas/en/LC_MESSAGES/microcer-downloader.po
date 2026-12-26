@@ -435,3 +435,36 @@ msgstr "Open a text file with several links"
 
 msgid "Suelta aquí tu archivo de texto con enlaces"
 msgstr "Drop your text file with links here"
+
+msgid "Perfiles"
+msgstr "Profiles"
+
+msgid "Guardar perfil"
+msgstr "Save profile"
+
+msgid "No tienes ninguno. Busca un video, elige las opciones y pulsa «Guardar perfil»."
+msgstr "You have none. Search for a video, choose the options and press “Save profile”."
+
+msgid "Para cambiar uno, elígelo en un resultado, ajusta las opciones y guárdalo con el mismo nombre."
+msgstr "To change one, choose it in a result, adjust the options and save it with the same name."
+
+msgid "Recordará el formato, la calidad, la carpeta, los subtítulos y la carátula que tienes elegidos."
+msgstr "It will remember the format, quality, folder, subtitles and cover art you have chosen."
+
+msgid "Carpeta: {}"
+msgstr "Folder: {}"
+
+msgid "Nombre del perfil"
+msgstr "Profile name"
+
+msgid "Ya hay uno con ese nombre: se reemplazará."
+msgstr "There is already one with that name: it will be replaced."
+
+msgid "Ya tienes 6, el máximo. Usa el nombre de uno para reemplazarlo o borra alguno en Ajustes."
+msgstr "You already have 6, the maximum. Use the name of one to replace it, or delete one in Settings."
+
+msgid "Reemplazar"
+msgstr "Replace"
+
+msgid "Guardar"
+msgstr "Save"
