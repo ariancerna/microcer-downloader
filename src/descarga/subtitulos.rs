@@ -81,6 +81,7 @@ const IDIOMAS: &[(&str, &str, &str)] = &[
     ("fil", "Filipino", "Filipino"),
     ("fr", "Francés", "French"),
     ("gl", "Gallego", "Galician"),
+    ("gu", "Guyaratí", "Gujarati"),
     ("he", "Hebreo", "Hebrew"),
     ("hi", "Hindi", "Hindi"),
     ("hr", "Croata", "Croatian"),
@@ -89,12 +90,16 @@ const IDIOMAS: &[(&str, &str, &str)] = &[
     ("it", "Italiano", "Italian"),
     ("iw", "Hebreo", "Hebrew"),
     ("ja", "Japonés", "Japanese"),
+    ("kn", "Canarés", "Kannada"),
     ("ko", "Coreano", "Korean"),
     ("lt", "Lituano", "Lithuanian"),
     ("lv", "Letón", "Latvian"),
+    ("ml", "Malabar", "Malayalam"),
+    ("mr", "Maratí", "Marathi"),
     ("ms", "Malayo", "Malay"),
     ("nl", "Neerlandés", "Dutch"),
     ("no", "Noruego", "Norwegian"),
+    ("pa", "Panyabí", "Punjabi"),
     ("pl", "Polaco", "Polish"),
     ("pt", "Portugués", "Portuguese"),
     ("qu", "Quechua", "Quechua"),
@@ -104,7 +109,9 @@ const IDIOMAS: &[(&str, &str, &str)] = &[
     ("sl", "Esloveno", "Slovenian"),
     ("sr", "Serbio", "Serbian"),
     ("sv", "Sueco", "Swedish"),
+    ("sw", "Suajili", "Swahili"),
     ("ta", "Tamil", "Tamil"),
+    ("te", "Telugu", "Telugu"),
     ("th", "Tailandés", "Thai"),
     ("tr", "Turco", "Turkish"),
     ("uk", "Ucraniano", "Ukrainian"),
@@ -136,7 +143,7 @@ fn buscar_en(tabla: &[(&str, &'static str, &'static str)], clave: &str) -> Optio
 /// Marca de YouTube para los automáticos en el idioma en que se habla.
 const ORIGINAL: &str = "-orig";
 
-fn base(codigo: &str) -> &str {
+pub fn base(codigo: &str) -> &str {
     codigo.split(['-', '_']).next().unwrap_or(codigo)
 }
 
@@ -151,6 +158,13 @@ pub fn nombre(codigo: &str, del_sitio: Option<&str>) -> String {
         "" => idioma.to_owned(),
         v => format!("{idioma} ({})", buscar_en(VARIANTES, v).unwrap_or(v)),
     }
+}
+
+/// Primero el idioma de la app y el otro que habla; después, por nombre.
+pub(super) fn orden(codigo: &str) -> (usize, String) {
+    let preferidos = &para_listas()[..2];
+    let lugar = preferidos.iter().position(|i| *i == base(codigo));
+    (lugar.unwrap_or(2), nombre(codigo, None))
 }
 
 /// Subtítulos que trae la respuesta de yt-dlp; primero, español e inglés.
@@ -179,10 +193,9 @@ pub fn leer(json: &str) -> Vec<Subtitulo> {
             automatico,
         })
         .collect();
-    let preferidos = para_listas();
-    lista.sort_by_key(|s| {
-        let preferido = preferidos[..2].iter().position(|i| *i == base(&s.codigo));
-        (preferido.unwrap_or(2), s.automatico, s.nombre())
+    lista.sort_by_cached_key(|s| {
+        let (lugar, _) = orden(&s.codigo);
+        (lugar, s.automatico, s.nombre())
     });
     lista
 }

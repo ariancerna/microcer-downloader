@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::subtitulos;
 use crate::tr;
 
 /// Formato tal como lo describe yt-dlp, ordenado de peor a mejor.
@@ -20,6 +21,7 @@ pub struct Formato {
     pub filesize_approx: Option<f64>,
     pub dynamic_range: Option<String>,
     pub protocol: Option<String>,
+    pub language: Option<String>,
     pub language_preference: Option<f64>,
     pub audio_channels: Option<f64>,
     pub has_drm: Option<serde_json::Value>,
@@ -55,6 +57,9 @@ pub enum Pedido {
         lado: Option<u32>,
         #[serde(default)]
         contenedor: Contenedor,
+        /// Idioma del audio; sin él, el original.
+        #[serde(default)]
+        voz: Option<String>,
     },
     Audio {
         kbps: u32,
@@ -63,6 +68,8 @@ pub enum Pedido {
         /// Poner la miniatura como carátula.
         #[serde(default)]
         caratula: bool,
+        #[serde(default)]
+        voz: Option<String>,
     },
 }
 
@@ -149,13 +156,19 @@ impl Sonido {
         self != Self::Wav
     }
 
-    /// Pista que ya viene en este formato y no hace falta reconvertir.
-    fn seleccion(self) -> &'static str {
-        match self {
-            Self::M4a => "ba[acodec^=mp4a]/ba/b",
-            Self::Opus => "ba[acodec=opus]/ba/b",
-            _ => "ba/b",
-        }
+    /// Primero la pista que ya viene en este formato y no hay que reconvertir.
+    fn seleccion(self, voz: Option<&str>) -> String {
+        let codec = match self {
+            Self::M4a => "[acodec^=mp4a]",
+            Self::Opus => "[acodec=opus]",
+            _ => "",
+        };
+        let mut opciones: Vec<String> = filtros_de_voz(voz)
+            .flat_map(|v| [format!("ba{codec}{v}"), format!("ba{v}")])
+            .collect();
+        opciones.extend([format!("ba{codec}"), "ba".into(), "b".into()]);
+        opciones.dedup();
+        opciones.join("/")
     }
 }
 
@@ -235,6 +248,52 @@ impl Formato {
     }
 }
 
+/// El idioma exacto y, si no está, cualquier variante suya.
+fn filtros_de_voz(voz: Option<&str>) -> impl Iterator<Item = String> {
+    voz.filter(|v| es_codigo(v))
+        .into_iter()
+        .flat_map(|v| [format!("[language={v}]"), format!("[language^={v}]")])
+}
+
+/// Se puede escribir en un filtro de yt-dlp sin romperlo.
+fn es_codigo(texto: &str) -> bool {
+    !texto.is_empty()
+        && texto
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
+}
+
+/// Idiomas en que se puede escuchar un video.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Voces {
+    /// El que suena si no se elige otro.
+    pub habitual: String,
+    /// El sitio asegura que el habitual es el original.
+    pub es_original: bool,
+    /// Los doblajes; primero, español e inglés.
+    pub otras: Vec<String>,
+}
+
+pub fn voces(formatos: &[Formato]) -> Voces {
+    let habitual = mejor_audio(formatos, Contenedor::Mp4, None);
+    let Some((audio, idioma)) = habitual.and_then(|f| Some((f, f.language.as_ref()?))) else {
+        return Voces::default();
+    };
+    let mut otras: Vec<String> = formatos
+        .iter()
+        .filter(|f| f.es_audio() && !f.con_drm())
+        .filter_map(|f| f.language.clone())
+        .filter(|v| v != idioma && es_codigo(v))
+        .collect();
+    otras.sort_by_cached_key(|v| subtitulos::orden(v));
+    otras.dedup();
+    Voces {
+        habitual: idioma.clone(),
+        es_original: audio.language_preference.is_some_and(|p| p > 0.0),
+        otras,
+    }
+}
+
 /// Tipos de archivo que se pueden crear sin reconvertir el video.
 pub fn contenedores(formatos: &[Formato]) -> Vec<Contenedor> {
     let sirve = |c: &Contenedor| match c {
@@ -243,7 +302,7 @@ pub fn contenedores(formatos: &[Formato]) -> Vec<Contenedor> {
                 && (formatos
                     .iter()
                     .any(|f| c.admite(f) && f.suena_en(SONIDO_WEBM))
-                    || mejor_audio(formatos, *c).is_some())
+                    || mejor_audio(formatos, *c, None).is_some())
         }
         _ => true,
     };
@@ -255,8 +314,12 @@ pub fn calidades(
     formatos: &[Formato],
     duracion: Option<f64>,
     contenedor: Contenedor,
+    voz: Option<&str>,
 ) -> Vec<Calidad> {
-    let audio = mejor_audio(formatos, contenedor);
+    // Un doblaje que no cabe en el contenedor pedido vale más que otro idioma.
+    let audio = mejor_audio(formatos, contenedor, voz)
+        .or_else(|| mejor_audio(formatos, Contenedor::Mkv, voz))
+        .or_else(|| mejor_audio(formatos, contenedor, None));
     let videos: Vec<&Formato> = formatos
         .iter()
         .filter(|f| f.es_video() && !f.con_drm() && !f.format_id.is_empty())
@@ -289,6 +352,7 @@ pub fn calidades(
                 pistas: None,
                 lado: None,
                 contenedor,
+                voz: None,
             },
         });
     }
@@ -318,13 +382,18 @@ fn mejor_video<'a>(
 
 const SONIDO_WEBM: &[&str] = &["opus", "vorbis"];
 
-/// El idioma original manda; después, estéreo y, en MP4, AAC.
-fn mejor_audio(formatos: &[Formato], contenedor: Contenedor) -> Option<&Formato> {
+/// Sin elegir voz, el idioma original manda; después, estéreo y, en MP4, AAC.
+fn mejor_audio<'a>(
+    formatos: &'a [Formato],
+    contenedor: Contenedor,
+    voz: Option<&str>,
+) -> Option<&'a Formato> {
     formatos
         .iter()
         .enumerate()
         .filter(|(_, f)| f.es_audio() && !f.con_drm() && !f.format_id.is_empty())
         .filter(|(_, f)| contenedor != Contenedor::Webm || f.suena_en(SONIDO_WEBM))
+        .filter(|(_, f)| voz.is_none() || f.language.as_deref() == voz)
         .max_by_key(|(i, f)| {
             (
                 f.language_preference.unwrap_or(-1.0) as i64,
@@ -336,6 +405,21 @@ fn mejor_audio(formatos: &[Formato], contenedor: Contenedor) -> Option<&Formato>
             )
         })
         .map(|(_, f)| f)
+}
+
+/// Cómo pedir una pista de audio. Con varios idiomas, yt-dlp los numera
+/// (`140-3`) y el número puede cambiar en la próxima consulta: se pide el idioma.
+fn pista(audio: &Formato) -> String {
+    let numerada = audio
+        .format_id
+        .rsplit_once('-')
+        .filter(|(id, n)| es_codigo(id) && n.parse::<u32>().is_ok());
+    match (numerada, &audio.language) {
+        (Some((id, _)), Some(voz)) if es_codigo(voz) => {
+            format!("ba[format_id^={id}][language={voz}]")
+        }
+        _ => audio.format_id.clone(),
+    }
 }
 
 fn calidad(
@@ -353,7 +437,7 @@ fn calidad(
     let bytes_video = video.bytes(duracion);
     let (pistas, bytes) = match audio {
         Some(a) => (
-            format!("{}+{}", video.format_id, a.format_id),
+            format!("{}+{}", video.format_id, pista(a)),
             bytes_video.map(|v| v + a.bytes(duracion).unwrap_or(0)),
         ),
         None => (video.format_id.clone(), bytes_video),
@@ -366,6 +450,7 @@ fn calidad(
             pistas: Some(pistas),
             lado: video.lado(),
             contenedor,
+            voz: None,
         },
     }
 }
@@ -375,6 +460,7 @@ pub fn calidades_audio(
     formatos: &[Formato],
     duracion: Option<f64>,
     sonido: Sonido,
+    voz: Option<&str>,
 ) -> Vec<Calidad> {
     let con_kbps = |kbps: u32| duracion.map(|d| (d * f64::from(kbps) * 1000.0 / 8.0) as u64);
     let calidad = |nombre: String, kbps, bytes| Calidad {
@@ -385,12 +471,17 @@ pub fn calidades_audio(
             kbps,
             sonido,
             caratula: false,
+            voz: None,
         },
     };
     let original = |codec: &str| {
         formatos
             .iter()
-            .rfind(|f| f.es_audio() && f.suena_en(&[codec]))
+            .rfind(|f| {
+                f.es_audio()
+                    && f.suena_en(&[codec])
+                    && (voz.is_none() || f.language.as_deref() == voz)
+            })
             .and_then(|f| f.bytes(duracion))
             .or(con_kbps(KBPS_AL_CONVERTIR))
     };
@@ -420,6 +511,7 @@ pub fn calidades_lista(contenedor: Contenedor) -> Vec<Calidad> {
                 pistas: None,
                 lado: Some(altura),
                 contenedor,
+                voz: None,
             },
         })
         .collect()
@@ -456,6 +548,18 @@ impl Pedido {
         self
     }
 
+    /// Idioma en que se escuchará; sin él, el original.
+    pub fn con_voz(mut self, nueva: Option<String>) -> Self {
+        let (Self::Video { voz, .. } | Self::Audio { voz, .. }) = &mut self;
+        *voz = nueva;
+        self
+    }
+
+    pub fn voz(&self) -> Option<&str> {
+        let (Self::Video { voz, .. } | Self::Audio { voz, .. }) = self;
+        voz.as_deref()
+    }
+
     /// Cuántos archivos bajará yt-dlp antes de unirlos.
     pub fn partes(&self) -> usize {
         match self {
@@ -472,10 +576,11 @@ impl Pedido {
                 kbps,
                 sonido,
                 caratula,
+                voz,
             } => {
                 let mut args = vec![
                     "--format".to_owned(),
-                    sonido.seleccion().into(),
+                    sonido.seleccion(voz.as_deref()),
                     "--extract-audio".into(),
                     "--audio-format".into(),
                     sonido.extension().into(),
@@ -492,17 +597,21 @@ impl Pedido {
                 pistas,
                 lado,
                 contenedor,
+                voz,
             } => {
-                let parecido = match contenedor {
+                let mut parecido: String = filtros_de_voz(voz.as_deref())
+                    .map(|v| format!("bv*+ba{v}/"))
+                    .collect();
+                parecido.push_str(match contenedor {
                     Contenedor::Webm => {
                         "bv*[vcodec~='^(vp|av01)']+ba[acodec~='^(opus|vorbis)']/bv*+ba/b"
                     }
                     _ => "bv*+ba/b",
-                };
+                });
                 // Si las pistas exactas ya no existen, se busca lo más parecido.
                 let formato = match pistas {
                     Some(p) => format!("{p}/{parecido}"),
-                    None => parecido.into(),
+                    None => parecido,
                 };
                 let mut orden = vec![format!("res:{}", lado.unwrap_or(ALTURA_MAXIMA))];
                 orden.push("hdr:SDR".into());
@@ -593,7 +702,7 @@ mod pruebas {
             video("401", 3840, 2160, "av01", 300.0),
             video("571", 7680, 4320, "av01", 900.0),
         ];
-        let c = calidades(&formatos, Some(60.0), Contenedor::Mp4);
+        let c = calidades(&formatos, Some(60.0), Contenedor::Mp4, None);
         let nombres: Vec<_> = c.iter().map(|c| c.nombre.as_str()).collect();
         assert_eq!(nombres, ["4K (2160p)", "1080p"]);
         assert_eq!(pistas(&c[0]), "401+140");
@@ -609,7 +718,7 @@ mod pruebas {
             video("137", 1920, 1080, "avc1", 1.0),
         ];
         assert_eq!(
-            pistas(&calidades(&formatos, None, Contenedor::Mp4)[0]),
+            pistas(&calidades(&formatos, None, Contenedor::Mp4, None)[0]),
             "137+251-original"
         );
     }
@@ -620,7 +729,7 @@ mod pruebas {
             video("vertical", 720, 1280, "avc1", 1.0),
             video("cine", 1920, 804, "avc1", 1.0),
         ];
-        let c = calidades(&formatos, None, Contenedor::Mp4);
+        let c = calidades(&formatos, None, Contenedor::Mp4, None);
         assert_eq!((c[0].altura, pistas(&c[0])), (1080, "cine"));
         assert_eq!((c[1].altura, pistas(&c[1])), (720, "vertical"));
         assert!(
@@ -636,7 +745,7 @@ mod pruebas {
         hdr.dynamic_range = Some("HDR10".into());
         let formatos = [video("sdr", 3840, 2160, "vp9", 1.0), hdr];
         assert_eq!(
-            pistas(&calidades(&formatos, None, Contenedor::Mp4)[0]),
+            pistas(&calidades(&formatos, None, Contenedor::Mp4, None)[0]),
             "sdr"
         );
     }
@@ -650,6 +759,7 @@ mod pruebas {
             }],
             None,
             Contenedor::Mp4,
+            None,
         );
         assert_eq!(c.len(), 1);
         assert_eq!(c[0].pedido.partes(), 1);
@@ -667,7 +777,7 @@ mod pruebas {
             video("22", 1280, 720, "avc1", 50.0),
         ];
         let de = |c| {
-            let lista = calidades(&formatos, None, c);
+            let lista = calidades(&formatos, None, c, None);
             lista
                 .iter()
                 .map(|q| pistas(q).to_owned())
@@ -689,12 +799,12 @@ mod pruebas {
         let mut aac = audio("140", "m4a", 1.0);
         aac.acodec = Some("mp4a.40.2".into());
         aac.filesize = Some(77.0);
-        let c = calidades_audio(&[aac], Some(8.0), Sonido::M4a);
+        let c = calidades_audio(&[aac], Some(8.0), Sonido::M4a, None);
         assert_eq!((c.len(), c[0].bytes), (1, Some(77)));
-        assert_eq!(calidades_audio(&[], None, Sonido::Mp3).len(), 3);
+        assert_eq!(calidades_audio(&[], None, Sonido::Mp3, None).len(), 3);
 
         let con = |s| {
-            calidades_audio(&[], None, s)[0]
+            calidades_audio(&[], None, s, None)[0]
                 .pedido
                 .clone()
                 .con_caratula(true)
@@ -716,8 +826,55 @@ mod pruebas {
     fn no_agrega_audio_si_ya_lo_trae() {
         let mut completo = video("18", 640, 360, "avc1", 5.0);
         completo.acodec = Some("mp4a".into());
-        let c = calidades(&[audio("140", "m4a", 1.0), completo], None, Contenedor::Mp4);
+        let c = calidades(
+            &[audio("140", "m4a", 1.0), completo],
+            None,
+            Contenedor::Mp4,
+            None,
+        );
         assert_eq!(pistas(&c[0]), "18");
         assert_eq!(c[0].bytes, Some(5));
+    }
+
+    #[test]
+    fn el_audio_se_pide_por_idioma_y_no_por_numero() {
+        let voz = |id: &str, idioma: &str, preferencia| Formato {
+            language: Some(idioma.into()),
+            ..audio(id, "m4a", preferencia)
+        };
+        let formatos = [
+            voz("140-0", "fr", -1.0),
+            voz("140-1", "es-US", -1.0),
+            voz("140-2", "en-US", 10.0),
+            voz("140-3", "pt", -1.0),
+            voz("139-3", "pt", -1.0),
+            video("137", 1920, 1080, "avc1", 1.0),
+        ];
+        let v = voces(&formatos);
+        assert_eq!((v.habitual.as_str(), v.es_original), ("en-US", true));
+        assert_eq!(v.otras, ["es-US", "fr", "pt"]);
+        let de = |voz| pistas(&calidades(&formatos, None, Contenedor::Mp4, voz)[0]).to_owned();
+        assert_eq!(de(None), "137+ba[format_id^=140][language=en-US]");
+        assert_eq!(de(Some("es-US")), "137+ba[format_id^=140][language=es-US]");
+        assert_eq!(voces(&formatos[2..3]).otras.len(), 0);
+    }
+
+    #[test]
+    fn si_falta_la_voz_se_usa_la_original() {
+        let formato = |p: Pedido| p.con_voz(Some("es".into())).argumentos()[1].clone();
+        let musica = calidades_audio(&[], None, Sonido::M4a, None).remove(0);
+        assert_eq!(
+            formato(musica.pedido),
+            "ba[acodec^=mp4a][language=es]/ba[language=es]/ba[acodec^=mp4a][language^=es]\
+             /ba[language^=es]/ba[acodec^=mp4a]/ba/b"
+        );
+        let video = calidades_lista(Contenedor::Mp4).remove(0);
+        assert_eq!(
+            formato(video.pedido.clone()),
+            "bv*+ba[language=es]/bv*+ba[language^=es]/bv*+ba/b"
+        );
+        // Un código raro no llega al filtro de yt-dlp.
+        let raro = video.pedido.con_voz(Some("es]/b[x".into()));
+        assert_eq!(raro.argumentos()[1], "bv*+ba/b");
     }
 }

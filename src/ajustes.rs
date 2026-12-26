@@ -103,12 +103,13 @@ mod pruebas {
                 pistas: None,
                 lado: None,
                 contenedor: Contenedor::Mp4,
+                voz: None,
             },
         };
         let a = Ajustes::default();
         assert_eq!(a.elegir(&[video(2160), video(1080), video(720)]), 1);
         assert_eq!(a.elegir(&[video(2160), video(720)]), 1);
         assert_eq!(a.elegir(&[video(2160), video(1440)]), 1);
-        assert_eq!(a.elegir(&calidades_audio(&[], None, Sonido::Mp3)), 1);
+        assert_eq!(a.elegir(&calidades_audio(&[], None, Sonido::Mp3, None)), 1);
     }
 }

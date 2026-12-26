@@ -347,10 +347,15 @@ fn fila_de_cola(t: &cola::Trabajo, hora: &str) -> Trabajo {
     } else {
         t.vista.detalle.leer()
     };
+    let mut calidad = t.tarea.calidad.clone();
+    if let Some(voz) = t.tarea.pedido.voz() {
+        calidad.push_str(" · audio: ");
+        calidad.push_str(&subtitulos::nombre(voz, None));
+    }
     Trabajo {
         id: t.tarea.id.as_str().into(),
         titulo: sin_adornos(&t.tarea.titulo).into(),
-        calidad: t.tarea.calidad.as_str().into(),
+        calidad: calidad.into(),
         detalle: detalle.into(),
         tecnico: t.vista.tecnico.leer().into(),
         avance: t.vista.avance,

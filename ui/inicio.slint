@@ -1,4 +1,4 @@
-import { ScrollView, ListView, CheckBox } from "std-widgets.slint";
+import { ScrollView, ListView, CheckBox, ComboBox } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Nota, Pulsable, BarraAvance } from "componentes.slint";
 import { CampoEnlace } from "enlace.slint";
@@ -126,7 +126,7 @@ component Perfiles inherits VerticalLayout {
 component Opciones inherits VerticalLayout {
     // Cualquier cambio puede hacer que coincida otro perfil, o ninguno.
     property <string> huella: (Estado.musica ? "m" : "v") + Estado.contenedor + "|" + Estado.sonido + "|" + Estado.video-elegido
-        + "|" + Estado.audio-elegido + "|" + Estado.idioma + (Estado.caratula ? "c" : "") + (Estado.srt-aparte ? "s" : "") + (Estado.recortar ? "r" : "");
+        + "|" + Estado.audio-elegido + "|" + Estado.idioma + "|" + Estado.voz + (Estado.caratula ? "c" : "") + (Estado.srt-aparte ? "s" : "") + (Estado.recortar ? "r" : "");
     changed huella => { Estado.revisar-perfil(); }
 
     spacing: 12px;
@@ -154,6 +154,28 @@ component Opciones inherits VerticalLayout {
     if Estado.musica: Rejilla {
         opciones: Estado.audios;
         elegida <=> Estado.audio-elegido;
+    }
+    if Estado.voces.length > 0: HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Rotulo { text: @tr("Idioma del audio"); }
+            if Estado.busqueda == Busqueda.coleccion && Estado.voz > 0: Nota {
+                text: @tr("Los que no lo tengan, en el original.");
+                overflow: elide;
+            }
+        }
+        ComboBox {
+            width: 240px;
+            accessible-label: @tr("Idioma del audio");
+            model: Estado.voces;
+            current-index: Estado.voz;
+            selected => {
+                Estado.voz = self.current-index;
+                Estado.cambiar-formato();
+            }
+        }
     }
     HorizontalLayout {
         spacing: 10px;

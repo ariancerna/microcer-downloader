@@ -528,3 +528,9 @@ msgstr "The Windows player only shows them inside an MKV. Choose that file type 
 
 msgid "Actívalos con el botón de subtítulos del reproductor."
 msgstr "Turn them on with the subtitles button of the player."
+
+msgid "Idioma del audio"
+msgstr "Audio language"
+
+msgid "Los que no lo tengan, en el original."
+msgstr "Those without it, in the original."

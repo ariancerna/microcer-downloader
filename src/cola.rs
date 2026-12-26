@@ -372,6 +372,7 @@ mod pruebas {
                 kbps: 192,
                 sonido: Default::default(),
                 caratula: false,
+                voz: None,
             },
             bytes: None,
             destino: PathBuf::new(),

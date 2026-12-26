@@ -25,6 +25,8 @@ pub struct Perfil {
     /// Sin carpeta propia se usa la de Ajustes.
     pub carpeta: Option<PathBuf>,
     pub subtitulos: Option<Eleccion>,
+    /// Idioma del audio; sin él, el original.
+    pub voz: Option<String>,
 }
 
 /// Los que trae la app, hasta que el usuario guarda o borra alguno.

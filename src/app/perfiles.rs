@@ -14,6 +14,7 @@ struct Puesto {
     caratula: Option<bool>,
     idioma: i32,
     aparte: Option<bool>,
+    voz: i32,
     carpeta: PathBuf,
 }
 
@@ -49,7 +50,8 @@ impl App {
             kbps: p.kbps,
             ..self.ajustes().clone()
         };
-        let [videos, audios] = self.calidades_de(self.admitido(p.contenedor), p.sonido);
+        let [videos, audios] = self.calidades_de(self.admitido(p.contenedor), p.sonido, None);
+        let voz = p.voz.as_deref().map_or(0, |v| self.lugar_de_voz(v));
         if p.musica {
             let tipo = Sonido::TODOS.iter().position(|s| *s == p.sonido);
             return Puesto {
@@ -59,6 +61,7 @@ impl App {
                 caratula: p.sonido.admite_caratula().then_some(p.caratula),
                 idioma: 0,
                 aparte: None,
+                voz,
                 carpeta,
             };
         }
@@ -76,6 +79,7 @@ impl App {
                 .as_ref()
                 .filter(|_| idioma > 0)
                 .map(|s| s.aparte),
+            voz,
             carpeta,
         }
         .sin_subtitulos_si(e.get_recortar() && e.get_admite_recorte())
@@ -99,6 +103,7 @@ impl App {
             caratula: (musica && sonido.admite_caratula()).then(|| e.get_caratula()),
             idioma: if musica { 0 } else { e.get_idioma() },
             aparte: (!musica && e.get_idioma() > 0).then(|| e.get_srt_aparte()),
+            voz: e.get_voz(),
             carpeta: self.destino(),
         }
         .sin_subtitulos_si(e.get_recortar() && e.get_admite_recorte())
@@ -122,6 +127,7 @@ impl App {
             e.set_contenedor(puesto.tipo);
             e.set_idioma(puesto.idioma);
         }
+        e.set_voz(puesto.voz);
         // La lista de calidades depende del tipo de archivo: primero va ella.
         self.mostrar_formatos(&e, false);
         if puesto.musica {
@@ -179,6 +185,7 @@ impl App {
             caratula: e.get_caratula(),
             carpeta: Some(self.destino()).filter(|c| *c != habitual.carpeta),
             subtitulos,
+            voz: self.voz_elegida(&e),
         };
         match &calidad.pedido {
             Pedido::Video { .. } if calidad.altura > 0 => perfil.altura = calidad.altura,
@@ -224,6 +231,26 @@ impl App {
                 .iter()
                 .position(|i| *i == eleccion.idioma),
         };
+        lugar.map_or(0, |i| i as i32 + 1)
+    }
+
+    /// Lugar de un idioma en el menú del audio, donde el primero es el habitual.
+    fn lugar_de_voz(&self, voz: &str) -> i32 {
+        let base = subtitulos::base;
+        let otras: Vec<String> = match &self.busqueda().video {
+            Some(v)
+                if base(&v.voces.habitual) == base(voz)
+                    && !v.voces.otras.iter().any(|o| o == voz) =>
+            {
+                return 0;
+            }
+            Some(v) => v.voces.otras.clone(),
+            None => subtitulos::para_listas().map(str::to_owned).to_vec(),
+        };
+        let lugar = otras
+            .iter()
+            .position(|o| o == voz)
+            .or_else(|| otras.iter().position(|o| base(o) == base(voz)));
         lugar.map_or(0, |i| i as i32 + 1)
     }
 }

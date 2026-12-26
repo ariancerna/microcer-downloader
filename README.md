@@ -26,7 +26,8 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 - Paste a link to see its thumbnail, title, duration and approximate size
 - Video as MP4, MKV or WebM, up to 4K
 - Music as MP3, M4A, Opus, WAV or FLAC, with cover art
-- Subtitles inside the video or as a separate `.srt` file
+- Subtitles as a separate `.srt` file or inside the video
+- Choose the audio language when the video is dubbed
 - Download only part of a video or song
 - Download whole playlists or only the videos you pick, each playlist in its own folder
 - Several links at once: paste them together, open a `.txt` file or drop it on the window

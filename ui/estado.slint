@@ -112,6 +112,9 @@ export global Estado {
     in property <[string]> idiomas;
     in-out property <int> idioma;
     // Es lo que se ve en cualquier reproductor, también en el de Windows
+    // Idiomas del audio; vacía si el video solo tiene uno. El primero es el original
+    in property <[string]> voces;
+    in-out property <int> voz;
     in-out property <bool> srt-aparte: true;
     in-out property <bool> recortar;
     in-out property <string> desde;
