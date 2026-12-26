@@ -1,0 +1,6 @@
+Several links, profiles and English.
+
+- Download several links at once: paste them together, open a .txt file or drop it on the window.
+- Profiles: save the format, quality, folder and subtitles, and apply them with one click.
+- The app is now also in English. Change the language in the settings, without restarting.
+- The fields to download only a part no longer overflow their card.
