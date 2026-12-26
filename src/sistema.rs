@@ -6,12 +6,17 @@ use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::ptr::null;
+use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::CreateMutexW;
-use windows_sys::Win32::UI::Shell::ShellExecuteW;
+use windows_sys::Win32::UI::Shell::{
+    NIF_ICON, NIF_INFO, NIF_TIP, NIIF_LARGE_ICON, NIIF_RESPECT_QUIET_TIME, NIIF_USER, NIM_ADD,
+    NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW, ShellExecuteW,
+};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
+    FindWindowW, LoadIconW, SW_RESTORE, SW_SHOWNORMAL, SetForegroundWindow, ShowWindow,
 };
 
 use crate::errores::{Causa, ErrorApp, Resultado};
@@ -60,6 +65,39 @@ pub fn portapapeles() -> Option<String> {
         return Some(texto);
     }
     arboard::Clipboard::new().ok()?.get_text().ok()
+}
+
+/// Muestra una notificación de Windows. Espera a que se vea antes de volver.
+///
+/// `ventana` es el identificador nativo de la ventana de la app.
+pub fn notificar(ventana: isize, titulo: &str, texto: &str) {
+    fn copiar(destino: &mut [u16], texto: &str) {
+        let maximo = destino.len() - 1;
+        for (d, u) in destino[..maximo].iter_mut().zip(texto.encode_utf16()) {
+            *d = u;
+        }
+    }
+    let mut datos = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: ventana as _,
+        uID: 1,
+        uFlags: NIF_ICON | NIF_TIP | NIF_INFO,
+        dwInfoFlags: NIIF_USER | NIIF_LARGE_ICON | NIIF_RESPECT_QUIET_TIME,
+        ..Default::default()
+    };
+    copiar(&mut datos.szTip, "Microcer Downloader");
+    copiar(&mut datos.szInfoTitle, titulo);
+    copiar(&mut datos.szInfo, texto);
+    // SAFETY: `datos` está completo y vive durante las dos llamadas. El icono 1
+    // es el del propio ejecutable y no hay que liberarlo.
+    unsafe {
+        datos.hIcon = LoadIconW(GetModuleHandleW(null()), 1 as _);
+        if Shell_NotifyIconW(NIM_ADD, &datos) != 0 {
+            // Quitar antes el icono haría desaparecer la notificación.
+            std::thread::sleep(Duration::from_secs(10));
+            Shell_NotifyIconW(NIM_DELETE, &datos);
+        }
+    }
 }
 
 /// Abre un archivo con su programa predeterminado.

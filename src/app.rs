@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 
@@ -43,8 +44,19 @@ pub struct App {
     historial: Mutex<Historial>,
     cola: Mutex<Cola>,
     busqueda: Mutex<Hallazgo>,
+    /// La ventana es la que el usuario está usando.
+    en_uso: AtomicBool,
     /// Último enlace copiado que se ofreció, para no insistir con él.
     ofrecido: Mutex<String>,
+    tanda: Mutex<Tanda>,
+}
+
+/// Descargas terminadas desde la última vez que la cola quedó vacía.
+#[derive(Default)]
+struct Tanda {
+    completas: usize,
+    fallidas: usize,
+    ultima: String,
 }
 
 /// Las descargas usan las cookies que estén elegidas en cada momento.
@@ -88,7 +100,9 @@ pub fn iniciar(ventana: &Ventana) {
         historial: Mutex::new(Historial::abrir(&datos)),
         cola: Mutex::new(Cola::abrir(&datos)),
         busqueda: Mutex::default(),
+        en_uso: AtomicBool::new(false),
         ofrecido: Mutex::default(),
+        tanda: Mutex::default(),
         datos,
     });
     cookies::limpiar_copias();
@@ -176,8 +190,11 @@ impl App {
     fn vigilar_ventana(self: &Arc<Self>, ventana: &Ventana) {
         let app = self.clone();
         ventana.window().on_winit_window_event(move |_, evento| {
-            if let winit::event::WindowEvent::Focused(true) = evento {
-                app.ofrecer_enlace();
+            if let winit::event::WindowEvent::Focused(si) = evento {
+                app.en_uso.store(*si, Ordering::Relaxed);
+                if *si {
+                    app.ofrecer_enlace();
+                }
             }
             EventResult::Propagate
         });
@@ -207,6 +224,39 @@ impl App {
                 }
             });
         });
+    }
+
+    /// Anota el final de una descarga y avisa cuando no queda ninguna.
+    fn anotar_final(self: &Arc<Self>, titulo: &str, completa: bool) {
+        let mut tanda = self.tanda.lock().unwrap();
+        if completa {
+            tanda.completas += 1;
+        } else {
+            tanda.fallidas += 1;
+        }
+        titulo.clone_into(&mut tanda.ultima);
+        if self.quedan() > 0 {
+            return;
+        }
+        let tanda = std::mem::take(&mut *tanda);
+        if self.en_uso.load(Ordering::Relaxed) || !self.ajustes().avisar_al_terminar {
+            return;
+        }
+        let (titulo, texto) = tanda.mensaje();
+        self.pintar(move |_, v| {
+            use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            let manija = v.window().window_handle();
+            if let Ok(RawWindowHandle::Win32(w)) = manija.window_handle().map(|m| m.as_raw()) {
+                let ventana = w.hwnd.get();
+                thread::spawn(move || sistema::notificar(ventana, &titulo, &texto));
+            }
+        });
+    }
+
+    /// Descargas activas o esperando su turno.
+    fn quedan(&self) -> usize {
+        let c = self.cola();
+        c.cuantos(cola::Estado::Activa) + c.cuantos(cola::Estado::EnEspera)
     }
 
     // ---- Componentes ----
@@ -870,6 +920,7 @@ impl App {
 
     fn terminar(self: &Arc<Self>, tarea: Tarea, resultado: Resultado<Final>) {
         let id = tarea.id.clone();
+        let titulo = tarea.titulo.clone();
         match resultado {
             Ok(Final::Completa {
                 archivo,
@@ -906,16 +957,17 @@ impl App {
                     c.terminar(&id, cola::Estado::Completa, Some(archivo.clone()));
                 });
                 // Con varias en cola, la carpeta se abre una sola vez, al final.
-                let quedan = {
-                    let c = self.cola();
-                    c.cuantos(cola::Estado::Activa) + c.cuantos(cola::Estado::EnEspera)
-                };
-                if quedan == 0 && self.ajustes().abrir_carpeta {
+                self.anotar_final(&titulo, true);
+                if self.quedan() == 0 && self.ajustes().abrir_carpeta {
                     let _ = sistema::abrir_carpeta(&archivo);
                 }
             }
             Ok(Final::Cancelada) => {
                 self.cambiar_cola(|c| c.terminar(&id, cola::Estado::Detenida, None));
+                // Quien acaba de detenerla está mirando la app: no hace falta avisar.
+                if self.quedan() == 0 {
+                    *self.tanda.lock().unwrap() = Tanda::default();
+                }
             }
             Err(error) => {
                 self.cambiar_cola(|c| {
@@ -929,6 +981,7 @@ impl App {
                         c.pausar_sitio(&tarea.url, "el sitio pidió esperar. Reanúdala más tarde.");
                     }
                 });
+                self.anotar_final(&titulo, false);
             }
         }
     }
@@ -1046,6 +1099,7 @@ impl App {
         e.set_simultaneas(a.simultaneas as i32);
         e.set_limite(a.limite as i32);
         e.set_ofrece_enlaces(a.ofrecer_enlaces);
+        e.set_avisa_al_terminar(a.avisar_al_terminar);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
         let (cookies, archivo) = match &a.cookies {
@@ -1073,6 +1127,7 @@ impl App {
             a.simultaneas = e.get_simultaneas().clamp(1, 4) as usize;
             a.limite = e.get_limite().max(0) as u32;
             a.ofrecer_enlaces = e.get_ofrece_enlaces();
+            a.avisar_al_terminar = e.get_avisa_al_terminar();
             a.abrir_carpeta = e.get_abre_carpeta();
             a.actualizar_ytdlp = e.get_actualiza_solo();
         });
@@ -1136,6 +1191,23 @@ impl App {
                 app.pintar(|app, v| app.mostrar_ajustes(v));
             }
         });
+    }
+}
+
+impl Tanda {
+    fn mensaje(&self) -> (String, String) {
+        let titulo = match (self.completas, self.fallidas) {
+            (1, 0) => "Descarga terminada".to_owned(),
+            (0, 1) => "No se pudo descargar".to_owned(),
+            (n, 0) => format!("{n} descargas terminadas"),
+            (n, f) => {
+                return (
+                    "La cola terminó".to_owned(),
+                    format!("Terminadas: {n}. Con problemas: {f}."),
+                );
+            }
+        };
+        (titulo, self.ultima.clone())
     }
 }
 

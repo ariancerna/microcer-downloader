@@ -163,6 +163,15 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
+                nombre: "Avisar al terminar";
+                ayuda: "Con una notificación de Windows, si estás usando otra ventana.";
+                Switch {
+                    accessible-label: "Avisar al terminar";
+                    checked <=> Estado.avisa-al-terminar;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
+            Fila {
                 nombre: "Abrir la carpeta al terminar";
                 Switch {
                     accessible-label: "Abrir la carpeta al terminar";

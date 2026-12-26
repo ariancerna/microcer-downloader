@@ -23,6 +23,7 @@ pub struct Ajustes {
     pub limite: u32,
     /// Ofrecer el enlace de video que se haya copiado al volver a la app.
     pub ofrecer_enlaces: bool,
+    pub avisar_al_terminar: bool,
     pub abrir_carpeta: bool,
     pub actualizar_ytdlp: bool,
     pub cookies: Cookies,
@@ -41,6 +42,7 @@ impl Default for Ajustes {
             simultaneas: 2,
             limite: 0,
             ofrecer_enlaces: true,
+            avisar_al_terminar: true,
             abrir_carpeta: false,
             actualizar_ytdlp: true,
             cookies: Cookies::Ninguna,
