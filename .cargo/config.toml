@@ -1,0 +1,4 @@
+# Incluye el entorno de Visual C++ en el ejecutable: un Windows recién
+# instalado no siempre lo tiene, y sin él la app no abriría.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
