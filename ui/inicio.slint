@@ -21,6 +21,7 @@ component Alternativa inherits Pulsable {
     border-width: root.elegida || root.enfocada ? 2px : 1px;
     border-color: root.elegida ? Tema.marca-trazo : root.enfocada ? Tema.marca-viva : Tema.borde;
     background: root.elegida ? Tema.marca-clara : root.encima ? Tema.relieve : Tema.superficie;
+    opacity: root.activo ? 1 : 0.5;
 
     VerticalLayout {
         padding-left: 14px;
@@ -142,13 +143,15 @@ component Opciones inherits VerticalLayout {
         spacing: 10px;
         Alternativa {
             nombre: @tr("Video");
-            pie: @tr("Archivo {}", Estado.contenedores[Estado.contenedor]);
+            activo: !Estado.sin-imagen;
+            pie: Estado.sin-imagen ? @tr("Este enlace solo tiene audio") : @tr("Archivo {}", Estado.contenedores[Estado.contenedor]);
             elegida: !Estado.musica;
             pulsado => { Estado.musica = false; }
         }
         Alternativa {
             nombre: @tr("Solo música");
-            pie: @tr("Archivo {}", Estado.sonidos[Estado.sonido]);
+            activo: !Estado.sin-sonido;
+            pie: Estado.sin-sonido ? @tr("Este video no tiene sonido") : @tr("Archivo {}", Estado.sonidos[Estado.sonido]);
             elegida: Estado.musica;
             pulsado => { Estado.musica = true; }
         }

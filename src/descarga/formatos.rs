@@ -87,6 +87,8 @@ const ALTURA_MAXIMA: u32 = 2160;
 /// Hasta aquí se prefiere H.264, que abre cualquier reproductor.
 const ALTURA_COMPATIBLE: u32 = 1080;
 pub const KBPS: [u32; 3] = [320, 192, 128];
+/// En TikTok, la pista `audio` es la canción del clip y no lo que se oye en él.
+const SIN_CANCION: &str = "[format_id!=audio]";
 /// Para cuando el sitio no tiene el sonido original en el formato pedido.
 const KBPS_AL_CONVERTIR: u32 = 192;
 
@@ -164,9 +166,12 @@ impl Sonido {
             _ => "",
         };
         let mut opciones: Vec<String> = filtros_de_voz(voz)
-            .flat_map(|v| [format!("ba{codec}{v}"), format!("ba{v}")])
+            .flat_map(|v| [format!("{codec}{v}"), v])
+            .chain([codec.to_owned(), String::new()])
+            .map(|filtros| format!("ba{SIN_CANCION}{filtros}"))
             .collect();
-        opciones.extend([format!("ba{codec}"), "ba".into(), "b".into()]);
+        // Primero el sonido del propio video; la canción, solo si no hay nada más.
+        opciones.extend(["b".into(), "ba".into()]);
         opciones.dedup();
         opciones.join("/")
     }
@@ -292,6 +297,16 @@ pub fn voces(formatos: &[Formato]) -> Voces {
         es_original: audio.language_preference.is_some_and(|p| p > 0.0),
         otras,
     }
+}
+
+/// Solo música, como en SoundCloud.
+pub fn sin_imagen(formatos: &[Formato]) -> bool {
+    !formatos.is_empty() && !formatos.iter().any(Formato::es_video)
+}
+
+/// El sitio asegura que ninguna pista suena. Si no lo dice, no se da por hecho.
+pub fn sin_sonido(formatos: &[Formato]) -> bool {
+    !formatos.is_empty() && !formatos.iter().any(|f| Formato::tiene(&f.acodec))
 }
 
 /// Tipos de archivo que se pueden crear sin reconvertir el video.
@@ -766,6 +781,21 @@ mod pruebas {
     }
 
     #[test]
+    fn reconoce_lo_que_no_tiene_imagen_o_sonido() {
+        let (imagen, musica) = (video("1", 640, 640, "avc1", 1.0), audio("2", "m4a", 1.0));
+        let sin_decir = Formato {
+            format_id: "0".into(),
+            ..Default::default()
+        };
+        let de = |f: &[Formato]| (sin_imagen(f), sin_sonido(f));
+        assert_eq!(de(&[imagen.clone(), musica.clone()]), (false, false));
+        assert_eq!(de(&[musica]), (true, false));
+        assert_eq!(de(std::slice::from_ref(&imagen)), (false, true));
+        assert_eq!(de(&[imagen, sin_decir]), (false, false));
+        assert_eq!(de(&[]), (false, false));
+    }
+
+    #[test]
     fn cada_contenedor_elige_sus_pistas() {
         let mut opus = audio("251", "webm", 10.0);
         opus.acodec = Some("opus".into());
@@ -865,8 +895,9 @@ mod pruebas {
         let musica = calidades_audio(&[], None, Sonido::M4a, None).remove(0);
         assert_eq!(
             formato(musica.pedido),
-            "ba[acodec^=mp4a][language=es]/ba[language=es]/ba[acodec^=mp4a][language^=es]\
-             /ba[language^=es]/ba[acodec^=mp4a]/ba/b"
+            "ba[format_id!=audio][acodec^=mp4a][language=es]/ba[format_id!=audio][language=es]\
+             /ba[format_id!=audio][acodec^=mp4a][language^=es]/ba[format_id!=audio][language^=es]\
+             /ba[format_id!=audio][acodec^=mp4a]/ba[format_id!=audio]/b/ba"
         );
         let video = calidades_lista(Contenedor::Mp4).remove(0);
         assert_eq!(

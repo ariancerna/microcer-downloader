@@ -34,6 +34,7 @@ pub enum Causa {
     CarpetaNoExiste,
     ArchivoNoExiste,
     Conversion,
+    SinSonido,
     DescargaDanada,
     HerramientaFalla,
     Desconocida,
@@ -288,6 +289,13 @@ impl Causa {
                     "Try again or choose another quality."
                 ),
             ),
+            Self::SinSonido => (
+                tr!("El video no tiene sonido", "The video has no sound"),
+                tr!(
+                    "Se publicó así, y no hay música que guardar. Descárgalo como video.",
+                    "It was posted that way, so there is no music to save. Download it as a video."
+                ),
+            ),
             Self::DescargaDanada => (
                 tr!("Un componente llegó dañado", "A component arrived damaged"),
                 tr!(
@@ -493,6 +501,8 @@ const PISTAS: &[(Causa, &[&str])] = &[
             "account associated with this video",
             "http error 404",
             "http error 410",
+            // Así responde TikTok por un video que no muestra a cualquiera.
+            "blocked from accessing this post",
         ],
     ),
     (Causa::EnlaceNoValido, &["is not a valid url"]),
@@ -512,6 +522,7 @@ const PISTAS: &[(Causa, &[&str])] = &[
         Causa::EnlaceCaducado,
         &["http error 403", "fragment not found"],
     ),
+    (Causa::SinSonido, &["unable to obtain file audio codec"]),
     (
         Causa::Conversion,
         &[
@@ -607,6 +618,14 @@ mod pruebas {
             (
                 "ERROR: Unsupported URL: https://example.com/",
                 Causa::SitioNoCompatible,
+            ),
+            (
+                "ERROR: Postprocessing: WARNING: unable to obtain file audio codec with ffprobe",
+                Causa::SinSonido,
+            ),
+            (
+                "ERROR: [TikTok] 1: Your IP address is blocked from accessing this post",
+                Causa::NoDisponible,
             ),
             (
                 "ERROR: [Errno 28] No space left on device",

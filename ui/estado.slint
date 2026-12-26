@@ -100,6 +100,9 @@ export global Estado {
 
     // Opciones de descarga
     in-out property <bool> musica;
+    // Lo que el resultado no trae y, por eso, no se puede elegir
+    in property <bool> sin-imagen;
+    in property <bool> sin-sonido;
     in property <[Opcion]> videos;
     in property <[Opcion]> audios;
     in-out property <int> video-elegido;

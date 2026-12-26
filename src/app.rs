@@ -26,6 +26,7 @@ use microcer::cola::{Arranque, Cola};
 use microcer::cookies::{self, Cookies};
 use microcer::descarga::formatos::{
     Calidad, Contenedor, Pedido, Sonido, calidades, calidades_audio, calidades_lista, contenedores,
+    sin_imagen, sin_sonido,
 };
 use microcer::descarga::info::{self, Hallado, Lista, Video};
 use microcer::descarga::recorte::Recorte;

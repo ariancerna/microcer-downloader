@@ -1,0 +1,6 @@
+Correcciones para TikTok, Instagram y sitios de música.
+
+- TikTok: la música se guarda con el sonido del video completo. Antes podía guardarse otra canción, o más corta.
+- Instagram y otros sitios: si una publicación trae varios videos, puedes elegir cuáles descargar.
+- SoundCloud y Bandcamp: ya no se ofrece video, porque solo tienen audio.
+- Si un video se publicó sin sonido, la app lo dice antes de descargarlo.

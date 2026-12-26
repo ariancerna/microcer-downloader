@@ -449,6 +449,7 @@ mod pruebas {
             miniatura: None,
             subtitulos: None,
             recorte: None,
+            parte: None,
         };
         (tarea, None)
     }

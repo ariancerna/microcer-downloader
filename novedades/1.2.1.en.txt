@@ -1,0 +1,6 @@
+Fixes for TikTok, Instagram and music sites.
+
+- TikTok: music is saved with the full sound of the video. Before, it could save a different song, or a shorter one.
+- Instagram and other sites: if a post has several videos, you can choose which ones to download.
+- SoundCloud and Bandcamp: video is no longer offered, because they only have audio.
+- If a video was posted without sound, the app says so before downloading it.
