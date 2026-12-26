@@ -36,7 +36,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 **Reliable**
 
 - Download queue with 1 to 4 simultaneous downloads
-- Schedule the queue to start at a chosen time
+- Schedule a video, a playlist or the whole queue to start at a chosen time
 - Pause, resume and pick up where you left off, even after closing the app
 - Automatic retries with growing delays when the connection drops
 - Clear error messages with a suggested fix and technical details

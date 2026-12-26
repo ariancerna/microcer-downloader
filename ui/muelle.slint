@@ -17,7 +17,8 @@ export component Muelle inherits Rectangle {
             avance: root.unica ? Estado.cola[0].avance : Estado.resumen.avance;
             medida: !root.unica || Estado.cola[0].medida || Estado.cola[0].estado != Descarga.activa;
             estado: root.unica ? Estado.cola[0].estado
-                : Estado.resumen.en-curso > 0 ? Descarga.activa
+                : Estado.resumen.en-curso > Estado.resumen.programadas ? Descarga.activa
+                : Estado.resumen.programadas > 0 ? Descarga.programada
                 : Estado.resumen.por-reanudar > 0 ? Descarga.detenida : Descarga.completa;
         }
         VerticalLayout {

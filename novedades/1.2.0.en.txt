@@ -2,7 +2,7 @@ Download with the window closed, at the time you choose and in the language you 
 
 - Keep running when the window is closed: the X leaves the app next to the clock and the downloads continue. It is off: turn it on in the settings.
 - The icon next to the clock lets you open the app, pause or resume everything, and exit.
-- Schedule: choose in the queue when the downloads should start. The computer must be on and the app open or next to the clock. If the time is missed, it will ask you.
+- Schedule: the button next to Download leaves a video or a playlist for the time you choose, without stopping the rest. In the queue you can schedule everything pending. The computer must be on and the app open or next to the clock. If the time is missed, it will ask you.
 - Audio language: if a video is dubbed, choose the language to download.
 - Subtitles: they are now saved in an .srt file next to the video, which is what the Windows player shows. Inside the video, it only shows them if it is an MKV.
 - Profiles: the examples are now called “To listen” and “To watch”, and you can rename any of them in the settings.

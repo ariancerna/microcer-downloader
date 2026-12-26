@@ -1,4 +1,4 @@
-//! Empezar la cola a una hora elegida.
+//! Empezar descargas a una hora elegida.
 
 use std::time::Duration;
 
@@ -17,7 +17,7 @@ pub(super) fn decir(hora: u32, minuto: u32) -> String {
 
 impl App {
     /// Propone la hora que ya estuviera puesta o la próxima en punto.
-    pub(super) fn elegir_hora(self: &Arc<Self>) {
+    pub(super) fn elegir_hora(self: &Arc<Self>, para: Programa) {
         let puesta = match self.cola().horario() {
             Horario::Espera(inicio) => chrono::DateTime::from_timestamp(inicio, 0),
             _ => None,
@@ -33,13 +33,21 @@ impl App {
             let e = v.global::<Estado>();
             e.set_hora_inicial(hora as i32);
             e.set_minuto_inicial(minuto as i32);
-            e.set_programando(true);
+            e.set_programando(para);
         });
     }
 
-    pub(super) fn programar(self: &Arc<Self>, hora: u32, minuto: u32) {
+    pub(super) fn programar(self: &Arc<Self>, que: Programa, hora: u32, minuto: u32) {
         let inicio = horario::proxima(hora, minuto, Local::now());
-        self.cambiar_cola(|c| c.programar(inicio));
+        match que {
+            Programa::Cola => self.cambiar_cola(|c| c.programar_todo(inicio)),
+            Programa::Cambio => self.cambiar_cola(|c| c.poner_hora(inicio)),
+            Programa::Nueva if self.busqueda().lista.is_some() => {
+                self.descargar_lista(Some(inicio));
+            }
+            Programa::Nueva => self.descargar(Some(inicio)),
+            Programa::Nada => {}
+        }
         self.vigilar_hora();
     }
 
@@ -61,13 +69,13 @@ impl App {
             if perdida {
                 app.notificar(
                     tr!(
-                        "La cola no empezó a su hora",
-                        "The queue did not start on time"
+                        "Lo programado no empezó a su hora",
+                        "Scheduled downloads did not start on time"
                     )
                     .to_owned(),
                     tr!(
-                        "Abre Microcer Downloader para empezarla.",
-                        "Open Microcer Downloader to start it."
+                        "Abre Microcer Downloader para empezarlo.",
+                        "Open Microcer Downloader to start them."
                     )
                     .to_owned(),
                 );

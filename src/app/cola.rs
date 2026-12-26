@@ -5,7 +5,8 @@ use microcer::cola;
 use super::*;
 
 impl App {
-    pub(super) fn descargar(self: &Arc<Self>) {
+    /// Descarga lo elegido enseguida o, si se da una hora, entonces.
+    pub(super) fn descargar(self: &Arc<Self>, inicio: Option<i64>) {
         let Some(ventana) = self.ventana.upgrade() else {
             return;
         };
@@ -46,10 +47,10 @@ impl App {
             subtitulos: self.subtitulos_elegidos(&e).filter(|_| recorte.is_none()),
             recorte,
         };
-        self.cambiar_cola(|c| c.agregar([(tarea, Some(video.json))]));
+        self.encolar(vec![(tarea, Some(video.json))], inicio);
     }
 
-    pub(super) fn descargar_lista(self: &Arc<Self>) {
+    pub(super) fn descargar_lista(self: &Arc<Self>, inicio: Option<i64>) {
         let Some(ventana) = self.ventana.upgrade() else {
             return;
         };
@@ -92,16 +93,23 @@ impl App {
             })
             .collect();
         if !tareas.is_empty() {
-            self.cambiar_cola(|c| c.agregar(tareas));
+            self.encolar(tareas, inicio);
             e.set_pagina(1);
         }
+    }
+
+    fn encolar(self: &Arc<Self>, tareas: Vec<(Tarea, Option<String>)>, inicio: Option<i64>) {
+        self.cambiar_cola(|c| match inicio {
+            Some(inicio) => c.agregar_programadas(tareas.into_iter().map(|(t, _)| t), inicio),
+            None => c.agregar(tareas),
+        });
     }
 
     pub(super) fn cola(&self) -> MutexGuard<'_, Cola> {
         self.cola.lock().unwrap()
     }
 
-    /// Descargas activas o esperando su turno.
+    /// Descargas activas o esperando su turno, sin las que esperan una hora.
     pub(super) fn quedan(&self) -> usize {
         let c = self.cola();
         c.cuantos(cola::Estado::Activa) + c.cuantos(cola::Estado::EnEspera)
@@ -180,7 +188,7 @@ impl App {
                     .iter()
                     .map(|t| fila_de_cola(t, &espera))
                     .collect();
-                let resumen = resumen(&filas, !espera.is_empty());
+                let resumen = resumen(&filas);
                 e.set_hora_puesta(espera.into());
                 e.set_hora_perdida(perdida.into());
                 (filas, resumen)
@@ -340,9 +348,9 @@ impl App {
     }
 }
 
-/// `hora` es cuándo empieza la cola, o nada si no espera ninguna hora.
+/// `hora` es cuándo empieza lo programado.
 fn fila_de_cola(t: &cola::Trabajo, hora: &str) -> Trabajo {
-    let detalle = if t.estado == cola::Estado::EnEspera && !hora.is_empty() {
+    let detalle = if t.estado == cola::Estado::Programada {
         trf!("Empezará {hora}", "Will start {hora}")
     } else {
         t.vista.detalle.leer()
@@ -361,6 +369,7 @@ fn fila_de_cola(t: &cola::Trabajo, hora: &str) -> Trabajo {
         avance: t.vista.avance,
         medida: t.vista.medida,
         estado: match t.estado {
+            cola::Estado::Programada => Descarga::Programada,
             cola::Estado::EnEspera => Descarga::Espera,
             cola::Estado::Activa => Descarga::Activa,
             cola::Estado::Detenida => Descarga::Detenida,
@@ -417,20 +426,22 @@ pub(super) fn describir(evento: &Evento) -> String {
     fijo.to_owned()
 }
 
-fn resumen(filas: &[Trabajo], programada: bool) -> Resumen {
+fn resumen(filas: &[Trabajo]) -> Resumen {
     let contar = |estado| filas.iter().filter(|f| f.estado == estado).count();
     let activas = contar(Descarga::Activa);
     let en_espera = contar(Descarga::Espera);
+    let programadas = contar(Descarga::Programada);
     let por_reanudar = contar(Descarga::Detenida) + contar(Descarga::Fallida);
     let completas = contar(Descarga::Completa);
     let partes: Vec<String> = [
         (activas, tr!("descargando", "downloading")),
+        (en_espera, tr!("en espera", "waiting")),
         (
-            en_espera,
-            match (programada, en_espera) {
-                (false, _) => tr!("en espera", "waiting"),
-                (true, 1) => tr!("programada", "scheduled"),
-                (true, _) => tr!("programadas", "scheduled"),
+            programadas,
+            if programadas == 1 {
+                tr!("programada", "scheduled")
+            } else {
+                tr!("programadas", "scheduled")
             },
         ),
         (
@@ -458,7 +469,8 @@ fn resumen(filas: &[Trabajo], programada: bool) -> Resumen {
     Resumen {
         texto: partes.join(" · ").into(),
         avance: suma / filas.len().max(1) as f32,
-        en_curso: (activas + en_espera) as i32,
+        en_curso: (activas + en_espera + programadas) as i32,
+        programadas: programadas as i32,
         por_reanudar: por_reanudar as i32,
         completas: completas as i32,
     }

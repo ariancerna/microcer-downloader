@@ -3,7 +3,7 @@ import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Nota, Pulsable, BarraAvance } from "componentes.slint";
 import { CampoEnlace } from "enlace.slint";
 import { MasOpciones } from "extras.slint";
-import { Estado, Busqueda, Carpeta, Opcion } from "estado.slint";
+import { Estado, Busqueda, Carpeta, Opcion, Programa } from "estado.slint";
 
 component Alternativa inherits Pulsable {
     in property <string> pie;
@@ -200,6 +200,29 @@ component Opciones inherits VerticalLayout {
     }
 }
 
+// Empezar ya o a la hora que se elija.
+component Acciones inherits HorizontalLayout {
+    in property <string> texto;
+    in property <bool> activo;
+    callback descargar();
+
+    spacing: 10px;
+    Boton {
+        horizontal-stretch: 1;
+        grande: true;
+        tipo: TipoBoton.principal;
+        activo: root.activo;
+        texto: root.texto;
+        pulsado => { root.descargar(); }
+    }
+    Boton {
+        grande: true;
+        activo: root.activo;
+        texto: @tr("Programar");
+        pulsado => { Estado.elegir-hora(Programa.nueva); }
+    }
+}
+
 component Resultado inherits Superficie {
     vertical-stretch: 0;
     VerticalLayout {
@@ -264,13 +287,10 @@ component Resultado inherits Superficie {
                 alignment: start;
                 spacing: 12px;
                 Opciones { }
-                Boton {
-                    horizontal-stretch: 1;
-                    grande: true;
-                    tipo: TipoBoton.principal;
+                Acciones {
                     activo: !Estado.recortar || !Estado.admite-recorte || Estado.recorte-valido;
-                    texto: Estado.resumen.en-curso > 0 ? @tr("Agregar a la cola") : @tr("Descargar");
-                    pulsado => { Estado.descargar(); }
+                    texto: Estado.resumen.en-curso > Estado.resumen.programadas ? @tr("Agregar a la cola") : @tr("Descargar");
+                    descargar => { Estado.descargar(); }
                 }
             }
         }
@@ -363,14 +383,11 @@ component ResultadoLista inherits Superficie {
                         : @tr("La lista tendrá su propia carpeta dentro de esa.");
                     wrap: word-wrap;
                 }
-                Boton {
-                    horizontal-stretch: 1;
-                    grande: true;
-                    tipo: TipoBoton.principal;
+                Acciones {
                     activo: Estado.elegidos > 0;
                     texto: Estado.elegidos == 0 ? @tr("Elige algún video")
                         : Estado.elegidos == 1 ? @tr("Descargar 1 video") : @tr("Descargar {} videos", Estado.elegidos);
-                    pulsado => { Estado.descargar-lista(); }
+                    descargar => { Estado.descargar-lista(); }
                 }
             }
         }

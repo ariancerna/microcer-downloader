@@ -3,7 +3,7 @@ import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Titulo, Nota } from "componentes.slint";
 import { Avance, FilaTrabajo } from "trabajo.slint";
 import { HoraPuesta } from "programar.slint";
-import { Estado, Descarga } from "estado.slint";
+import { Estado, Descarga, Programa } from "estado.slint";
 
 export component Cola inherits Rectangle {
     VerticalLayout {
@@ -28,9 +28,9 @@ export component Cola inherits Rectangle {
                         texto: @tr("Quitar terminadas");
                         pulsado => { Estado.quitar-completas(); }
                     }
-                    if Estado.hora-puesta == "" && Estado.resumen.en-curso + Estado.resumen.por-reanudar > 0: Boton {
+                    if Estado.resumen.en-curso - Estado.resumen.programadas + Estado.resumen.por-reanudar > 0: Boton {
                         texto: @tr("Programar");
-                        pulsado => { Estado.elegir-hora(); }
+                        pulsado => { Estado.elegir-hora(Programa.cola); }
                     }
                     if Estado.resumen.en-curso > 0: Boton {
                         texto: @tr("Cancelar todo");

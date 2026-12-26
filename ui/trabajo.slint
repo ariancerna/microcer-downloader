@@ -38,7 +38,7 @@ export component FilaTrabajo inherits HorizontalLayout {
         alignment: center;
         HorizontalLayout {
             spacing: 8px;
-        if root.trabajo.estado == Descarga.activa || root.trabajo.estado == Descarga.espera: Boton {
+        if root.trabajo.estado == Descarga.activa || root.trabajo.estado == Descarga.espera || root.trabajo.estado == Descarga.programada: Boton {
             texto: @tr("Cancelar");
             pulsado => { Estado.cancelar(root.trabajo.id); }
         }
