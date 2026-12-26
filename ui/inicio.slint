@@ -1,4 +1,4 @@
-import { ScrollView } from "std-widgets.slint";
+import { ScrollView, ListView, CheckBox } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Nota, Pulsable, BarraAvance } from "componentes.slint";
 import { CampoEnlace } from "enlace.slint";
@@ -64,6 +64,49 @@ component Rotulo inherits Text {
     font-weight: 700;
 }
 
+// Formato, calidad y carpeta.
+component Opciones inherits VerticalLayout {
+    spacing: 12px;
+    HorizontalLayout {
+        spacing: 10px;
+        Alternativa {
+            nombre: "Video";
+            pie: "Archivo MP4";
+            elegida: !Estado.musica;
+            pulsado => { Estado.musica = false; }
+        }
+        Alternativa {
+            nombre: "Solo música";
+            pie: "Archivo MP3";
+            elegida: Estado.musica;
+            pulsado => { Estado.musica = true; }
+        }
+    }
+    Rotulo { text: "Calidad"; }
+    if !Estado.musica: Rejilla {
+        opciones: Estado.videos;
+        elegida <=> Estado.video-elegido;
+    }
+    if Estado.musica: Rejilla {
+        opciones: Estado.audios;
+        elegida <=> Estado.audio-elegido;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Rotulo { text: "Se guardará en"; }
+            Nota { text: Estado.carpeta; overflow: elide; }
+        }
+        Boton {
+            texto: "Cambiar";
+            y: 6px;
+            pulsado => { Estado.cambiar-carpeta(); }
+        }
+    }
+}
+
 component Resultado inherits Superficie {
     vertical-stretch: 0;
     HorizontalLayout {
@@ -113,56 +156,117 @@ component Resultado inherits Superficie {
                 text: Estado.ficha.detalle;
                 overflow: elide;
             }
+            if Estado.ofrece-lista: HorizontalLayout {
+                alignment: start;
+                Boton {
+                    texto: "Ver la lista completa";
+                    pulsado => { Estado.buscar-lista(); }
+                }
+            }
         }
 
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: start;
             spacing: 12px;
-            HorizontalLayout {
-                spacing: 10px;
-                Alternativa {
-                    nombre: "Video";
-                    pie: "Archivo MP4";
-                    elegida: !Estado.musica;
-                    pulsado => { Estado.musica = false; }
-                }
-                Alternativa {
-                    nombre: "Solo música";
-                    pie: "Archivo MP3";
-                    elegida: Estado.musica;
-                    pulsado => { Estado.musica = true; }
-                }
-            }
-            Rotulo { text: "Calidad"; }
-            if !Estado.musica: Rejilla {
-                opciones: Estado.videos;
-                elegida <=> Estado.video-elegido;
-            }
-            if Estado.musica: Rejilla {
-                opciones: Estado.audios;
-                elegida <=> Estado.audio-elegido;
-            }
-            HorizontalLayout {
-                spacing: 10px;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    Rotulo { text: "Se guardará en"; }
-                    Nota { text: Estado.carpeta; overflow: elide; }
-                }
-                Boton {
-                    texto: "Cambiar";
-                    y: 6px;
-                    pulsado => { Estado.cambiar-carpeta(); }
-                }
-            }
+            Opciones { }
             Boton {
                 horizontal-stretch: 1;
                 grande: true;
                 tipo: TipoBoton.principal;
                 texto: Estado.resumen.en-curso > 0 ? "Agregar a la cola" : "Descargar";
                 pulsado => { Estado.descargar(); }
+            }
+        }
+    }
+}
+
+component ResultadoLista inherits Superficie {
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding: 22px;
+        spacing: 26px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 4px;
+            Text {
+                text: Estado.lista-titulo;
+                color: Tema.tinta;
+                font-size: 17px;
+                font-weight: 700;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                Nota {
+                    horizontal-stretch: 1;
+                    text: Estado.lista-detalle;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Boton {
+                    tipo: TipoBoton.texto;
+                    texto: Estado.elegidos == Estado.lista.length ? "Quitar todos" : "Elegir todos";
+                    pulsado => { Estado.elegir-todos(Estado.elegidos != Estado.lista.length); }
+                }
+            }
+            Rectangle {
+                height: 300px;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Tema.borde;
+                clip: true;
+                ListView {
+                    for video[i] in Estado.lista: TouchArea {
+                        height: 38px;
+                        clicked => { Estado.elegir(i); }
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 18px;
+                            spacing: 10px;
+                            VerticalLayout {
+                                alignment: center;
+                                CheckBox {
+                                    accessible-label: video.titulo;
+                                    checked: video.elegido;
+                                    toggled => { Estado.elegir(i); }
+                                }
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: video.titulo;
+                                color: Tema.tinta;
+                                font-size: 13px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                accessible-role: none;
+                            }
+                            Nota {
+                                text: video.duracion;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            width: 400px;
+            alignment: start;
+            spacing: 12px;
+            Opciones { }
+            Nota {
+                text: "La lista tendrá su propia carpeta dentro de esa.";
+                overflow: elide;
+            }
+            Boton {
+                horizontal-stretch: 1;
+                grande: true;
+                tipo: TipoBoton.principal;
+                activo: Estado.elegidos > 0;
+                texto: Estado.elegidos == 0 ? "Elige algún video"
+                    : Estado.elegidos == 1 ? "Descargar 1 video" : "Descargar " + Estado.elegidos + " videos";
+                pulsado => { Estado.descargar-lista(); }
             }
         }
     }
@@ -208,7 +312,7 @@ component PanelFallo inherits Rectangle {
 }
 
 export component Inicio inherits ScrollView {
-    property <bool> portada: Estado.busqueda != Busqueda.lista;
+    property <bool> portada: Estado.busqueda != Busqueda.lista && Estado.busqueda != Busqueda.coleccion;
 
     content-width: self.visible-width;
     content-height: max(self.visible-height, contenido.preferred-height);
@@ -258,6 +362,7 @@ export component Inicio inherits ScrollView {
         }
         if Estado.fallo.visible: PanelFallo { }
         if Estado.busqueda == Busqueda.lista: Resultado { }
+        if Estado.busqueda == Busqueda.coleccion: ResultadoLista { }
     }
 
     init => { campo.enfocar(); }

@@ -315,7 +315,7 @@ fn ancha(ruta: &Path) -> Vec<u16> {
 }
 
 /// Convierte un título en un nombre de archivo válido en Windows.
-fn nombre_archivo(titulo: &str, maximo: usize) -> String {
+pub fn nombre_archivo(titulo: &str, maximo: usize) -> String {
     let limpio: String = titulo
         .chars()
         .map(|c| match c {

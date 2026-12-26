@@ -24,7 +24,7 @@ export component Cola inherits Rectangle {
                     spacing: 8px;
                     if Estado.resumen.completas > 0: Boton {
                         tipo: TipoBoton.texto;
-                        texto: "Quitar las listas";
+                        texto: "Quitar terminadas";
                         pulsado => { Estado.quitar-completas(); }
                     }
                     if Estado.resumen.en-curso > 0: Boton {

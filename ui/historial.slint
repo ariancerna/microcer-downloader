@@ -26,7 +26,7 @@ export component Historial inherits Rectangle {
                 pulsado => { root.confirmando = true; }
             }
             if root.confirmando: Nota {
-                text: "¿Borrar la lista? Tus archivos no se tocan.";
+                text: "¿Borrar el historial? Tus archivos no se tocan.";
                 vertical-alignment: center;
             }
             if root.confirmando: Boton {

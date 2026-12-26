@@ -9,9 +9,9 @@ use std::thread;
 use image::RgbImage;
 use microcer::ajustes::Ajustes;
 use microcer::cola::{self, Arranque, Cola};
-use microcer::descarga::formatos::Calidad;
-use microcer::descarga::info::{self, Video};
-use microcer::descarga::tarea::{self, Evento, Final, Tarea};
+use microcer::descarga::formatos::{Calidad, calidades_lista, calidades_mp3};
+use microcer::descarga::info::{self, Hallado, Lista, Video};
+use microcer::descarga::tarea::{self, Evento, Final, Tarea, nombre_archivo};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas};
 use microcer::historial::{Entrada, Historial};
@@ -23,7 +23,7 @@ use slint::{
 };
 
 use crate::{
-    Busqueda, Descarga, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Trabajo, Ventana,
+    Busqueda, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Registro, Resumen, Trabajo, Ventana,
 };
 
 const MINIATURA_MAXIMA: u64 = 10 * 1024 * 1024;
@@ -46,6 +46,9 @@ struct Hallazgo {
     en_espera: Option<String>,
     preparando: bool,
     video: Option<Video>,
+    lista: Option<Lista>,
+    /// Lista a la que pertenece el video encontrado.
+    lista_completa: Option<String>,
 }
 
 pub fn iniciar(ventana: &Ventana) {
@@ -83,6 +86,10 @@ impl App {
         al!(on_reintentar, |app| app.reintentar());
         al!(on_cambiar_carpeta, |app| app.cambiar_carpeta());
         al!(on_descargar, |app| app.descargar());
+        al!(on_buscar_lista, |app| app.buscar_lista());
+        al!(on_elegir, |app, i| app.elegir(Some(i as usize), None));
+        al!(on_elegir_todos, |app, si| app.elegir(None, Some(si)));
+        al!(on_descargar_lista, |app| app.descargar_lista());
         al!(on_cancelar, |app, id| app.cambiar_cola(|c| c.detener(&id)));
         al!(on_cancelar_todo, |app| app.cambiar_cola(Cola::detener_todo));
         al!(on_reanudar, |app, id| app.cambiar_cola(|c| c.reanudar(&id)));
@@ -226,6 +233,7 @@ impl App {
             b.cancelacion.cancelar();
             b.cancelacion = Cancelacion::nueva();
             b.video = None;
+            b.lista = None;
             b.en_espera = programas.is_none().then(|| enlace.clone());
             b.cancelacion.clone()
         };
@@ -269,7 +277,8 @@ impl App {
                 return;
             }
             match r {
-                Ok(Some(video)) => app.mostrar_video(video, &cancelacion),
+                Ok(Some(Hallado::Video(video))) => app.mostrar_video(*video, &cancelacion),
+                Ok(Some(Hallado::Lista(lista))) => app.mostrar_lista(lista, &cancelacion),
                 Ok(None) => {}
                 Err(e) => {
                     app.pintar(|_, v| v.global::<Estado>().set_busqueda(Busqueda::Vacia));
@@ -287,9 +296,11 @@ impl App {
                 return;
             }
             b.video = Some(video.clone());
+            b.lista_completa = info::lista_de(&video.url);
         }
         self.pintar(move |app, v| {
             let e = v.global::<Estado>();
+            e.set_ofrece_lista(app.busqueda().lista_completa.is_some());
             let ajustes = app.ajustes().clone();
             e.set_videos(opciones(&video.mp4));
             e.set_audios(opciones(&video.mp3));
@@ -332,11 +343,130 @@ impl App {
         });
     }
 
+    fn mostrar_lista(self: &Arc<Self>, lista: Lista, cancelacion: &Cancelacion) {
+        {
+            let mut b = self.busqueda();
+            if cancelacion.cancelada() {
+                return;
+            }
+            b.lista = Some(lista.clone());
+        }
+        self.pintar(move |app, v| {
+            let e = v.global::<Estado>();
+            let ajustes = app.ajustes().clone();
+            let videos: Vec<_> = lista
+                .videos
+                .iter()
+                .map(|x| Elemento {
+                    titulo: x.titulo.as_str().into(),
+                    duracion: x.duracion.map(texto::duracion).unwrap_or_default().into(),
+                    elegido: true,
+                })
+                .collect();
+            let cuantos = if videos.len() == info::MAXIMO_LISTA {
+                format!("Primeros {} videos", videos.len())
+            } else {
+                format!("{} videos", videos.len())
+            };
+            let detalle: Vec<_> = [lista.autor, cuantos]
+                .into_iter()
+                .filter(|t| !t.is_empty())
+                .collect();
+            let (mp4, mp3) = (calidades_lista(), calidades_mp3(None));
+            e.set_video_elegido(ajustes.elegir(&mp4) as i32);
+            e.set_audio_elegido(ajustes.elegir(&mp3) as i32);
+            e.set_videos(opciones_con(&mp4, |_| "Como máximo".into()));
+            e.set_audios(opciones_con(&mp3, |_| "Por canción".into()));
+            e.set_musica(ajustes.musica);
+            e.set_lista_titulo(lista.titulo.into());
+            e.set_lista_detalle(detalle.join(" · ").into());
+            e.set_elegidos(videos.len() as i32);
+            e.set_lista(ModelRc::new(VecModel::from(videos)));
+            e.set_busqueda(Busqueda::Coleccion);
+        });
+    }
+
+    fn buscar_lista(self: &Arc<Self>) {
+        let lista = self.busqueda().lista_completa.clone();
+        if let Some(enlace) = lista {
+            self.buscar(enlace);
+        }
+    }
+
+    /// Marca o desmarca los videos indicados; todos si no se indica ninguno.
+    fn elegir(&self, cual: Option<usize>, marcar: Option<bool>) {
+        let Some(ventana) = self.ventana.upgrade() else {
+            return;
+        };
+        let e = ventana.global::<Estado>();
+        let lista = e.get_lista();
+        for i in 0..lista.row_count() {
+            if cual.is_none_or(|c| c == i)
+                && let Some(mut x) = lista.row_data(i)
+            {
+                x.elegido = marcar.unwrap_or(!x.elegido);
+                lista.set_row_data(i, x);
+            }
+        }
+        e.set_elegidos(lista.iter().filter(|x| x.elegido).count() as i32);
+    }
+
+    fn descargar_lista(self: &Arc<Self>) {
+        let Some(ventana) = self.ventana.upgrade() else {
+            return;
+        };
+        let e = ventana.global::<Estado>();
+        let Some(lista) = self.busqueda().lista.clone() else {
+            return;
+        };
+        let (calidades, elegida) = if e.get_musica() {
+            (calidades_mp3(None), e.get_audio_elegido())
+        } else {
+            (calidades_lista(), e.get_video_elegido())
+        };
+        let Some(calidad) = calidades.get(elegida as usize) else {
+            return;
+        };
+        let ahora = chrono::Utc::now().timestamp_millis();
+        // Cada lista queda en su propia carpeta, que se crea al empezar.
+        let destino = self
+            .ajustes()
+            .carpeta
+            .join(nombre_archivo(&lista.titulo, 60));
+        let tareas: Vec<_> = lista
+            .videos
+            .into_iter()
+            .zip(e.get_lista().iter())
+            .enumerate()
+            .filter(|(_, (_, x))| x.elegido)
+            .map(|(i, (video, _))| {
+                let tarea = Tarea {
+                    id: format!("{ahora}-{i:03}"),
+                    url: video.url,
+                    titulo: video.titulo,
+                    autor: lista.autor.clone(),
+                    duracion: video.duracion,
+                    calidad: nombre_calidad(calidad),
+                    pedido: calidad.pedido.clone(),
+                    bytes: None,
+                    destino: destino.clone(),
+                    miniatura: video.miniatura,
+                };
+                (tarea, None)
+            })
+            .collect();
+        if !tareas.is_empty() {
+            self.cambiar_cola(|c| c.agregar(tareas));
+            e.set_pagina(1);
+        }
+    }
+
     fn limpiar(self: &Arc<Self>) {
         let mut b = self.busqueda();
         b.cancelacion.cancelar();
         b.en_espera = None;
         b.video = None;
+        b.lista = None;
         drop(b);
         self.pintar(|_, v| {
             let e = v.global::<Estado>();
@@ -417,8 +547,12 @@ impl App {
             json,
             cancelacion,
         } = arranque;
-        // Si la carpeta ya no existe, se usa la que esté configurada ahora.
-        if !tarea.destino.is_dir() {
+        // La carpeta de una lista se crea aquí. Si falta el disco o la carpeta
+        // principal, se usa la que esté configurada ahora.
+        if !tarea.destino.is_dir()
+            && std::fs::create_dir(&tarea.destino).is_err()
+            && !tarea.destino.is_dir()
+        {
             tarea.destino = self.ajustes().carpeta.clone();
         }
         self.guardar_miniatura(&tarea);
@@ -525,7 +659,7 @@ impl App {
         match resultado {
             Ok(Final::Completa { archivo, bytes }) => {
                 let detalle = format!(
-                    "Lista · {} · {}",
+                    "Terminada · {} · {}",
                     texto::tamano(bytes),
                     archivo.file_name().unwrap_or_default().to_string_lossy()
                 );
@@ -754,15 +888,18 @@ impl Fila {
 }
 
 fn opciones(calidades: &[Calidad]) -> ModelRc<Opcion> {
+    opciones_con(calidades, |c| match c.bytes {
+        Some(b) => format!("Aprox. {}", texto::tamano(b)),
+        None => "Tamaño desconocido".into(),
+    })
+}
+
+fn opciones_con(calidades: &[Calidad], pie: impl Fn(&Calidad) -> String) -> ModelRc<Opcion> {
     let lista: Vec<_> = calidades
         .iter()
         .map(|c| Opcion {
             nombre: c.nombre.as_str().into(),
-            tamano: match c.bytes {
-                Some(b) => format!("Aprox. {}", texto::tamano(b)),
-                None => "Tamaño desconocido".into(),
-            }
-            .into(),
+            tamano: pie(c).into(),
         })
         .collect();
     ModelRc::new(VecModel::from(lista))
@@ -815,7 +952,14 @@ fn resumen(filas: &[Trabajo]) -> Resumen {
         (en_espera, "en espera"),
         (contar(Descarga::Detenida), "por continuar"),
         (contar(Descarga::Fallida), "con problemas"),
-        (completas, "listas"),
+        (
+            completas,
+            if completas == 1 {
+                "terminada"
+            } else {
+                "terminadas"
+            },
+        ),
     ]
     .into_iter()
     .filter(|(n, _)| *n > 0)

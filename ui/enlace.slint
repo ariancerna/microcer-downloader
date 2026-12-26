@@ -51,6 +51,8 @@ export component CampoEnlace inherits Rectangle {
 
             Rectangle {
                 horizontal-stretch: 1;
+                min-width: 0px;
+                preferred-width: 0px;
                 clip: true;
                 ContextMenuArea {
                     enabled: Estado.busqueda != Busqueda.buscando;
@@ -69,8 +71,18 @@ export component CampoEnlace inherits Rectangle {
                         vertical-alignment: center;
                     }
                     entrada := TextInput {
-                        width: 100%;
+                        // Un enlace más largo que el campo se desplaza con el cursor.
+                        property <length> desplazado;
+                        x: min(0px, max(parent.width - self.width - self.text-cursor-width, self.desplazado));
+                        width: max(parent.width - self.text-cursor-width, self.preferred-width);
                         height: 100%;
+                        cursor-position-changed(cursor) => {
+                            if (cursor.x + self.desplazado < 0px) {
+                                self.desplazado = -cursor.x;
+                            } else if (cursor.x + self.desplazado > parent.width - self.text-cursor-width) {
+                                self.desplazado = parent.width - cursor.x - self.text-cursor-width;
+                            }
+                        }
                         text <=> Estado.enlace;
                         enabled: Estado.busqueda != Busqueda.buscando;
                         color: Tema.tinta;

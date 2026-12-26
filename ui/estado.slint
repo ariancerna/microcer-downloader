@@ -1,9 +1,11 @@
 // Datos que Rust muestra en pantalla y acciones que la pantalla pide a Rust.
 
-export enum Busqueda { vacia, buscando, lista }
+export enum Busqueda { vacia, buscando, lista, coleccion }
 export enum Descarga { espera, activa, detenida, fallida, completa }
 
 export struct Opcion { nombre: string, tamano: string }
+
+export struct Elemento { titulo: string, duracion: string, elegido: bool }
 
 export struct Ficha {
     titulo: string,
@@ -67,6 +69,17 @@ export global Estado {
     callback buscar(string);
     callback limpiar();
     callback reintentar();
+
+    // Listas de reproducción
+    in property <bool> ofrece-lista;
+    in property <string> lista-titulo;
+    in property <string> lista-detalle;
+    in property <[Elemento]> lista;
+    in property <int> elegidos;
+    callback buscar-lista();
+    callback elegir(int);
+    callback elegir-todos(bool);
+    callback descargar-lista();
 
     // Opciones de descarga
     in-out property <bool> musica;
