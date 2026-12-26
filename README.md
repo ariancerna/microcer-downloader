@@ -4,7 +4,7 @@
 
 App de escritorio para Windows 10 y 11 que descarga videos y música. Está hecha en Rust con interfaz nativa en Slint, sin navegador integrado.
 
-> En desarrollo: fase 1.
+> En desarrollo.
 
 ## Compilar
 
