@@ -63,8 +63,10 @@ impl App {
         thread::spawn(move || {
             let mut reintentos = Reintentos::default();
             let mut renovado = false;
+            let mut reparado = false;
             let mut programas = programas;
             let r = loop {
+                let inicio = Instant::now();
                 match info::consultar(&enlace, &programas, &app.cookies(), &cancelacion) {
                     // Dos reintentos bastan: aquí hay alguien esperando delante.
                     Err(e) if e.causa.es_pasajera() && reintentos.numero() < 2 => {
@@ -77,6 +79,15 @@ impl App {
                         renovado = true;
                         match app.herramientas.actualizar_ytdlp(&cancelacion) {
                             Ok(Actualizacion::Instalada(_)) => {
+                                programas = app.herramientas.programas().unwrap_or(programas);
+                            }
+                            _ => break Err(e),
+                        }
+                    }
+                    Err(e) if e.causa == Causa::HerramientaFalla && !reparado => {
+                        reparado = true;
+                        match app.herramientas.reparar(inicio, &cancelacion) {
+                            Ok(true) => {
                                 programas = app.herramientas.programas().unwrap_or(programas);
                             }
                             _ => break Err(e),

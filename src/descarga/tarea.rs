@@ -83,6 +83,8 @@ pub enum Evento {
         causa: Causa,
     },
     RenovandoYtdlp,
+    /// Un componente no arranca y se está instalando otra vez.
+    Reparando,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -103,6 +105,11 @@ pub trait Entorno {
     fn programas(&self) -> Option<Programas>;
     /// Busca una versión nueva de yt-dlp. `true` si instaló una.
     fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool>;
+    /// Vuelve a poner lo que falte o esté dañado. `desde` es cuándo empezó el
+    /// intento que falló. `true` si vale la pena probar otra vez.
+    fn reparar(&self, _desde: Instant, _cancelacion: &Cancelacion) -> Resultado<bool> {
+        Ok(false)
+    }
     fn cookies(&self) -> Cookies {
         Cookies::Ninguna
     }
@@ -122,6 +129,10 @@ impl Entorno for Herramientas {
             self.actualizar_ytdlp(cancelacion)?,
             Actualizacion::Instalada(_)
         ))
+    }
+
+    fn reparar(&self, desde: Instant, cancelacion: &Cancelacion) -> Resultado<bool> {
+        self.reparar(desde, cancelacion)
     }
 }
 
@@ -187,9 +198,11 @@ pub fn ejecutar(
     };
     let mut reintentos = Reintentos::default();
     let mut renovado = false;
+    let mut reparado = false;
     loop {
         al_cambiar(Evento::Preparando);
         let antes = ocupado(&carpeta);
+        let inicio = Instant::now();
         let usado = entorno.programas().map(|p| p.ytdlp);
         let error = match info::con_certificados(|| intento.correr(&mut al_cambiar)) {
             Ok(Some(archivo)) => {
@@ -225,6 +238,15 @@ pub fn ejecutar(
                 Ok(true) => continue,
                 // Otra descarga simultánea pudo instalar ya la versión nueva.
                 Ok(false) if entorno.programas().map(|p| p.ytdlp) != usado => continue,
+                _ if cancelacion.cancelada() => return Ok(Final::Cancelada),
+                _ => return Err(error),
+            }
+        }
+        if error.causa == Causa::HerramientaFalla && !reparado {
+            reparado = true;
+            al_cambiar(Evento::Reparando);
+            match entorno.reparar(inicio, cancelacion) {
+                Ok(true) => continue,
                 _ if cancelacion.cancelada() => return Ok(Final::Cancelada),
                 _ => return Err(error),
             }
@@ -379,8 +401,11 @@ impl Intento<'_> {
             (Fin::Terminado(estado), None) if estado.success() && en_vivo => {
                 Err(ErrorApp::nuevo(Causa::EnVivo, &self.tarea.url))
             }
-            _ => {
-                let mut error = ErrorApp::de_ytdlp(&errores);
+            (fin, _) => {
+                let mut error = match fin {
+                    Fin::Terminado(estado) => info::fallo(estado, &errores),
+                    _ => ErrorApp::de_ytdlp(&errores),
+                };
                 // Al recortar es ffmpeg quien lee de la red, y no explica sus fallos.
                 if self.tarea.recorte.is_some()
                     && error.causa == Causa::Desconocida

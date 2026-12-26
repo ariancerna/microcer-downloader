@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -63,6 +63,8 @@ pub struct Herramientas {
     registro: Mutex<Registro>,
     /// Evita dos instalaciones o actualizaciones a la vez.
     instalando: Mutex<()>,
+    /// Cuándo se reparó algo por última vez.
+    reparado: Mutex<Option<Instant>>,
 }
 
 /// Rutas listas para usar en una descarga.
@@ -86,6 +88,7 @@ impl Herramientas {
             base,
             registro: Mutex::new(registro),
             instalando: Mutex::new(()),
+            reparado: Mutex::new(None),
         };
         nuevas.limpiar();
         nuevas
@@ -160,15 +163,37 @@ impl Herramientas {
         let _turno = self.instalando.lock().unwrap();
         let version = ultima_ytdlp(cancelacion)?;
         let igual = self.version_ytdlp().as_deref() == Some(version.as_str());
-        if !igual || self.exe_ytdlp().is_none() {
+        // La que ya está puede haber perdido algún archivo, por ejemplo por el antivirus.
+        let sana = igual && self.exe_ytdlp().is_some_and(|exe| comprobar(&exe).is_ok());
+        if !sana {
             self.instalar_ytdlp(&version, cancelacion, |_| {})?;
         }
         self.cambiar_registro(|r| r.ultima_busqueda = chrono::Utc::now().timestamp())?;
-        Ok(if igual {
+        Ok(if sana {
             Actualizacion::AlDia(version)
         } else {
             Actualizacion::Instalada(version)
         })
+    }
+
+    /// Instala otra vez lo que no arranca. No hace nada si otra descarga ya lo
+    /// reparó después de `desde`.
+    pub fn reparar(&self, desde: Instant, cancelacion: &Cancelacion) -> Resultado<bool> {
+        if self.programas().is_none() {
+            self.preparar(cancelacion, |_, _| {})?;
+            return Ok(true);
+        }
+        let _turno = self.instalando.lock().unwrap();
+        if self.reparado.lock().unwrap().is_some_and(|r| r > desde) {
+            return Ok(true);
+        }
+        let version = match self.version_ytdlp() {
+            Some(version) => version,
+            None => ultima_ytdlp(cancelacion)?,
+        };
+        self.instalar_ytdlp(&version, cancelacion, |_| {})?;
+        *self.reparado.lock().unwrap() = Some(Instant::now());
+        Ok(true)
     }
 
     fn registro(&self) -> MutexGuard<'_, Registro> {
@@ -271,8 +296,19 @@ impl Herramientas {
         borrar_carpeta(&temporal)?;
         fs::create_dir_all(&temporal)?;
         extraer(&temporal)?;
-        borrar_carpeta(destino)?;
-        renombrar(&temporal, destino)?;
+        // Si alguien la está usando, se queda entera en vez de borrarse a medias.
+        let vieja = destino.with_added_extension("vieja");
+        borrar_carpeta(&vieja)?;
+        match renombrar(destino, &vieja) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
+        }
+        if let Err(e) = renombrar(&temporal, destino) {
+            let _ = fs::rename(&vieja, destino);
+            return Err(e.into());
+        }
+        // Lo que no se pueda borrar ahora se borra al abrir la app.
+        let _ = borrar_carpeta(&vieja);
         fs::remove_file(paquete)?;
         Ok(())
     }

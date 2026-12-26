@@ -1,6 +1,6 @@
 //! Consulta los datos de un video antes de descargarlo.
 
-use std::process::Command;
+use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -267,8 +267,17 @@ fn consultar_una_vez(
             ),
         )),
         Fin::Terminado(estado) if estado.success() => interpretar(url, json).map(Some),
-        Fin::Terminado(_) => Err(ErrorApp::de_ytdlp(&errores)),
+        Fin::Terminado(estado) => Err(fallo(estado, &errores)),
     }
+}
+
+/// Por qué terminó mal yt-dlp.
+pub(super) fn fallo(estado: ExitStatus, errores: &str) -> ErrorApp {
+    if errores.trim().is_empty() && !estado.success() {
+        // Ni siquiera pudo quejarse: Windows no consiguió arrancarlo.
+        return ErrorApp::nuevo(Causa::HerramientaFalla, format!("yt-dlp: {estado}"));
+    }
+    ErrorApp::de_ytdlp(errores)
 }
 
 fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {

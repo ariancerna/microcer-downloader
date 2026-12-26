@@ -65,6 +65,11 @@ fn main() {
         "certificado" if !args.iter().any(|a| a == "no-certifi") => {
             fallar("[generic] x: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
         }
+        "danado" if !carpeta.join("../../reparado").exists() => {
+            eprintln!("[PYI-1:ERROR] Failed to load Python DLL 'python314.dll'.");
+            exit(1);
+        }
+        "mudo" => exit(1),
         "antiguo" if !carpeta.join("../../renovado").exists() => {
             fallar("[youtube] x: Unable to extract data; please report this issue")
         }

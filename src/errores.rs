@@ -410,6 +410,16 @@ const PISTAS: &[(Causa, &[&str])] = &[
         Causa::Certificado,
         &["certificate_verify_failed", "certificate verify failed"],
     ),
+    // yt-dlp no llegó a arrancar: le falta alguno de sus archivos.
+    (
+        Causa::HerramientaFalla,
+        &[
+            "[pyi-",
+            "fatal python error",
+            "modulenotfounderror",
+            "no module named",
+        ],
+    ),
     (
         Causa::DiscoLleno,
         &["no space left on device", "errno 28", "not enough space"],
@@ -665,6 +675,10 @@ mod pruebas {
             (
                 "ERROR: [generic] x: Unable to download webpage: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate; please report this issue on  https://github.com/yt-dlp",
                 Causa::Certificado,
+            ),
+            (
+                "[PYI-6660:ERROR] Failed to load Python DLL 'C:\\x\\_internal\\python314.dll'.\nLoadLibrary: x",
+                Causa::HerramientaFalla,
             ),
             ("algo nunca visto", Causa::Desconocida),
         ];

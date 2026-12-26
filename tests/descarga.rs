@@ -17,6 +17,7 @@ use microcer::proceso::Cancelacion;
 struct Simulado {
     destino: PathBuf,
     renovaciones: Cell<u32>,
+    reparaciones: Cell<u32>,
     cookies: Cookies,
 }
 
@@ -42,6 +43,12 @@ impl Entorno for Simulado {
         Ok(true)
     }
 
+    fn reparar(&self, _: Instant, _: &Cancelacion) -> Resultado<bool> {
+        self.reparaciones.set(self.reparaciones.get() + 1);
+        fs::write(self.destino.join("reparado"), "").unwrap();
+        Ok(true)
+    }
+
     fn cookies(&self) -> Cookies {
         self.cookies.clone()
     }
@@ -61,6 +68,7 @@ impl Prueba {
             entorno: Simulado {
                 destino: destino.clone(),
                 renovaciones: Cell::new(0),
+                reparaciones: Cell::new(0),
                 cookies: Cookies::Ninguna,
             },
             tarea: Tarea {
@@ -267,6 +275,20 @@ fn prueba_con_los_certificados_de_windows() {
     let (r, eventos) = p.correr(&Cancelacion::nueva());
     assert!(matches!(r.unwrap(), Final::Completa { .. }));
     assert!(!eventos.contains(&Evento::RenovandoYtdlp));
+}
+
+#[test]
+fn repara_una_sola_vez_lo_que_no_arranca() {
+    let p = Prueba::nueva("danado");
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+    assert!(eventos.contains(&Evento::Reparando));
+    assert_eq!(p.entorno.reparaciones.get(), 1);
+
+    let p = Prueba::nueva("mudo");
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::HerramientaFalla);
+    assert_eq!(p.entorno.reparaciones.get(), 1, "no debe insistir");
 }
 
 #[test]

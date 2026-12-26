@@ -18,6 +18,7 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::Instant;
 
 use image::RgbImage;
 use microcer::actualizador::{self, Actualizador, Version};
@@ -88,6 +89,10 @@ impl Entorno for App {
 
     fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool> {
         self.herramientas.renovar(cancelacion)
+    }
+
+    fn reparar(&self, desde: Instant, cancelacion: &Cancelacion) -> Resultado<bool> {
+        self.herramientas.reparar(desde, cancelacion)
     }
 
     fn cookies(&self) -> Cookies {
