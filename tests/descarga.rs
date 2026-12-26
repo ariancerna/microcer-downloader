@@ -1,0 +1,183 @@
+//! Descargas completas contra un yt-dlp simulado: cortes, cancelación y errores.
+
+use std::cell::Cell;
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+use microcer::descarga::formatos::Pedido;
+use microcer::descarga::tarea::{Entorno, Evento, Final, Tarea, ejecutar};
+use microcer::errores::{Causa, Resultado};
+use microcer::herramientas::Programas;
+use microcer::proceso::Cancelacion;
+
+struct Simulado {
+    destino: PathBuf,
+    renovaciones: Cell<u32>,
+}
+
+impl Entorno for Simulado {
+    fn programas(&self) -> Option<Programas> {
+        // Cargo compila los ejemplos junto a las pruebas.
+        let exe = std::env::current_exe().unwrap();
+        let ytdlp = exe
+            .ancestors()
+            .map(|a| a.join("examples/ytdlp_simulado.exe"))
+            .find(|r| r.is_file())
+            .expect("falta el ejemplo ytdlp_simulado");
+        Some(Programas {
+            ytdlp,
+            ffmpeg: "ffmpeg".into(),
+            deno: "deno".into(),
+        })
+    }
+
+    fn renovar(&self, _: &Cancelacion) -> Resultado<bool> {
+        self.renovaciones.set(self.renovaciones.get() + 1);
+        fs::write(self.destino.join("renovado"), "").unwrap();
+        Ok(true)
+    }
+}
+
+struct Prueba {
+    entorno: Simulado,
+    tarea: Tarea,
+}
+
+impl Prueba {
+    fn nueva(caso: &str) -> Self {
+        let destino =
+            std::env::temp_dir().join(format!("microcer-{}-ñ {caso}", std::process::id()));
+        fs::create_dir_all(&destino).unwrap();
+        Self {
+            entorno: Simulado {
+                destino: destino.clone(),
+                renovaciones: Cell::new(0),
+            },
+            tarea: Tarea {
+                id: "1".into(),
+                url: format!("https://prueba/{caso}"),
+                titulo: "Título: de prueba".into(),
+                autor: String::new(),
+                duracion: None,
+                calidad: String::new(),
+                pedido: Pedido::Video {
+                    pistas: None,
+                    lado: None,
+                },
+                bytes: None,
+                destino,
+            },
+        }
+    }
+
+    fn correr(&self, cancelacion: &Cancelacion) -> (Resultado<Final>, Vec<Evento>) {
+        let mut eventos = Vec::new();
+        let r = ejecutar(&self.tarea, None, &self.entorno, cancelacion, |e| {
+            eventos.push(e)
+        });
+        (r, eventos)
+    }
+
+    fn parciales(&self) -> PathBuf {
+        self.tarea.destino.join(".microcer")
+    }
+}
+
+impl Drop for Prueba {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.tarea.destino);
+    }
+}
+
+#[test]
+fn continua_solo_tras_un_corte() {
+    let p = Prueba::nueva("corte");
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    let Final::Completa { archivo, bytes } = r.unwrap() else {
+        panic!("debió completarse")
+    };
+    assert_eq!(bytes, 1000);
+    assert_eq!(archivo.file_name().unwrap(), "Título de prueba.mp4");
+    let contenido = fs::read(&archivo).unwrap();
+    assert_eq!(&contenido[..600], [b'a'; 600], "debe conservar lo bajado");
+    assert!(eventos.iter().any(|e| matches!(
+        e,
+        Evento::Esperando {
+            causa: Causa::SinConexion,
+            intento: 1,
+            ..
+        }
+    )));
+    assert!(eventos.contains(&Evento::Uniendo));
+    assert!(!p.parciales().exists(), "no debe dejar restos");
+}
+
+#[test]
+fn no_pisa_archivos_existentes() {
+    let p = Prueba::nueva("normal");
+    for esperado in ["Título de prueba.mp4", "Título de prueba (2).mp4"] {
+        let Final::Completa { archivo, .. } = p.correr(&Cancelacion::nueva()).0.unwrap() else {
+            panic!("debió completarse")
+        };
+        assert_eq!(archivo.file_name().unwrap(), esperado);
+    }
+}
+
+#[test]
+fn cancelar_es_inmediato_y_conserva_lo_bajado() {
+    let p = Prueba::nueva("lento");
+    let cancelacion = Cancelacion::nueva();
+    let otra = cancelacion.clone();
+    let inicio = Instant::now();
+    let r = ejecutar(&p.tarea, None, &p.entorno, &cancelacion, |e| {
+        if matches!(e, Evento::Avance(_)) {
+            otra.cancelar();
+        }
+    });
+    assert_eq!(r.unwrap(), Final::Cancelada);
+    assert!(inicio.elapsed() < Duration::from_secs(5));
+    assert!(p.parciales().join("1/archivo.mp4.part").exists());
+    p.tarea.descartar().unwrap();
+    assert!(!p.parciales().exists());
+}
+
+#[test]
+fn cancelar_durante_la_espera_no_se_demora() {
+    let p = Prueba::nueva("sin-red");
+    let cancelacion = Cancelacion::nueva();
+    let otra = cancelacion.clone();
+    let r = ejecutar(&p.tarea, None, &p.entorno, &cancelacion, |e| {
+        if matches!(e, Evento::Esperando { .. }) {
+            otra.cancelar();
+        }
+    });
+    assert_eq!(r.unwrap(), Final::Cancelada);
+}
+
+#[test]
+fn no_insiste_si_no_tiene_arreglo() {
+    let p = Prueba::nueva("privado");
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::Privado);
+    assert_eq!(eventos, [Evento::Preparando]);
+}
+
+#[test]
+fn renueva_ytdlp_si_quedo_antiguo() {
+    let p = Prueba::nueva("antiguo");
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+    assert!(eventos.contains(&Evento::RenovandoYtdlp));
+    assert_eq!(p.entorno.renovaciones.get(), 1);
+}
+
+#[test]
+fn avisa_si_falta_la_carpeta() {
+    let mut p = Prueba::nueva("carpeta");
+    let real = p.tarea.destino.clone();
+    p.tarea.destino = real.join("no existe");
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::CarpetaNoExiste);
+    p.tarea.destino = real;
+}
