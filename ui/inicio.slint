@@ -97,10 +97,16 @@ component Perfiles inherits VerticalLayout {
 
     spacing: 8px;
     HorizontalLayout {
+        spacing: 8px;
         Rotulo {
-            horizontal-stretch: 1;
             text: @tr("Perfiles");
             vertical-alignment: center;
+        }
+        Nota {
+            horizontal-stretch: 1;
+            text: @tr("Ponen todas las opciones de una vez");
+            vertical-alignment: center;
+            overflow: elide;
         }
         Boton {
             tipo: TipoBoton.texto;
@@ -131,6 +137,7 @@ component Opciones inherits VerticalLayout {
 
     spacing: 12px;
     Perfiles { }
+    Rotulo { text: @tr("Formato"); }
     HorizontalLayout {
         spacing: 10px;
         Alternativa {

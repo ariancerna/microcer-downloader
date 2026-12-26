@@ -256,3 +256,54 @@ export component NombrePerfil inherits Dialogo {
         }
     }
 }
+
+export component OtroNombre inherits Dialogo {
+    property <bool> libre: Estado.nombre-libre(Estado.renombrando, campo.text);
+
+    function guardar() {
+        if (root.libre) {
+            Estado.renombrar-perfil(Estado.renombrando, campo.text);
+            root.cerrar();
+        }
+    }
+
+    titulo: @tr("Cambiar nombre");
+    alto: 210px;
+    enfocar: false;
+    cerrar => { Estado.renombrando = -1; }
+    campo := LineEdit {
+        accessible-label: @tr("Nombre del perfil");
+        placeholder-text: @tr("Nombre del perfil");
+        accepted => { root.guardar(); }
+        key-pressed(evento) => {
+            if (evento.text == Key.Escape) {
+                root.cerrar();
+                return accept;
+            }
+            return reject;
+        }
+        init => {
+            self.text = Estado.perfiles[Estado.renombrando];
+            self.focus();
+        }
+    }
+    Nota {
+        vertical-stretch: 1;
+        text: campo.text != "" && !root.libre ? @tr("Ya hay otro con ese nombre.") : "";
+        color: Tema.peligro;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Boton {
+            texto: @tr("Cancelar");
+            pulsado => { root.cerrar(); }
+        }
+        Boton {
+            tipo: TipoBoton.principal;
+            texto: @tr("Guardar");
+            activo: root.libre;
+            pulsado => { root.guardar(); }
+        }
+    }
+}

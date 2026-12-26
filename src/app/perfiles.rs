@@ -210,6 +210,28 @@ impl App {
         self.pintar(|app, v| app.mostrar_perfiles(&v.global::<Estado>()));
     }
 
+    pub(super) fn renombrar_perfil(self: &Arc<Self>, cual: i32, nombre: &str) {
+        let mut perfiles = self.perfiles();
+        if perfiles::renombrar(&mut perfiles, cual as usize, nombre) {
+            self.cambiar_ajustes(|a| a.perfiles = Some(perfiles));
+        }
+        self.pintar(|app, v| app.mostrar_perfiles(&v.global::<Estado>()));
+    }
+
+    pub(super) fn nombre_libre(&self, cual: i32, nombre: &str) -> bool {
+        perfiles::nombre_libre(&self.perfiles(), cual as usize, nombre)
+    }
+
+    /// Los perfiles de ejemplo que se guardaron con su nombre anterior.
+    pub(super) fn actualizar_perfiles(self: &Arc<Self>) {
+        let guardados = self.ajustes().perfiles.clone();
+        if let Some(mut perfiles) = guardados
+            && perfiles::actualizar_nombres(&mut perfiles)
+        {
+            self.cambiar_ajustes(|a| a.perfiles = Some(perfiles));
+        }
+    }
+
     pub(super) fn existe_perfil(&self, nombre: &str) -> bool {
         perfiles::buscar(&self.perfiles(), nombre).is_some()
     }

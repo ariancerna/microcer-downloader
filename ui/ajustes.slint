@@ -198,15 +198,23 @@ export component Ajustes inherits ScrollView {
             }
             for perfil[i] in Estado.perfiles: Fila {
                 nombre: perfil;
-                Boton {
-                    tipo: TipoBoton.peligro;
-                    texto: @tr("Borrar");
-                    descripcion: perfil;
-                    pulsado => { Estado.borrar-perfil(i); }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Boton {
+                        tipo: TipoBoton.peligro;
+                        texto: @tr("Borrar");
+                        descripcion: perfil;
+                        pulsado => { Estado.borrar-perfil(i); }
+                    }
+                    Boton {
+                        texto: @tr("Cambiar nombre");
+                        descripcion: perfil;
+                        pulsado => { Estado.renombrando = i; }
+                    }
                 }
             }
             if Estado.perfiles.length > 0: Nota {
-                text: @tr("Para cambiar uno, elígelo en un resultado, ajusta las opciones y guárdalo con el mismo nombre.");
+                text: @tr("Para cambiar sus opciones, elígelo en un resultado, ajústalas y guárdalo con el mismo nombre.");
                 wrap: word-wrap;
             }
         }
@@ -227,11 +235,11 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
-                nombre: @tr("Colores");
+                nombre: @tr("Tema");
                 ComboBox {
                     width: 190px;
-                    accessible-label: @tr("Colores");
-                    model: [@tr("Igual que Windows"), @tr("Claros"), @tr("Oscuros")];
+                    accessible-label: @tr("Tema");
+                    model: [@tr("Igual que Windows"), @tr("Claro"), @tr("Oscuro")];
                     current-index: Estado.apariencia;
                     selected => {
                         Estado.apariencia = self.current-index;

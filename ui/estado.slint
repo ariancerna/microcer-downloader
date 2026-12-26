@@ -135,6 +135,10 @@ export global Estado {
     callback aplicar-perfil(int);
     callback guardar-perfil(string);
     callback borrar-perfil(int);
+    // Perfil al que se le cambia el nombre; -1 si a ninguno
+    in-out property <int> renombrando: -1;
+    callback renombrar-perfil(int, string);
+    pure callback nombre-libre(int, string) -> bool;
     callback revisar-perfil();
     pure callback existe-perfil(string) -> bool;
     callback descargar();
