@@ -14,6 +14,8 @@ pub struct Ajustes {
     /// Calidad de video que se propone; si no existe, la inmediata inferior.
     pub altura: u32,
     pub kbps: u32,
+    /// Poner la miniatura como carátula en la música.
+    pub caratula: bool,
     /// Cuántas descargas corren a la vez.
     pub simultaneas: usize,
     pub abrir_carpeta: bool,
@@ -29,6 +31,7 @@ impl Default for Ajustes {
             musica: false,
             altura: 1080,
             kbps: 192,
+            caratula: true,
             simultaneas: 2,
             abrir_carpeta: false,
             actualizar_ytdlp: true,
@@ -42,7 +45,7 @@ impl Ajustes {
         calidades
             .iter()
             .position(|c| match c.pedido {
-                Pedido::Audio { kbps } => kbps <= self.kbps,
+                Pedido::Audio { kbps, .. } => kbps <= self.kbps,
                 Pedido::Video { .. } => c.altura <= self.altura,
             })
             .unwrap_or(calidades.len().saturating_sub(1))
@@ -52,7 +55,7 @@ impl Ajustes {
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use crate::descarga::formatos::calidades_mp3;
+    use crate::descarga::formatos::{Contenedor, Sonido, calidades_audio};
 
     #[test]
     fn propone_la_calidad_preferida_o_la_mas_cercana() {
@@ -63,12 +66,13 @@ mod pruebas {
             pedido: Pedido::Video {
                 pistas: None,
                 lado: None,
+                contenedor: Contenedor::Mp4,
             },
         };
         let a = Ajustes::default();
         assert_eq!(a.elegir(&[video(2160), video(1080), video(720)]), 1);
         assert_eq!(a.elegir(&[video(2160), video(720)]), 1);
         assert_eq!(a.elegir(&[video(2160), video(1440)]), 1);
-        assert_eq!(a.elegir(&calidades_mp3(None)), 1);
+        assert_eq!(a.elegir(&calidades_audio(&[], None, Sonido::Mp3)), 1);
     }
 }

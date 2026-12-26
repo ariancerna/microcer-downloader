@@ -23,6 +23,26 @@ pub struct Formato {
     pub has_drm: Option<serde_json::Value>,
 }
 
+/// Tipo de archivo de video.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Contenedor {
+    #[default]
+    Mp4,
+    Mkv,
+    Webm,
+}
+
+/// Tipo de archivo de música.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Sonido {
+    #[default]
+    Mp3,
+    M4a,
+    Opus,
+    Wav,
+    Flac,
+}
+
 /// Lo que el usuario eligió. Se guarda para poder reanudar.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Pedido {
@@ -31,9 +51,16 @@ pub enum Pedido {
         pistas: Option<String>,
         /// Lado menor de la imagen, en píxeles.
         lado: Option<u32>,
+        #[serde(default)]
+        contenedor: Contenedor,
     },
     Audio {
         kbps: u32,
+        #[serde(default)]
+        sonido: Sonido,
+        /// Poner la miniatura como carátula.
+        #[serde(default)]
+        caratula: bool,
     },
 }
 
@@ -51,6 +78,69 @@ const ALTURA_MAXIMA: u32 = 2160;
 /// Hasta aquí se prefiere H.264, que abre cualquier reproductor.
 const ALTURA_COMPATIBLE: u32 = 1080;
 pub const KBPS: [u32; 3] = [320, 192, 128];
+/// Para cuando el sitio no tiene el sonido original en el formato pedido.
+const KBPS_AL_CONVERTIR: u32 = 192;
+
+impl Contenedor {
+    pub const TODOS: [Self; 3] = [Self::Mp4, Self::Mkv, Self::Webm];
+
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Mp4 => "mp4",
+            Self::Mkv => "mkv",
+            Self::Webm => "webm",
+        }
+    }
+
+    pub fn nota(self) -> &'static str {
+        match self {
+            Self::Mp4 => "Abre en cualquier dispositivo.",
+            Self::Mkv => "Guarda la mejor versión del sitio. Algunos televisores no lo abren.",
+            Self::Webm => "Formato libre y ligero. Algunos televisores no lo abren.",
+        }
+    }
+
+    fn admite(self, video: &Formato) -> bool {
+        self != Self::Webm || video.codec_empieza(&["vp", "av01"])
+    }
+}
+
+impl Sonido {
+    pub const TODOS: [Self; 5] = [Self::Mp3, Self::M4a, Self::Opus, Self::Wav, Self::Flac];
+
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Mp3 => "mp3",
+            Self::M4a => "m4a",
+            Self::Opus => "opus",
+            Self::Wav => "wav",
+            Self::Flac => "flac",
+        }
+    }
+
+    pub fn nota(self) -> &'static str {
+        match self {
+            Self::Mp3 => "Suena en cualquier dispositivo.",
+            Self::M4a => "Conserva el sonido del sitio, sin reconvertirlo.",
+            Self::Opus => "Conserva el sonido del sitio, sin reconvertirlo. Pesa menos.",
+            Self::Wav | Self::Flac => "Pesa mucho más, pero no suena mejor que el original.",
+        }
+    }
+
+    /// Los WAV no tienen dónde guardar una imagen.
+    pub fn admite_caratula(self) -> bool {
+        self != Self::Wav
+    }
+
+    /// Pista que ya viene en este formato y no hace falta reconvertir.
+    fn seleccion(self) -> &'static str {
+        match self {
+            Self::M4a => "ba[acodec^=mp4a]/ba/b",
+            Self::Opus => "ba[acodec=opus]/ba/b",
+            _ => "ba/b",
+        }
+    }
+}
 
 impl Formato {
     fn tiene(codec: &Option<String>) -> bool {
@@ -69,10 +159,20 @@ impl Formato {
         self.has_drm.as_ref().is_some_and(|v| *v == true)
     }
 
-    fn es_h264(&self) -> bool {
+    fn codec_empieza(&self, inicios: &[&str]) -> bool {
         self.vcodec
             .as_deref()
-            .is_some_and(|c| c.starts_with("avc") || c.starts_with("h264"))
+            .is_some_and(|c| inicios.iter().any(|i| c.starts_with(i)))
+    }
+
+    fn suena_en(&self, codecs: &[&str]) -> bool {
+        self.acodec
+            .as_deref()
+            .is_some_and(|c| codecs.iter().any(|i| c.starts_with(i)))
+    }
+
+    fn es_h264(&self) -> bool {
+        self.codec_empieza(&["avc", "h264"])
     }
 
     fn es_sdr(&self) -> bool {
@@ -118,12 +218,32 @@ impl Formato {
     }
 }
 
+/// Tipos de archivo que se pueden crear sin reconvertir el video.
+pub fn contenedores(formatos: &[Formato]) -> Vec<Contenedor> {
+    let sirve = |c: &Contenedor| match c {
+        Contenedor::Webm => {
+            formatos.iter().any(|f| f.es_video() && c.admite(f))
+                && (formatos
+                    .iter()
+                    .any(|f| c.admite(f) && f.suena_en(SONIDO_WEBM))
+                    || mejor_audio(formatos, *c).is_some())
+        }
+        _ => true,
+    };
+    Contenedor::TODOS.into_iter().filter(sirve).collect()
+}
+
 /// Calidades de video disponibles, de mayor a menor.
-pub fn calidades(formatos: &[Formato], duracion: Option<f64>) -> Vec<Calidad> {
-    let audio = mejor_audio(formatos);
+pub fn calidades(
+    formatos: &[Formato],
+    duracion: Option<f64>,
+    contenedor: Contenedor,
+) -> Vec<Calidad> {
+    let audio = mejor_audio(formatos, contenedor);
     let videos: Vec<&Formato> = formatos
         .iter()
         .filter(|f| f.es_video() && !f.con_drm() && !f.format_id.is_empty())
+        .filter(|f| contenedor.admite(f))
         .collect();
 
     let mut alturas: Vec<u32> = videos
@@ -137,8 +257,8 @@ pub fn calidades(formatos: &[Formato], duracion: Option<f64>) -> Vec<Calidad> {
     let mut lista: Vec<Calidad> = alturas
         .into_iter()
         .filter_map(|altura| {
-            let video = mejor_video(&videos, altura)?;
-            Some(calidad(video, altura, audio, duracion))
+            let video = mejor_video(&videos, altura, contenedor)?;
+            Some(calidad(video, altura, audio, duracion, contenedor))
         })
         .collect();
 
@@ -151,13 +271,18 @@ pub fn calidades(formatos: &[Formato], duracion: Option<f64>) -> Vec<Calidad> {
             pedido: Pedido::Video {
                 pistas: None,
                 lado: None,
+                contenedor,
             },
         });
     }
     lista
 }
 
-fn mejor_video<'a>(videos: &[&'a Formato], altura: u32) -> Option<&'a Formato> {
+fn mejor_video<'a>(
+    videos: &[&'a Formato],
+    altura: u32,
+    contenedor: Contenedor,
+) -> Option<&'a Formato> {
     videos
         .iter()
         .enumerate()
@@ -165,7 +290,8 @@ fn mejor_video<'a>(videos: &[&'a Formato], altura: u32) -> Option<&'a Formato> {
         .max_by_key(|(i, f)| {
             (
                 f.es_sdr(),
-                altura > ALTURA_COMPATIBLE || f.es_h264(),
+                // Los demás contenedores se eligen por calidad, no por compatibilidad.
+                contenedor != Contenedor::Mp4 || altura > ALTURA_COMPATIBLE || f.es_h264(),
                 f.es_directo(),
                 *i,
             )
@@ -173,18 +299,21 @@ fn mejor_video<'a>(videos: &[&'a Formato], altura: u32) -> Option<&'a Formato> {
         .map(|(_, f)| *f)
 }
 
-/// El idioma original manda; después, estéreo y AAC, que admite cualquier MP4.
-fn mejor_audio(formatos: &[Formato]) -> Option<&Formato> {
+const SONIDO_WEBM: &[&str] = &["opus", "vorbis"];
+
+/// El idioma original manda; después, estéreo y, en MP4, AAC.
+fn mejor_audio(formatos: &[Formato], contenedor: Contenedor) -> Option<&Formato> {
     formatos
         .iter()
         .enumerate()
         .filter(|(_, f)| f.es_audio() && !f.con_drm() && !f.format_id.is_empty())
+        .filter(|(_, f)| contenedor != Contenedor::Webm || f.suena_en(SONIDO_WEBM))
         .max_by_key(|(i, f)| {
             (
                 f.language_preference.unwrap_or(-1.0) as i64,
                 // El sonido 5.1 pesa el triple y casi nadie lo aprovecha.
                 f.audio_channels.is_none_or(|c| c <= 2.0),
-                f.ext.as_deref() == Some("m4a"),
+                contenedor != Contenedor::Mp4 || f.ext.as_deref() == Some("m4a"),
                 f.es_directo(),
                 *i,
             )
@@ -197,6 +326,7 @@ fn calidad(
     altura: u32,
     audio: Option<&Formato>,
     duracion: Option<f64>,
+    contenedor: Contenedor,
 ) -> Calidad {
     let audio = audio.filter(|_| video.acodec.as_deref() == Some("none"));
     let mut nombre = nombre_altura(altura);
@@ -218,23 +348,51 @@ fn calidad(
         pedido: Pedido::Video {
             pistas: Some(pistas),
             lado: video.lado(),
+            contenedor,
         },
     }
 }
 
-pub fn calidades_mp3(duracion: Option<f64>) -> Vec<Calidad> {
-    KBPS.into_iter()
-        .map(|kbps| Calidad {
-            nombre: format!("{kbps} kbps"),
-            altura: 0,
-            bytes: duracion.map(|d| (d * f64::from(kbps) * 1000.0 / 8.0) as u64),
-            pedido: Pedido::Audio { kbps },
-        })
-        .collect()
+/// Calidades de música. Solo el MP3 deja elegir: los demás conservan el original.
+pub fn calidades_audio(
+    formatos: &[Formato],
+    duracion: Option<f64>,
+    sonido: Sonido,
+) -> Vec<Calidad> {
+    let con_kbps = |kbps: u32| duracion.map(|d| (d * f64::from(kbps) * 1000.0 / 8.0) as u64);
+    let calidad = |nombre: String, kbps, bytes| Calidad {
+        nombre,
+        altura: 0,
+        bytes,
+        pedido: Pedido::Audio {
+            kbps,
+            sonido,
+            caratula: false,
+        },
+    };
+    let original = |codec: &str| {
+        formatos
+            .iter()
+            .rfind(|f| f.es_audio() && f.suena_en(&[codec]))
+            .and_then(|f| f.bytes(duracion))
+            .or(con_kbps(KBPS_AL_CONVERTIR))
+    };
+    let unica = |nombre: &str, bytes| vec![calidad(nombre.into(), KBPS_AL_CONVERTIR, bytes)];
+    match sonido {
+        Sonido::Mp3 => KBPS
+            .into_iter()
+            .map(|kbps| calidad(format!("{kbps} kbps"), kbps, con_kbps(kbps)))
+            .collect(),
+        Sonido::M4a => unica("Original", original("mp4a")),
+        Sonido::Opus => unica("Original", original("opus")),
+        Sonido::Wav => unica("Sin comprimir", con_kbps(1536)),
+        // Lo que suele ocupar la música una vez comprimida sin pérdida.
+        Sonido::Flac => unica("Sin pérdida", con_kbps(900)),
+    }
 }
 
 /// Calidades para una lista: cada video usa la más alta que no pase de la elegida.
-pub fn calidades_lista() -> Vec<Calidad> {
+pub fn calidades_lista(contenedor: Contenedor) -> Vec<Calidad> {
     [2160, 1440, 1080, 720, 480, 360]
         .into_iter()
         .map(|altura| Calidad {
@@ -244,6 +402,7 @@ pub fn calidades_lista() -> Vec<Calidad> {
             pedido: Pedido::Video {
                 pistas: None,
                 lado: Some(altura),
+                contenedor,
             },
         })
         .collect()
@@ -263,7 +422,21 @@ impl Pedido {
     }
 
     pub fn extension(&self) -> &'static str {
-        if self.es_audio() { "mp3" } else { "mp4" }
+        match self {
+            Self::Video { contenedor, .. } => contenedor.extension(),
+            Self::Audio { sonido, .. } => sonido.extension(),
+        }
+    }
+
+    /// Pone o quita la carátula, si el formato la admite.
+    pub fn con_caratula(mut self, si: bool) -> Self {
+        if let Self::Audio {
+            sonido, caratula, ..
+        } = &mut self
+        {
+            *caratula = si && sonido.admite_caratula();
+        }
+        self
     }
 
     /// Cuántos archivos bajará yt-dlp antes de unirlos.
@@ -278,44 +451,79 @@ impl Pedido {
 
     pub fn argumentos(&self) -> Vec<String> {
         match self {
-            Self::Audio { kbps } => [
-                "--format",
-                "ba/b",
-                "--extract-audio",
-                "--audio-format",
-                "mp3",
-                "--audio-quality",
-                &format!("{kbps}K"),
-                "--embed-metadata",
-            ]
-            .map(str::to_owned)
-            .to_vec(),
-            Self::Video { pistas, lado } => {
+            Self::Audio {
+                kbps,
+                sonido,
+                caratula,
+            } => {
+                let mut args = vec![
+                    "--format".to_owned(),
+                    sonido.seleccion().into(),
+                    "--extract-audio".into(),
+                    "--audio-format".into(),
+                    sonido.extension().into(),
+                    "--audio-quality".into(),
+                    format!("{kbps}K"),
+                    "--embed-metadata".into(),
+                ];
+                if *caratula {
+                    args.extend(CARATULA.map(str::to_owned));
+                }
+                args
+            }
+            Self::Video {
+                pistas,
+                lado,
+                contenedor,
+            } => {
+                let parecido = match contenedor {
+                    Contenedor::Webm => {
+                        "bv*[vcodec~='^(vp|av01)']+ba[acodec~='^(opus|vorbis)']/bv*+ba/b"
+                    }
+                    _ => "bv*+ba/b",
+                };
                 // Si las pistas exactas ya no existen, se busca lo más parecido.
                 let formato = match pistas {
-                    Some(p) => format!("{p}/bv*+ba/b"),
-                    None => "bv*+ba/b".into(),
+                    Some(p) => format!("{p}/{parecido}"),
+                    None => parecido.into(),
                 };
                 let mut orden = vec![format!("res:{}", lado.unwrap_or(ALTURA_MAXIMA))];
                 orden.push("hdr:SDR".into());
-                if lado.is_none_or(|l| l <= ALTURA_COMPATIBLE) {
-                    orden.push("vcodec:h264".into());
+                if *contenedor == Contenedor::Mp4 {
+                    if lado.is_none_or(|l| l <= ALTURA_COMPATIBLE) {
+                        orden.push("vcodec:h264".into());
+                    }
+                    orden.push("aext:m4a".into());
                 }
-                orden.push("aext:m4a".into());
+                // Un video que no cabe en WebM se guarda en MKV sin reconvertirlo.
+                let (union, cambio) = match contenedor {
+                    Contenedor::Mp4 => ("mp4", "mp4"),
+                    Contenedor::Mkv => ("mkv", "mkv"),
+                    Contenedor::Webm => ("webm/mkv", "webm>webm/mkv"),
+                };
                 vec![
                     "--format".into(),
                     formato,
                     "--format-sort".into(),
                     orden.join(","),
                     "--merge-output-format".into(),
-                    "mp4".into(),
+                    union.into(),
                     "--remux-video".into(),
-                    "mp4".into(),
+                    cambio.into(),
                 ]
             }
         }
     }
 }
+
+/// La miniatura se recorta al cuadrado, como la portada de un disco.
+const CARATULA: [&str; 5] = [
+    "--embed-thumbnail",
+    "--convert-thumbnails",
+    "jpg",
+    "--postprocessor-args",
+    "ThumbnailsConvertor+ffmpeg_o:-q:v 2 -vf crop=w='min(iw\\,ih)':h='min(iw\\,ih)'",
+];
 
 #[cfg(test)]
 mod pruebas {
@@ -368,7 +576,7 @@ mod pruebas {
             video("401", 3840, 2160, "av01", 300.0),
             video("571", 7680, 4320, "av01", 900.0),
         ];
-        let c = calidades(&formatos, Some(60.0));
+        let c = calidades(&formatos, Some(60.0), Contenedor::Mp4);
         let nombres: Vec<_> = c.iter().map(|c| c.nombre.as_str()).collect();
         assert_eq!(nombres, ["4K (2160p)", "1080p"]);
         assert_eq!(pistas(&c[0]), "401+140");
@@ -383,7 +591,10 @@ mod pruebas {
             audio("251-original", "webm", 10.0),
             video("137", 1920, 1080, "avc1", 1.0),
         ];
-        assert_eq!(pistas(&calidades(&formatos, None)[0]), "137+251-original");
+        assert_eq!(
+            pistas(&calidades(&formatos, None, Contenedor::Mp4)[0]),
+            "137+251-original"
+        );
     }
 
     #[test]
@@ -392,7 +603,7 @@ mod pruebas {
             video("vertical", 720, 1280, "avc1", 1.0),
             video("cine", 1920, 804, "avc1", 1.0),
         ];
-        let c = calidades(&formatos, None);
+        let c = calidades(&formatos, None, Contenedor::Mp4);
         assert_eq!((c[0].altura, pistas(&c[0])), (1080, "cine"));
         assert_eq!((c[1].altura, pistas(&c[1])), (720, "vertical"));
         assert!(
@@ -407,7 +618,10 @@ mod pruebas {
         let mut hdr = video("hdr", 3840, 2160, "vp9.2", 1.0);
         hdr.dynamic_range = Some("HDR10".into());
         let formatos = [video("sdr", 3840, 2160, "vp9", 1.0), hdr];
-        assert_eq!(pistas(&calidades(&formatos, None)[0]), "sdr");
+        assert_eq!(
+            pistas(&calidades(&formatos, None, Contenedor::Mp4)[0]),
+            "sdr"
+        );
     }
 
     #[test]
@@ -418,16 +632,74 @@ mod pruebas {
                 ..Default::default()
             }],
             None,
+            Contenedor::Mp4,
         );
         assert_eq!(c.len(), 1);
         assert_eq!(c[0].pedido.partes(), 1);
     }
 
     #[test]
+    fn cada_contenedor_elige_sus_pistas() {
+        let mut opus = audio("251", "webm", 10.0);
+        opus.acodec = Some("opus".into());
+        let formatos = [
+            audio("140", "m4a", 10.0),
+            opus,
+            video("137", 1920, 1080, "avc1.64", 100.0),
+            video("248", 1920, 1080, "vp9", 90.0),
+            video("22", 1280, 720, "avc1", 50.0),
+        ];
+        let de = |c| {
+            let lista = calidades(&formatos, None, c);
+            lista
+                .iter()
+                .map(|q| pistas(q).to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(contenedores(&formatos), Contenedor::TODOS);
+        assert_eq!(de(Contenedor::Mp4), ["137+140", "22+140"]);
+        assert_eq!(de(Contenedor::Mkv), ["248+251", "22+251"]);
+        assert_eq!(de(Contenedor::Webm), ["248+251"]);
+        // Solo con H.264 no se puede hacer un WebM sin reconvertir.
+        assert_eq!(
+            contenedores(&formatos[2..3]),
+            [Contenedor::Mp4, Contenedor::Mkv]
+        );
+    }
+
+    #[test]
+    fn la_musica_conserva_el_original_y_su_caratula() {
+        let mut aac = audio("140", "m4a", 1.0);
+        aac.acodec = Some("mp4a.40.2".into());
+        aac.filesize = Some(77.0);
+        let c = calidades_audio(&[aac], Some(8.0), Sonido::M4a);
+        assert_eq!((c.len(), c[0].bytes), (1, Some(77)));
+        assert_eq!(calidades_audio(&[], None, Sonido::Mp3).len(), 3);
+
+        let con = |s| {
+            calidades_audio(&[], None, s)[0]
+                .pedido
+                .clone()
+                .con_caratula(true)
+                .argumentos()
+                .contains(&"--embed-thumbnail".to_owned())
+        };
+        assert!(con(Sonido::Mp3) && con(Sonido::Flac) && !con(Sonido::Wav));
+    }
+
+    #[test]
+    fn lee_pedidos_de_versiones_anteriores() {
+        let v: Pedido = serde_json::from_str(r#"{"Video":{"pistas":"1","lado":720}}"#).unwrap();
+        assert_eq!(v.extension(), "mp4");
+        let a: Pedido = serde_json::from_str(r#"{"Audio":{"kbps":192}}"#).unwrap();
+        assert_eq!(a.extension(), "mp3");
+    }
+
+    #[test]
     fn no_agrega_audio_si_ya_lo_trae() {
         let mut completo = video("18", 640, 360, "avc1", 5.0);
         completo.acodec = Some("mp4a".into());
-        let c = calidades(&[audio("140", "m4a", 1.0), completo], None);
+        let c = calidades(&[audio("140", "m4a", 1.0), completo], None, Contenedor::Mp4);
         assert_eq!(pistas(&c[0]), "18");
         assert_eq!(c[0].bytes, Some(5));
     }

@@ -9,7 +9,10 @@ Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust
 ## Features
 
 - Paste a link to see its thumbnail, title, duration and approximate size
-- Download as MP4 (up to 4K) or MP3
+- Video as MP4, MKV or WebM, up to 4K
+- Music as MP3, M4A, Opus, WAV or FLAC, with cover art
+- Subtitles inside the video or as a separate `.srt` file
+- Download only part of a video or song
 - Download whole playlists or only the videos you pick, each playlist in its own folder
 - Download queue with 1 to 4 simultaneous downloads
 - Pause, resume and pick up where you left off, even after closing the app

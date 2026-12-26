@@ -32,6 +32,30 @@ pub fn duracion(segundos: f64) -> String {
     }
 }
 
+/// Lee un tiempo escrito a mano: `45`, `1:30`, `1:02:30` o `5,5`.
+pub fn leer_duracion(texto: &str) -> Option<f64> {
+    let partes: Vec<&str> = texto.trim().split(':').collect();
+    if partes.len() > 3 {
+        return None;
+    }
+    let mut total = 0.0;
+    for (i, parte) in partes.iter().enumerate() {
+        let valido = parte.starts_with(|c: char| c.is_ascii_digit())
+            && parte.len() <= 9
+            && parte
+                .chars()
+                .all(|c| c.is_ascii_digit() || matches!(c, '.' | ','));
+        let numero: f64 = valido
+            .then(|| parte.replace(',', ".").parse().ok())
+            .flatten()?;
+        if i > 0 && numero >= 60.0 {
+            return None;
+        }
+        total = total * 60.0 + numero;
+    }
+    Some(total)
+}
+
 /// Tiempo restante aproximado.
 pub fn espera(segundos: u64) -> String {
     match segundos {

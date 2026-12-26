@@ -10,6 +10,8 @@ pub enum Causa {
     EnlaceCaducado,
     ExtractorAntiguo,
     DemasiadasSolicitudes,
+    /// El sitio desconfía de toda la conexión, no de un video concreto.
+    PareceRobot,
     PideIniciarSesion,
     Edad,
     Privado,
@@ -64,9 +66,13 @@ impl Causa {
                 "El sitio pide una pausa",
                 "Se hicieron demasiadas consultas seguidas. Espera entre 15 y 30 minutos antes de reintentar.",
             ),
+            Self::PareceRobot => (
+                "El sitio bloqueó tu conexión por un tiempo",
+                "Recibió muchas consultas desde tu red y sospecha que es un robot. El video está bien: espera unas horas o prueba con otra red, como los datos del celular. Si usas una VPN, desactívala.",
+            ),
             Self::PideIniciarSesion => (
                 "El sitio pide iniciar sesión",
-                "Espera un rato o prueba con otra red. Si el video solo se ve con cuenta, por ahora no se puede descargar.",
+                "Este video solo se ve con una cuenta, así que por ahora no se puede descargar.",
             ),
             Self::Edad => (
                 "El video tiene restricción de edad",
@@ -297,10 +303,10 @@ const PISTAS: &[(Causa, &[&str])] = &[
             "live event has ended",
         ],
     ),
+    (Causa::PareceRobot, &["not a bot"]),
     (
         Causa::PideIniciarSesion,
         &[
-            "not a bot",
             "sign in",
             "log in",
             "login required",
@@ -413,7 +419,11 @@ mod pruebas {
                 Causa::Edad,
             ),
             (
-                "ERROR: [youtube] abc: Sign in to confirm you're not a bot.",
+                "ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies",
+                Causa::PareceRobot,
+            ),
+            (
+                "ERROR: [instagram] abc: This content requires login. Use --cookies",
                 Causa::PideIniciarSesion,
             ),
             (

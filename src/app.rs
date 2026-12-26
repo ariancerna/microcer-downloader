@@ -9,8 +9,12 @@ use std::thread;
 use image::RgbImage;
 use microcer::ajustes::Ajustes;
 use microcer::cola::{self, Arranque, Cola};
-use microcer::descarga::formatos::{Calidad, calidades_lista, calidades_mp3};
+use microcer::descarga::formatos::{
+    Calidad, Contenedor, Sonido, calidades, calidades_audio, calidades_lista, contenedores,
+};
 use microcer::descarga::info::{self, Hallado, Lista, Video};
+use microcer::descarga::recorte::Recorte;
+use microcer::descarga::subtitulos::{self, Eleccion};
 use microcer::descarga::tarea::{self, Evento, Final, Tarea, nombre_archivo};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas};
@@ -19,7 +23,8 @@ use microcer::proceso::Cancelacion;
 use microcer::reintentos::Reintentos;
 use microcer::{almacen, red, sistema, texto};
 use slint::{
-    ComponentHandle, Image, Model, ModelExt, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel, Weak,
+    ComponentHandle, Image, Model, ModelExt, ModelRc, Rgb8Pixel, SharedPixelBuffer, SharedString,
+    VecModel, Weak,
 };
 
 use crate::{
@@ -86,6 +91,8 @@ impl App {
         al!(on_reintentar, |app| app.reintentar());
         al!(on_cambiar_carpeta, |app| app.cambiar_carpeta());
         al!(on_descargar, |app| app.descargar());
+        al!(on_cambiar_formato, |app| app.cambiar_formato());
+        al!(on_revisar_recorte, |app| app.revisar_recorte());
         al!(on_buscar_lista, |app| app.buscar_lista());
         al!(on_elegir, |app, i| app.elegir(Some(i as usize), None));
         al!(on_elegir_todos, |app, si| app.elegir(None, Some(si)));
@@ -301,12 +308,8 @@ impl App {
         self.pintar(move |app, v| {
             let e = v.global::<Estado>();
             e.set_ofrece_lista(app.busqueda().lista_completa.is_some());
-            let ajustes = app.ajustes().clone();
-            e.set_videos(opciones(&video.mp4));
-            e.set_audios(opciones(&video.mp3));
-            e.set_video_elegido(ajustes.elegir(&video.mp4) as i32);
-            e.set_audio_elegido(ajustes.elegir(&video.mp3) as i32);
-            e.set_musica(ajustes.musica);
+            app.mostrar_formatos(&e, true);
+            e.set_musica(app.ajustes().musica);
             let detalle: Vec<_> = [video.autor, video.sitio]
                 .into_iter()
                 .filter(|t| !t.is_empty())
@@ -353,7 +356,6 @@ impl App {
         }
         self.pintar(move |app, v| {
             let e = v.global::<Estado>();
-            let ajustes = app.ajustes().clone();
             let videos: Vec<_> = lista
                 .videos
                 .iter()
@@ -372,18 +374,151 @@ impl App {
                 .into_iter()
                 .filter(|t| !t.is_empty())
                 .collect();
-            let (mp4, mp3) = (calidades_lista(), calidades_mp3(None));
-            e.set_video_elegido(ajustes.elegir(&mp4) as i32);
-            e.set_audio_elegido(ajustes.elegir(&mp3) as i32);
-            e.set_videos(opciones_con(&mp4, |_| "Como máximo".into()));
-            e.set_audios(opciones_con(&mp3, |_| "Por canción".into()));
-            e.set_musica(ajustes.musica);
+            app.mostrar_formatos(&e, true);
+            e.set_musica(app.ajustes().musica);
             e.set_lista_titulo(lista.titulo.into());
             e.set_lista_detalle(detalle.join(" · ").into());
             e.set_elegidos(videos.len() as i32);
             e.set_lista(ModelRc::new(VecModel::from(videos)));
             e.set_busqueda(Busqueda::Coleccion);
         });
+    }
+
+    /// Calidades de video y de música para los tipos de archivo elegidos.
+    fn calidades(&self, e: &Estado) -> [Vec<Calidad>; 2] {
+        let contenedor = Contenedor::TODOS[e.get_contenedor().clamp(0, 2) as usize];
+        let sonido = Sonido::TODOS[e.get_sonido().clamp(0, 4) as usize];
+        match &self.busqueda().video {
+            Some(v) => [
+                calidades(&v.formatos, v.duracion, contenedor),
+                calidades_audio(&v.formatos, v.duracion, sonido),
+            ],
+            None => [
+                calidades_lista(contenedor),
+                calidades_audio(&[], None, sonido),
+            ],
+        }
+    }
+
+    fn calidad_elegida(&self, e: &Estado) -> Option<Calidad> {
+        let [videos, audios] = self.calidades(e);
+        let mut calidad = if e.get_musica() {
+            audios.into_iter().nth(e.get_audio_elegido() as usize)
+        } else {
+            videos.into_iter().nth(e.get_video_elegido() as usize)
+        }?;
+        calidad.pedido = calidad.pedido.con_caratula(e.get_caratula());
+        Some(calidad)
+    }
+
+    /// Muestra las calidades del tipo de archivo elegido. Con un resultado
+    /// nuevo se propone la habitual; si no, se conserva la que estaba marcada.
+    fn mostrar_formatos(&self, e: &Estado, nuevo: bool) {
+        let posibles = match &self.busqueda().video {
+            Some(v) => contenedores(&v.formatos),
+            None => Contenedor::TODOS.to_vec(),
+        };
+        if e.get_contenedor() as usize >= posibles.len() {
+            e.set_contenedor(0);
+        }
+        if nuevo {
+            let idiomas = match &self.busqueda().video {
+                Some(v) => v.subtitulos.iter().map(|s| s.nombre.clone()).collect(),
+                None => subtitulos::PARA_LISTAS
+                    .map(|i| subtitulos::nombre(i, None))
+                    .to_vec(),
+            };
+            let todos = std::iter::once("Sin subtítulos".to_owned()).chain(idiomas);
+            let todos: Vec<SharedString> = todos.map(Into::into).collect();
+            e.set_idiomas(ModelRc::new(VecModel::from(todos)));
+            e.set_idioma(0);
+            let duracion = self.busqueda().video.as_ref().and_then(|v| v.duracion);
+            e.set_recortar(false);
+            e.set_desde("0:00".into());
+            e.set_hasta(duracion.map(texto::duracion).unwrap_or_default().into());
+        }
+        e.set_contenedores(nombres(posibles.iter().map(|c| c.extension())));
+        e.set_sonidos(nombres(Sonido::TODOS.iter().map(|s| s.extension())));
+        e.set_nota_video(Contenedor::TODOS[e.get_contenedor() as usize].nota().into());
+        let sonido = Sonido::TODOS[e.get_sonido() as usize];
+        e.set_nota_audio(sonido.nota().into());
+        e.set_admite_caratula(sonido.admite_caratula());
+
+        let ajustes = self.ajustes().clone();
+        let elegir = |calidades: &[Calidad], antes: Option<Opcion>| {
+            let misma = antes
+                .filter(|_| !nuevo)
+                .and_then(|o| calidades.iter().position(|c| o.nombre == c.nombre.as_str()));
+            misma.unwrap_or_else(|| ajustes.elegir(calidades)) as i32
+        };
+        let [videos, audios] = self.calidades(e);
+        let video = elegir(
+            &videos,
+            e.get_videos().row_data(e.get_video_elegido() as usize),
+        );
+        let audio = elegir(
+            &audios,
+            e.get_audios().row_data(e.get_audio_elegido() as usize),
+        );
+        let es_lista = self.busqueda().video.is_none();
+        let pie = |c: &Calidad| match c.bytes {
+            Some(b) => format!("Aprox. {}", texto::tamano(b)),
+            None if !es_lista => "Tamaño desconocido".into(),
+            None if c.pedido.es_audio() => "Por canción".into(),
+            None => "Como máximo".into(),
+        };
+        e.set_videos(opciones(&videos, pie));
+        e.set_audios(opciones(&audios, pie));
+        e.set_video_elegido(video);
+        e.set_audio_elegido(audio);
+    }
+
+    fn subtitulos_elegidos(&self, e: &Estado) -> Option<Eleccion> {
+        let i = usize::try_from(e.get_idioma()).ok()?.checked_sub(1)?;
+        if e.get_musica() {
+            return None;
+        }
+        let idioma = match &self.busqueda().video {
+            Some(v) => v.subtitulos.get(i)?.codigo.clone(),
+            None => (*subtitulos::PARA_LISTAS.get(i)?).to_owned(),
+        };
+        Some(Eleccion {
+            idioma,
+            aparte: e.get_srt_aparte(),
+        })
+    }
+
+    /// Fragmento pedido, o el motivo por el que no sirve lo escrito.
+    fn recorte(&self, e: &Estado) -> Option<Result<Recorte, String>> {
+        if !e.get_recortar() || !e.get_admite_recorte() {
+            return None;
+        }
+        let duracion = self.busqueda().video.as_ref()?.duracion;
+        Some(Recorte::leer(&e.get_desde(), &e.get_hasta(), duracion))
+    }
+
+    fn revisar_recorte(&self) {
+        let Some(ventana) = self.ventana.upgrade() else {
+            return;
+        };
+        let e = ventana.global::<Estado>();
+        let recorte = self.recorte(&e);
+        e.set_recorte_valido(!matches!(recorte, Some(Err(_))));
+        let nota = match recorte {
+            Some(Ok(r)) => format!(
+                "Se guardará un fragmento de {}.",
+                texto::duracion(r.segundos())
+            ),
+            Some(Err(motivo)) => motivo,
+            None => String::new(),
+        };
+        e.set_nota_recorte(nota.into());
+    }
+
+    fn cambiar_formato(&self) {
+        if let Some(ventana) = self.ventana.upgrade() {
+            self.mostrar_formatos(&ventana.global::<Estado>(), false);
+        }
     }
 
     fn buscar_lista(self: &Arc<Self>) {
@@ -419,14 +554,10 @@ impl App {
         let Some(lista) = self.busqueda().lista.clone() else {
             return;
         };
-        let (calidades, elegida) = if e.get_musica() {
-            (calidades_mp3(None), e.get_audio_elegido())
-        } else {
-            (calidades_lista(), e.get_video_elegido())
-        };
-        let Some(calidad) = calidades.get(elegida as usize) else {
+        let Some(calidad) = self.calidad_elegida(&e) else {
             return;
         };
+        let subtitulos = self.subtitulos_elegidos(&e);
         let ahora = chrono::Utc::now().timestamp_millis();
         // Cada lista queda en su propia carpeta, que se crea al empezar.
         let destino = self
@@ -446,11 +577,13 @@ impl App {
                     titulo: video.titulo,
                     autor: lista.autor.clone(),
                     duracion: video.duracion,
-                    calidad: nombre_calidad(calidad),
+                    calidad: nombre_calidad(&calidad),
                     pedido: calidad.pedido.clone(),
                     bytes: None,
                     destino: destino.clone(),
                     miniatura: video.miniatura,
+                    subtitulos: subtitulos.clone(),
+                    recorte: None,
                 };
                 (tarea, None)
             })
@@ -496,29 +629,42 @@ impl App {
             return;
         };
         let e = ventana.global::<Estado>();
-        let b = self.busqueda();
-        let Some(video) = b.video.clone() else { return };
-        let (lista, elegida) = if e.get_musica() {
-            (&video.mp3, e.get_audio_elegido())
-        } else {
-            (&video.mp4, e.get_video_elegido())
-        };
-        let Some(calidad) = lista.get(elegida as usize) else {
+        let Some(video) = self.busqueda().video.clone() else {
             return;
         };
+        let Some(calidad) = self.calidad_elegida(&e) else {
+            return;
+        };
+        let recorte = match self.recorte(&e) {
+            Some(Err(_)) => return,
+            Some(Ok(r)) => Some(r),
+            None => None,
+        };
+        let mut nombre = nombre_calidad(&calidad);
+        let mut bytes = calidad.bytes;
+        if let Some(r) = recorte {
+            nombre.push_str(&format!(
+                " · {} a {}",
+                texto::duracion(r.desde),
+                texto::duracion(r.hasta)
+            ));
+            let parte = video.duracion.map(|d| r.segundos() / d);
+            bytes = bytes.zip(parte).map(|(b, p)| (b as f64 * p) as u64);
+        }
         let tarea = Tarea {
             id: chrono::Utc::now().timestamp_millis().to_string(),
             url: video.url,
             titulo: video.titulo,
             autor: video.autor,
             duracion: video.duracion,
-            calidad: nombre_calidad(calidad),
-            pedido: calidad.pedido.clone(),
-            bytes: calidad.bytes,
+            calidad: nombre,
+            pedido: calidad.pedido,
+            bytes,
             destino: self.ajustes().carpeta.clone(),
             miniatura: video.miniatura,
+            subtitulos: self.subtitulos_elegidos(&e).filter(|_| recorte.is_none()),
+            recorte,
         };
-        drop(b);
         self.cambiar_cola(|c| c.agregar([(tarea, Some(video.json))]));
     }
 
@@ -606,6 +752,7 @@ impl App {
     fn mostrar_evento(self: &Arc<Self>, id: &str, evento: Evento) {
         let (detalle, avance, medida) = match evento {
             Evento::Preparando => ("Conectando…".to_owned(), None, false),
+            Evento::Recortando => ("Descargando la parte elegida…".to_owned(), None, false),
             Evento::Uniendo => ("Uniendo video y audio…".to_owned(), Some(1.0), false),
             Evento::Convirtiendo => ("Preparando el archivo final…".to_owned(), Some(1.0), false),
             Evento::RenovandoYtdlp => (
@@ -657,9 +804,18 @@ impl App {
     fn terminar(self: &Arc<Self>, tarea: Tarea, resultado: Resultado<Final>) {
         let id = tarea.id.clone();
         match resultado {
-            Ok(Final::Completa { archivo, bytes }) => {
+            Ok(Final::Completa {
+                archivo,
+                bytes,
+                sin_subtitulos,
+            }) => {
                 let detalle = format!(
-                    "Terminada · {} · {}",
+                    "Terminada{} · {} · {}",
+                    if sin_subtitulos {
+                        " sin subtítulos (no disponibles)"
+                    } else {
+                        ""
+                    },
                     texto::tamano(bytes),
                     archivo.file_name().unwrap_or_default().to_string_lossy()
                 );
@@ -809,6 +965,7 @@ impl App {
         e.set_prefiere_musica(a.musica);
         e.set_altura_preferida(a.altura as i32);
         e.set_kbps_preferidos(a.kbps as i32);
+        e.set_caratula(a.caratula);
         e.set_simultaneas(a.simultaneas as i32);
         e.set_abre_carpeta(a.abrir_carpeta);
         e.set_actualiza_solo(a.actualizar_ytdlp);
@@ -826,6 +983,7 @@ impl App {
             a.musica = e.get_prefiere_musica();
             a.altura = e.get_altura_preferida() as u32;
             a.kbps = e.get_kbps_preferidos() as u32;
+            a.caratula = e.get_caratula();
             a.simultaneas = e.get_simultaneas().clamp(1, 4) as usize;
             a.abrir_carpeta = e.get_abre_carpeta();
             a.actualizar_ytdlp = e.get_actualiza_solo();
@@ -887,14 +1045,13 @@ impl Fila {
     }
 }
 
-fn opciones(calidades: &[Calidad]) -> ModelRc<Opcion> {
-    opciones_con(calidades, |c| match c.bytes {
-        Some(b) => format!("Aprox. {}", texto::tamano(b)),
-        None => "Tamaño desconocido".into(),
-    })
+/// Tipos de archivo, tal como se leen en pantalla.
+fn nombres<'a>(extensiones: impl Iterator<Item = &'a str>) -> ModelRc<SharedString> {
+    let lista: Vec<_> = extensiones.map(|e| e.to_uppercase().into()).collect();
+    ModelRc::new(VecModel::from(lista))
 }
 
-fn opciones_con(calidades: &[Calidad], pie: impl Fn(&Calidad) -> String) -> ModelRc<Opcion> {
+fn opciones(calidades: &[Calidad], pie: impl Fn(&Calidad) -> String) -> ModelRc<Opcion> {
     let lista: Vec<_> = calidades
         .iter()
         .map(|c| Opcion {

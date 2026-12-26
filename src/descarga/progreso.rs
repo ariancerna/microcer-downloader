@@ -66,6 +66,10 @@ impl Contador {
     /// Lee lo que sigue a `MARCA_AVANCE`.
     pub fn anotar(&mut self, texto: &str) -> Option<Avance> {
         let (id, json) = texto.split_once(' ')?;
+        // Los subtítulos llegan sin identificador y no cuentan para la barra.
+        if id == "NA" {
+            return None;
+        }
         let crudo: Crudo = serde_json::from_str(json).ok()?;
         let hecho = crudo.downloaded_bytes? as u64;
         let total = crudo
@@ -137,5 +141,6 @@ mod pruebas {
             .unwrap();
         assert_eq!((a.hecho, a.total, a.fraccion), (10, None, None));
         assert!(c.anotar("basura").is_none());
+        assert!(c.anotar(r#"NA {"downloaded_bytes": 5}"#).is_none());
     }
 }
