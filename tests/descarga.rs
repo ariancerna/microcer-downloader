@@ -73,6 +73,7 @@ impl Prueba {
                     pistas: None,
                     lado: None,
                     contenedor: Default::default(),
+                    voz: None,
                 },
                 bytes: None,
                 destino,

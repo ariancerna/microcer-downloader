@@ -284,9 +284,13 @@ impl App {
             if let i @ 1..=2 = e.get_idioma() {
                 e.set_idioma(3 - i);
             }
+            if let i @ 1..=2 = e.get_voz() {
+                e.set_voz(3 - i);
+            }
         }
         if hay_video || hay_lista {
             self.nombrar_subtitulos(e);
+            self.nombrar_voces(e);
             self.mostrar_formatos(e, false);
             self.revisar_recorte();
         }

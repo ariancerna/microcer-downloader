@@ -8,18 +8,24 @@ impl App {
         self.calidades_de(
             Contenedor::TODOS[e.get_contenedor().clamp(0, 2) as usize],
             Sonido::TODOS[e.get_sonido().clamp(0, 4) as usize],
+            self.voz_elegida(e).as_deref(),
         )
     }
 
-    pub(super) fn calidades_de(&self, contenedor: Contenedor, sonido: Sonido) -> [Vec<Calidad>; 2] {
+    pub(super) fn calidades_de(
+        &self,
+        contenedor: Contenedor,
+        sonido: Sonido,
+        voz: Option<&str>,
+    ) -> [Vec<Calidad>; 2] {
         match &self.busqueda().video {
             Some(v) => [
-                calidades(&v.formatos, v.duracion, contenedor),
-                calidades_audio(&v.formatos, v.duracion, sonido),
+                calidades(&v.formatos, v.duracion, contenedor, voz),
+                calidades_audio(&v.formatos, v.duracion, sonido, voz),
             ],
             None => [
                 calidades_lista(contenedor),
-                calidades_audio(&[], None, sonido),
+                calidades_audio(&[], None, sonido, voz),
             ],
         }
     }
@@ -31,7 +37,10 @@ impl App {
         } else {
             videos.into_iter().nth(e.get_video_elegido() as usize)
         }?;
-        calidad.pedido = calidad.pedido.con_caratula(e.get_caratula());
+        calidad.pedido = calidad
+            .pedido
+            .con_caratula(e.get_caratula())
+            .con_voz(self.voz_elegida(e));
         Some(calidad)
     }
 
@@ -48,6 +57,8 @@ impl App {
         if nuevo {
             self.nombrar_subtitulos(e);
             e.set_idioma(0);
+            self.nombrar_voces(e);
+            e.set_voz(0);
             let duracion = self.busqueda().video.as_ref().and_then(|v| v.duracion);
             e.set_recortar(false);
             e.set_desde("0:00".into());
@@ -100,6 +111,41 @@ impl App {
         let todos = std::iter::once(ninguno).chain(idiomas);
         let todos: Vec<SharedString> = todos.map(Into::into).collect();
         e.set_idiomas(ModelRc::new(VecModel::from(todos)));
+    }
+
+    /// Con un solo idioma no hay nada que elegir y la lista queda vacía.
+    pub(super) fn nombrar_voces(&self, e: &Estado) {
+        let nombrar = |codigo: &str| subtitulos::nombre(codigo, None);
+        let (primera, otras) = match &self.busqueda().video {
+            Some(v) if v.voces.otras.is_empty() => {
+                return e.set_voces(ModelRc::default());
+            }
+            Some(v) => {
+                let habitual = nombrar(&v.voces.habitual);
+                let primera = if v.voces.es_original {
+                    trf!("{habitual} · original", "{habitual} · original")
+                } else {
+                    habitual
+                };
+                (primera, v.voces.otras.iter().map(|v| nombrar(v)).collect())
+            }
+            None => (
+                tr!("Original", "Original").to_owned(),
+                subtitulos::para_listas().map(nombrar).to_vec(),
+            ),
+        };
+        let todas = std::iter::once(primera).chain::<Vec<String>>(otras);
+        let todas: Vec<SharedString> = todas.map(Into::into).collect();
+        e.set_voces(ModelRc::new(VecModel::from(todas)));
+    }
+
+    /// Idioma del audio, si no es el que suena sin elegir nada.
+    pub(super) fn voz_elegida(&self, e: &Estado) -> Option<String> {
+        let i = usize::try_from(e.get_voz()).ok()?.checked_sub(1)?;
+        match &self.busqueda().video {
+            Some(v) => v.voces.otras.get(i).cloned(),
+            None => subtitulos::para_listas().get(i).map(|v| (*v).to_owned()),
+        }
     }
 
     pub(super) fn subtitulos_elegidos(&self, e: &Estado) -> Option<Eleccion> {
@@ -174,7 +220,7 @@ pub(super) fn nombre_calidad(calidad: &Calidad) -> String {
     let extension = calidad.pedido.extension().to_uppercase();
     let sin_medida = match &calidad.pedido {
         Pedido::Video { .. } => calidad.altura == 0,
-        Pedido::Audio { sonido, .. } => matches!(sonido, Sonido::Wav | Sonido::Flac),
+        Pedido::Audio { sonido, .. } => *sonido != Sonido::Mp3,
     };
     if sin_medida {
         extension

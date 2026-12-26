@@ -64,7 +64,7 @@ fn lee_una_lista() {
 }
 
 fn mp4(v: &Video) -> Vec<Calidad> {
-    calidades(&v.formatos, v.duracion, Contenedor::Mp4)
+    calidades(&v.formatos, v.duracion, Contenedor::Mp4, None)
 }
 
 fn contiene(datos: &[u8], buscado: &[u8]) -> bool {
@@ -152,7 +152,7 @@ fn descarga_mp4() {
 #[ignore = "necesita internet"]
 fn descarga_mp3() {
     let v = video(CORTO);
-    let mut c = calidades_audio(&v.formatos, v.duracion, Sonido::Mp3).remove(1);
+    let mut c = calidades_audio(&v.formatos, v.duracion, Sonido::Mp3, None).remove(1);
     c.pedido = c.pedido.con_caratula(true);
     let (datos, eventos) = descargar("mp3", &v, &c);
     assert!(contiene(&datos, b"APIC"), "debe llevar la carátula");
@@ -171,7 +171,7 @@ fn descarga_subtitulos() {
         (Contenedor::Webm, false, b"D_WEBVTT/SUBTITLES"),
         (Contenedor::Mp4, true, b"ftyp"),
     ] {
-        let c = calidades(&v.formatos, v.duracion, contenedor).remove(0);
+        let c = calidades(&v.formatos, v.duracion, contenedor, None).remove(0);
         let eleccion = Eleccion {
             idioma: "en".into(),
             aparte,
@@ -190,7 +190,7 @@ fn descarga_solo_una_parte() {
     let destino = std::env::temp_dir().join("microcer-real-recorte");
     let _ = fs::remove_dir_all(&destino);
     fs::create_dir_all(&destino).unwrap();
-    let mut mp3 = calidades_audio(&v.formatos, v.duracion, Sonido::Mp3).remove(1);
+    let mut mp3 = calidades_audio(&v.formatos, v.duracion, Sonido::Mp3, None).remove(1);
     mp3.pedido = mp3.pedido.con_caratula(true);
     // Uno en 4K (VP9 o AV1), otro en H.264 y otro de música.
     let compatible = mp4(&v).into_iter().find(|c| c.altura == 720).unwrap();
@@ -236,7 +236,7 @@ fn descarga_los_demas_formatos() {
         (Contenedor::Webm, b"webm"),
     ] {
         assert!(contenedores(&v.formatos).contains(&contenedor));
-        let c = calidades(&v.formatos, v.duracion, contenedor).remove(0);
+        let c = calidades(&v.formatos, v.duracion, contenedor, None).remove(0);
         let (datos, _) = descargar(contenedor.extension(), &v, &c);
         assert!(contiene(&datos[..64], tipo), "{contenedor:?}");
     }
@@ -246,7 +246,7 @@ fn descarga_los_demas_formatos() {
         (Sonido::Wav, b"WAVE"),
         (Sonido::Flac, b"fLaC"),
     ] {
-        let mut c = calidades_audio(&v.formatos, v.duracion, sonido).remove(0);
+        let mut c = calidades_audio(&v.formatos, v.duracion, sonido, None).remove(0);
         c.pedido = c.pedido.con_caratula(true);
         let (datos, _) = descargar(sonido.extension(), &v, &c);
         assert!(contiene(&datos[..64], firma), "{sonido:?}");
@@ -462,6 +462,7 @@ fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u
             pistas: None,
             lado: None,
             contenedor: Default::default(),
+            voz: None,
         },
         bytes: None,
         destino: destino.clone(),
