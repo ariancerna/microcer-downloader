@@ -168,7 +168,9 @@ impl App {
         self.pintar(|app, v| {
             let filas: Vec<Trabajo> = app.cola().trabajos().iter().map(fila_de_cola).collect();
             let e = v.global::<Estado>();
-            e.set_resumen(resumen(&filas));
+            let resumen = resumen(&filas);
+            bandeja::mostrar_resumen(&resumen);
+            e.set_resumen(resumen);
             let actual = e.get_cola();
             let mismas = actual.row_count() == filas.len()
                 && actual.iter().zip(&filas).all(|(a, b)| a.id == b.id);

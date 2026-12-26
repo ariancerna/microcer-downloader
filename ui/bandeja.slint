@@ -1,0 +1,33 @@
+import { Resumen } from "estado.slint";
+
+// Icono junto al reloj. Mientras existe, la app sigue abierta sin ventana.
+export component Bandeja inherits SystemTrayIcon {
+    in property <Resumen> resumen;
+    property <bool> reanudar: root.resumen.en-curso == 0 && root.resumen.por-reanudar > 0;
+    callback abrir();
+    callback pausar-todo();
+    callback reanudar-todo();
+    callback salir();
+
+    icon: @image-url("recursos/icono.png");
+    tooltip: root.resumen.texto == "" ? "Microcer Downloader" : "Microcer Downloader" + " · " + root.resumen.texto;
+    clicked => { root.abrir(); }
+    Menu {
+        MenuItem {
+            title: @tr("Abrir");
+            activated => { root.abrir(); }
+        }
+        MenuItem {
+            title: root.reanudar ? @tr("Reanudar todo") : @tr("Pausar todo");
+            enabled: root.reanudar || root.resumen.en-curso > 0;
+            activated => {
+                if (root.reanudar) { root.reanudar-todo(); } else { root.pausar-todo(); }
+            }
+        }
+        MenuSeparator { }
+        MenuItem {
+            title: @tr("Salir");
+            activated => { root.salir(); }
+        }
+    }
+}
