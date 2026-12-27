@@ -1,0 +1,8 @@
+Less waiting around, and past downloads are easier to find.
+
+- When the queue finishes, the computer can sleep or shut down by itself. The app warns you first and you can cancel.
+- The computer does not go to sleep from inactivity while something is downloading.
+- If you already downloaded a video, the app tells you and lets you open it. In playlists you can leave out the repeated ones.
+- The history has a search box and can show only videos or only music.
+- If a site changes and yt-dlp fails, the app tries its newest build by itself.
+- Settings explains how to use your cookies with Chrome, Edge and other browsers.
