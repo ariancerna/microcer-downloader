@@ -1,12 +1,19 @@
 # Microcer Downloader
 
-![Microcer Downloader](assets/microcer_horizontal.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/microcer_horizontal_fondo_oscuro.png">
+  <img src="assets/microcer_horizontal.png" alt="Microcer Downloader" width="560">
+</picture>
 
 Desktop app for Windows 10 and 11 that downloads videos and music. Built in Rust with a native Slint interface: no Electron, no embedded browser. The app is in Spanish and English.
 
-![Choosing the quality of a video](assets/screenshot_download.png)
+![Choosing the format and quality of a video](assets/screenshot_download.png)
 
-![Download history with the dark theme](assets/screenshot_history.png)
+| Pick the videos of a playlist | Follow the queue |
+|---|---|
+| ![A playlist with its videos selected](assets/screenshot_playlist.png) | ![Download queue with the dark theme](assets/screenshot_queue.png) |
+| **New videos from your channels** | **Find what you downloaded** |
+| ![Followed channels and their new videos](assets/screenshot_channels.png) | ![Download history with the dark theme](assets/screenshot_history.png) |
 
 ## Install
 
