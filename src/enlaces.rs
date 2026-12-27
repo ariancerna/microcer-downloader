@@ -103,9 +103,40 @@ fn es_lista(url: &str) -> bool {
     servidor(url) == "youtube.com" && partes(url).0.trim_end_matches('/') == "playlist"
 }
 
+/// Lo que añaden los sitios al compartir y no cambia el video.
+fn es_rastreo(parametro: &str) -> bool {
+    let nombre = parametro.split('=').next().unwrap_or_default();
+    nombre.starts_with("utm_")
+        || matches!(
+            nombre,
+            "" | "si"
+                | "feature"
+                | "igsh"
+                | "igshid"
+                | "fbclid"
+                | "gclid"
+                | "mibextid"
+                | "rdid"
+                | "_t"
+                | "_r"
+                | "is_from_webapp"
+                | "sender_device"
+                | "web_id"
+                | "ref"
+                | "ref_src"
+        )
+}
+
 /// Igual para dos direcciones del mismo video.
-fn clave(url: &str) -> String {
+pub fn clave(url: &str) -> String {
     let servidor = servidor(url);
+    let servidor = match servidor
+        .trim_start_matches("m.")
+        .trim_start_matches("mobile.")
+    {
+        "twitter.com" => "x.com",
+        otro => otro,
+    };
     let (ruta, consulta) = partes(url);
     if servidor == "youtube.com" && !es_lista(url) {
         let id = consulta
@@ -115,7 +146,13 @@ fn clave(url: &str) -> String {
             .unwrap_or_default();
         return format!("{servidor}/{id}");
     }
-    format!("{servidor}/{}?{consulta}", ruta.trim_end_matches('/'))
+    let ruta = ruta.trim_end_matches('/');
+    // X siempre pone el video en la ruta; lo demás es de quien lo compartió.
+    let consulta: Vec<_> = consulta
+        .split('&')
+        .filter(|p| servidor != "x.com" && !es_rastreo(p))
+        .collect();
+    format!("{servidor}/{ruta}?{}", consulta.join("&"))
 }
 
 #[cfg(test)]
@@ -185,5 +222,33 @@ mod pruebas {
         fs::remove_file(&ruta).unwrap();
         let mal = leer_archivo(Path::new("video.mp4")).unwrap_err();
         assert_eq!(mal.causa, Causa::SinEnlaces);
+    }
+
+    #[test]
+    fn reconoce_el_mismo_video_en_otra_direccion() {
+        for (a, b) in [
+            (
+                "https://youtu.be/jNQXAC9IVRw?si=abc",
+                "https://www.youtube.com/watch?v=jNQXAC9IVRw&t=3s",
+            ),
+            (
+                "https://twitter.com/a/status/1?s=20&t=x",
+                "https://x.com/a/status/1",
+            ),
+            (
+                "https://www.instagram.com/reel/A1/?igsh=MW==",
+                "https://instagram.com/reel/A1",
+            ),
+            (
+                "https://m.facebook.com/watch/?v=5&mibextid=z",
+                "https://www.facebook.com/watch?v=5",
+            ),
+        ] {
+            assert_eq!(clave(a), clave(b));
+        }
+        assert_ne!(
+            clave("https://www.facebook.com/watch?v=5"),
+            clave("https://www.facebook.com/watch?v=6")
+        );
     }
 }

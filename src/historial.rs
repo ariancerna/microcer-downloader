@@ -1,11 +1,13 @@
 //! Descargas terminadas.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
 use crate::almacen;
+use crate::enlaces::clave;
 
 const MAXIMO: usize = 500;
 
@@ -15,10 +17,18 @@ pub struct Entrada {
     /// Segundos desde 1970.
     pub fecha: i64,
     pub url: String,
+    /// Qué video del enlace es, si trae varios.
+    #[serde(default)]
+    pub parte: Option<u32>,
     pub titulo: String,
     pub calidad: String,
     pub archivo: PathBuf,
     pub bytes: u64,
+}
+
+/// Igual para el mismo video, aunque su enlace se haya compartido de otra forma.
+pub fn identidad(url: &str, parte: Option<u32>) -> (String, u32) {
+    (clave(url), parte.unwrap_or(1))
 }
 
 pub struct Historial {
@@ -40,6 +50,14 @@ impl Historial {
     /// De la más reciente a la más antigua.
     pub fn entradas(&self) -> &[Entrada] {
         &self.entradas
+    }
+
+    /// Lo último que se descargó de cada video, por su [`identidad`].
+    pub fn por_video(&self) -> HashMap<(String, u32), Entrada> {
+        let antiguas_primero = self.entradas.iter().rev();
+        antiguas_primero
+            .map(|e| (identidad(&e.url, e.parte), e.clone()))
+            .collect()
     }
 
     pub fn miniatura(&self, id: &str) -> PathBuf {
@@ -82,11 +100,34 @@ mod pruebas {
             id: id.to_string(),
             fecha: 0,
             url: String::new(),
+            parte: None,
             titulo: format!("Video {id}"),
             calidad: String::new(),
             archivo: PathBuf::new(),
             bytes: 0,
         }
+    }
+
+    #[test]
+    fn encuentra_lo_ultimo_de_cada_video() {
+        let datos = std::env::temp_dir().join(format!("microcer-repetido-{}", std::process::id()));
+        let mut h = Historial::abrir(&datos);
+        let de = |id, url: &str, parte| Entrada {
+            url: url.into(),
+            parte,
+            ..entrada(id)
+        };
+        h.agregar(de(1, "https://youtu.be/abc?si=1", None)).unwrap();
+        h.agregar(de(2, "https://www.youtube.com/watch?v=abc", None))
+            .unwrap();
+        h.agregar(de(3, "https://instagram.com/p/A", Some(2)))
+            .unwrap();
+        let hechos = h.por_video();
+        let id = |url, parte| hechos.get(&identidad(url, parte)).map(|e| e.id.as_str());
+        assert_eq!(id("https://youtube.com/shorts/abc", Some(1)), Some("2"));
+        assert_eq!(id("https://instagram.com/p/A/?igsh=x", Some(2)), Some("3"));
+        assert_eq!(id("https://instagram.com/p/A/?igsh=x", None), None);
+        fs::remove_dir_all(datos).unwrap();
     }
 
     #[test]

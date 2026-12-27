@@ -11,7 +11,7 @@ export enum Programa { nada, cola, nueva, cambio }
 
 export struct Opcion { nombre: string, tamano: string }
 
-export struct Elemento { titulo: string, duracion: string, elegido: bool }
+export struct Elemento { titulo: string, duracion: string, elegido: bool, repetido: bool }
 
 export struct Ficha {
     titulo: string,
@@ -73,6 +73,9 @@ export global Estado {
     in-out property <string> enlace;
     in property <Busqueda> busqueda;
     in property <Ficha> ficha;
+    // Cuándo se descargó antes el mismo video; vacío si nunca
+    in property <string> ya-descargado;
+    in property <string> ya-id;
     in property <Fallo> fallo;
     // Enlace copiado que se ofrece buscar; vacío si no hay ninguno
     in-out property <string> copiado;
@@ -93,6 +96,9 @@ export global Estado {
     in property <string> lista-avisos;
     in property <[Elemento]> lista;
     in property <int> elegidos;
+    // De los elegidos, los que ya se descargaron antes
+    in property <int> repetidos;
+    callback quitar-repetidos();
     callback buscar-lista();
     callback elegir(int);
     callback elegir-todos(bool);
