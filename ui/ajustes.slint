@@ -253,7 +253,7 @@ export component Ajustes inherits ScrollView {
             nombre: @tr("Videos que piden una cuenta");
             Fila {
                 nombre: @tr("Usar mis cookies");
-                ayuda: Estado.cookies == 0 ? @tr("Permiten descargar videos que el sitio solo muestra con tu sesión iniciada.")
+                ayuda: Estado.cookies == 0 ? @tr("Permiten descargar videos que el sitio solo muestra con tu sesión iniciada. Con Chrome, Edge u otro navegador, elige «De un archivo»: un cookies.txt exportado con una extensión.")
                     : Estado.cookies == 1 ? @tr("Entra al sitio desde Firefox con tu cuenta. Microcer leerá esa sesión al descargar.")
                     : Estado.cookies-archivo;
                 ComboBox {

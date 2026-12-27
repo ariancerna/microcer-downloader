@@ -1,0 +1,8 @@
+Menos pendiente de la app, y más fácil encontrar lo que ya bajaste.
+
+- Al terminar la cola, el equipo puede suspenderse o apagarse solo. Antes te avisa y puedes cancelarlo.
+- Mientras descarga, el equipo no se suspende por inactividad.
+- Si ya descargaste un video, la app te lo dice y te deja abrirlo. En las listas puedes quitar los repetidos.
+- El historial tiene buscador y puede mostrar solo videos o solo música.
+- Si un sitio cambia y yt-dlp falla, la app prueba sola su versión más reciente.
+- Ajustes explica cómo usar tus cookies con Chrome, Edge y otros navegadores.
