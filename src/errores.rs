@@ -344,8 +344,8 @@ impl Causa {
                     "The computer could not be put to sleep or shut down"
                 ),
                 tr!(
-                    "Tus descargas terminaron bien. Puede que este equipo no admita suspenderse o que tu cuenta no tenga permiso.",
-                    "Your downloads finished fine. This computer may not support sleep, or your account may not have permission."
+                    "Tus descargas no se vieron afectadas. Puede que este equipo no admita suspenderse o que tu cuenta no tenga permiso.",
+                    "Your downloads were not affected. This computer may not support sleep, or your account may not have permission."
                 ),
             ),
             Self::Desconocida => (
