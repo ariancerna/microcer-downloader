@@ -633,3 +633,24 @@ msgstr "Skip them"
 
 msgid "ya descargado"
 msgstr "downloaded"
+
+msgid "Buscar en el historial"
+msgstr "Search the history"
+
+msgid "Mostrar"
+msgstr "Show"
+
+msgid "Todo"
+msgstr "All"
+
+msgid "Videos"
+msgstr "Videos"
+
+msgid "Música"
+msgstr "Music"
+
+msgid "No se encontró nada"
+msgstr "Nothing found"
+
+msgid "Prueba con otra palabra del título o con el nombre del sitio."
+msgstr "Try another word from the title, or the name of the site."

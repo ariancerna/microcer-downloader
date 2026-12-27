@@ -7,7 +7,9 @@ use std::{fs, io};
 use serde::{Deserialize, Serialize};
 
 use crate::almacen;
+use crate::descarga::info::servidor;
 use crate::enlaces::clave;
+use crate::texto::simple;
 
 const MAXIMO: usize = 500;
 
@@ -29,6 +31,30 @@ pub struct Entrada {
 /// Igual para el mismo video, aunque su enlace se haya compartido de otra forma.
 pub fn identidad(url: &str, parte: Option<u32>) -> (String, u32) {
     (clave(url), parte.unwrap_or(1))
+}
+
+impl Entrada {
+    pub fn es_musica(&self) -> bool {
+        const MUSICA: [&str; 6] = ["mp3", "m4a", "opus", "ogg", "wav", "flac"];
+        let extension = self.archivo.extension().unwrap_or_default();
+        MUSICA.iter().any(|m| extension.eq_ignore_ascii_case(m))
+    }
+
+    /// Tiene todas las palabras en el título, el nombre del archivo o el sitio,
+    /// en cualquier orden.
+    pub fn contiene(&self, busqueda: &str) -> bool {
+        let archivo = self.archivo.file_name().unwrap_or_default();
+        let donde = format!(
+            "{} {} {}",
+            self.titulo,
+            archivo.to_string_lossy(),
+            servidor(&self.url)
+        );
+        let donde = simple(&donde);
+        simple(busqueda)
+            .split_whitespace()
+            .all(|palabra| donde.contains(palabra))
+    }
 }
 
 pub struct Historial {
@@ -106,6 +132,22 @@ mod pruebas {
             archivo: PathBuf::new(),
             bytes: 0,
         }
+    }
+
+    #[test]
+    fn busca_sin_tildes_y_en_cualquier_orden() {
+        let e = Entrada {
+            titulo: "Canción del Niño – ÉXITO".into(),
+            url: "https://www.tiktok.com/@a/video/1".into(),
+            archivo: "C:/Música/otro nombre.MP3".into(),
+            ..entrada(1)
+        };
+        for si in ["", "cancion", "nino CANCIÓN", "exito", "tiktok", "otro"] {
+            assert!(e.contiene(si), "{si}");
+        }
+        assert!(!e.contiene("cancion triste"));
+        assert!(!e.contiene("Música"), "la carpeta no cuenta");
+        assert!(e.es_musica() && !entrada(1).es_musica());
     }
 
     #[test]
