@@ -13,6 +13,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::formatos::Pedido;
 use super::info::{self, Hallado};
+use super::nombres::{Modelo, Partes};
 use super::progreso::{
     self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_ESTADO, MARCA_PROCESO,
 };
@@ -53,15 +54,24 @@ pub struct Tarea {
     /// Qué video del enlace es, si trae varios; sin él, el primero.
     #[serde(default)]
     pub parte: Option<u32>,
+    #[serde(default)]
+    pub modelo: Modelo,
+    /// Su lugar en la lista, ya escrito: `07`.
+    #[serde(default)]
+    pub numero: String,
 }
 
-/// Lo que se averigua al empezar cuando solo se tenía el enlace.
+/// Lo que se averigua al empezar: da nombre al archivo y, si solo se tenía el
+/// enlace, también a la descarga.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Datos {
     title: Option<String>,
     uploader: Option<String>,
     channel: Option<String>,
+    artist: Option<String>,
+    /// Cuándo se publicó: `20091025`.
+    upload_date: Option<String>,
     duration: Option<f64>,
     thumbnail: Option<String>,
     /// Cuántos videos trae el enlace, si son varios.
@@ -140,6 +150,17 @@ impl Tarea {
         self.titulo == self.url
     }
 
+    fn nombre(&self, datos: &Datos) -> String {
+        let conocidos = [&datos.artist, &datos.uploader, &datos.channel];
+        let autor = conocidos.into_iter().flatten().find(|a| !a.is_empty());
+        self.modelo.componer(&Partes {
+            titulo: &self.titulo,
+            autor: autor.unwrap_or(&self.autor),
+            fecha: datos.upload_date.as_deref().unwrap_or_default(),
+            numero: &self.numero,
+        })
+    }
+
     pub fn completar(&mut self, datos: Datos) {
         if let Some(titulo) = datos.title.filter(|t| !t.trim().is_empty()) {
             self.titulo = titulo;
@@ -210,11 +231,12 @@ pub fn ejecutar(
                 let bytes = fs::metadata(&archivo)?.len();
                 let mut tarea = tarea.clone();
                 let mut restantes = 0;
-                if let Some(datos) = intento.datos.take() {
+                let datos = intento.datos.take().unwrap_or_default();
+                if tarea.sin_titulo() {
                     restantes = datos.playlist_count.unwrap_or(1).saturating_sub(1);
-                    tarea.completar(datos);
+                    tarea.completar(datos.clone());
                 }
-                let archivo = entregar(&archivo, &carpeta, &tarea)?;
+                let archivo = entregar(&archivo, &carpeta, &tarea, &tarea.nombre(&datos))?;
                 let _ = tarea.descartar();
                 return Ok(Final::Completa {
                     archivo,
@@ -315,12 +337,11 @@ impl Intento<'_> {
                 &format!("pre_process:{MARCA_ESTADO}%(live_status)s"),
             ])
             .args(["--output", "archivo.%(ext)s", "--paths"])
-            .arg(sin_limite(self.carpeta));
-        if self.tarea.sin_titulo() {
-            comando.arg("--print").arg(format!(
-                "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,duration,thumbnail,playlist_count}})j"
+            .arg(sin_limite(self.carpeta))
+            .arg("--print")
+            .arg(format!(
+                "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,artist,upload_date,duration,thumbnail,playlist_count}})j"
             ));
-        }
         match self.entorno.limite() {
             0 => comando.args(["--concurrent-fragments", "4"]),
             // Con varios fragmentos a la vez, el límite se aplicaría a cada uno.
@@ -350,6 +371,7 @@ impl Intento<'_> {
         let mut en_vivo = false;
         let contador = &mut self.contador;
         let recibidos = &mut self.datos;
+        let sin_titulo = self.tarea.sin_titulo();
         let fin = proceso::ejecutar(&mut comando, self.cancelacion, None, |linea| {
             // yt-dlp reparte sus avisos entre las dos salidas.
             let (Linea::Salida(l) | Linea::Error(l)) = &linea;
@@ -369,7 +391,9 @@ impl Intento<'_> {
             } else if let Some(datos) = l.strip_prefix(MARCA_DATOS) {
                 if let Ok(datos) = serde_json::from_str::<Datos>(datos) {
                     *recibidos = Some(datos.clone());
-                    al_cambiar(Evento::Datos(datos));
+                    if sin_titulo {
+                        al_cambiar(Evento::Datos(datos));
+                    }
                 }
             } else if let Some(estado) = l.strip_prefix(MARCA_ESTADO) {
                 en_vivo = estado == "is_live";
@@ -494,13 +518,13 @@ fn ocupado(carpeta: &Path) -> u64 {
 }
 
 /// Lleva el archivo final a su carpeta y, si los hay, sus subtítulos al lado.
-fn entregar(origen: &Path, carpeta: &Path, tarea: &Tarea) -> Resultado<PathBuf> {
+fn entregar(origen: &Path, carpeta: &Path, tarea: &Tarea, nombre: &str) -> Resultado<PathBuf> {
     // La extensión real puede cambiar: lo que no cabe en WebM llega en MKV.
     let extension = origen
         .extension()
         .map_or(tarea.pedido.extension().into(), |e| e.to_string_lossy());
     let libre = 245usize.saturating_sub(tarea.destino.as_os_str().encode_wide().count());
-    let nombre = nombre_archivo(&tarea.titulo, libre.clamp(20, 150));
+    let nombre = nombre_archivo(nombre, libre.clamp(20, 150));
     let archivo = colocar(origen, &tarea.destino, &nombre, &extension)?;
 
     if tarea.subtitulos.as_ref().is_some_and(|s| s.aparte) {
