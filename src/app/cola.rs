@@ -47,6 +47,8 @@ impl App {
             subtitulos: self.subtitulos_elegidos(&e).filter(|_| recorte.is_none()),
             recorte,
             parte: video.parte,
+            modelo: self.ajustes().nombres,
+            numero: String::new(),
         };
         self.encolar(vec![(tarea, Some(video.json))], inicio);
     }
@@ -66,9 +68,13 @@ impl App {
         let ahora = chrono::Utc::now().timestamp_millis();
         // Cada lista queda en su propia carpeta, que se crea al empezar.
         let mut destino = self.destino();
-        if self.busqueda().varios.is_none() {
+        let es_lista = self.busqueda().varios.is_none();
+        if es_lista {
             destino.push(nombre_archivo(&lista.titulo, 60));
         }
+        let modelo = self.ajustes().nombres;
+        // Con ceros delante, Windows los muestra en orden.
+        let cifras = lista.videos.len().to_string().len().max(2);
         let tareas: Vec<_> = lista
             .videos
             .into_iter()
@@ -90,6 +96,12 @@ impl App {
                     subtitulos: subtitulos.clone(),
                     recorte: None,
                     parte: video.parte,
+                    modelo,
+                    numero: if es_lista {
+                        format!("{:0cifras$}", i + 1)
+                    } else {
+                        String::new()
+                    },
                 };
                 (tarea, video.json)
             })

@@ -46,6 +46,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 
 - Profiles that save the format, quality, folder and subtitles, and are applied with one click
 - Search the history by title or site, and show only videos or music
+- File names with the author, the date or the playlist number before the title
 - Optional speed limit
 - Offers to search the video link you just copied; nothing is searched until you accept
 - Tells you if you already downloaded a video, and can skip the repeated ones in a playlist

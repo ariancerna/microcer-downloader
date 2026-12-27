@@ -31,6 +31,7 @@ use microcer::descarga::formatos::{
     sin_imagen, sin_sonido,
 };
 use microcer::descarga::info::{self, Hallado, Lista, Video};
+use microcer::descarga::nombres::Modelo;
 use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::{self, Eleccion};
 use microcer::descarga::tarea::{

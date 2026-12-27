@@ -450,6 +450,8 @@ mod pruebas {
             subtitulos: None,
             recorte: None,
             parte: None,
+            modelo: Default::default(),
+            numero: String::new(),
         };
         (tarea, None)
     }

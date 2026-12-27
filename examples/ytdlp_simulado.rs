@@ -35,7 +35,7 @@ fn main() {
 
     if args.iter().any(|a| a.starts_with("before_dl:[mc-datos]")) {
         println!(
-            r#"[mc-datos]{{"title": "Hallado: ñ", "channel": "Canal", "duration": 9, "playlist_count": 3}}"#
+            r#"[mc-datos]{{"title": "Hallado: ñ", "channel": "Canal", "upload_date": "20091025", "duration": 9, "playlist_count": 3}}"#
         );
     }
 

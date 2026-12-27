@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cookies::Cookies;
 use crate::descarga::formatos::{Calidad, Pedido};
+use crate::descarga::nombres::Modelo;
 use crate::idioma::Idioma;
 use crate::perfiles::Perfil;
 
@@ -19,6 +20,7 @@ pub struct Ajustes {
     pub kbps: u32,
     /// Poner la miniatura como carátula en la música.
     pub caratula: bool,
+    pub nombres: Modelo,
     /// Cuántas descargas corren a la vez.
     pub simultaneas: usize,
     /// Velocidad máxima de cada descarga, en KB/s; 0 es sin límite.
@@ -59,6 +61,7 @@ impl Default for Ajustes {
             altura: 1080,
             kbps: 192,
             caratula: true,
+            nombres: Modelo::Titulo,
             simultaneas: 2,
             limite: 0,
             ofrecer_enlaces: true,

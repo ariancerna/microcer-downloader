@@ -98,6 +98,8 @@ fn descargar_con(
         subtitulos: subtitulos.clone(),
         recorte: None,
         parte: None,
+        modelo: Default::default(),
+        numero: String::new(),
     };
     let mut eventos = Vec::new();
     let r = ejecutar(
@@ -244,6 +246,8 @@ fn descarga_solo_una_parte() {
             subtitulos: None,
             recorte: Some(recorte),
             parte: None,
+            modelo: Default::default(),
+            numero: String::new(),
         };
         let r = ejecutar(
             &tarea,
@@ -507,6 +511,8 @@ fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u
         subtitulos: None,
         recorte,
         parte: None,
+        modelo: Default::default(),
+        numero: String::new(),
     };
     let mut esperas = 0;
     let r = ejecutar(&tarea, None, herramientas(), &Cancelacion::nueva(), |e| {

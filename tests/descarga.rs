@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use microcer::cookies::Cookies;
 use microcer::descarga::formatos::Pedido;
+use microcer::descarga::nombres::Modelo;
 use microcer::descarga::subtitulos::Eleccion;
 use microcer::descarga::tarea::{Entorno, Evento, Final, RENOVACIONES, Tarea, ejecutar};
 use microcer::errores::{Causa, Resultado};
@@ -90,6 +91,8 @@ impl Prueba {
                 subtitulos: None,
                 recorte: None,
                 parte: None,
+                modelo: Default::default(),
+                numero: String::new(),
             },
         }
     }
@@ -156,6 +159,29 @@ fn averigua_el_titulo_si_solo_tenia_el_enlace() {
     p.tarea.completar(datos.expect("debe avisar del título"));
     assert_eq!((&*p.tarea.titulo, &*p.tarea.autor), ("Hallado: ñ", "Canal"));
     assert!(!p.tarea.sin_titulo());
+}
+
+#[test]
+fn nombra_el_archivo_como_se_pidio() {
+    let mut p = Prueba::nueva("nombres");
+    p.tarea.numero = "07".into();
+    for (modelo, esperado) in [
+        (Modelo::Autor, "Canal - Título de prueba.mp4"),
+        (Modelo::Fecha, "2009-10-25 - Título de prueba.mp4"),
+        (Modelo::Numero, "07 - Título de prueba.mp4"),
+    ] {
+        p.tarea.modelo = modelo;
+        let (r, eventos) = p.correr(&Cancelacion::nueva());
+        let Final::Completa {
+            archivo, restantes, ..
+        } = r.unwrap()
+        else {
+            panic!("debió completarse")
+        };
+        assert_eq!(archivo.file_name().unwrap(), esperado);
+        assert_eq!(restantes, 0, "ya se sabía qué video era");
+        assert!(!eventos.iter().any(|e| matches!(e, Evento::Datos(_))));
+    }
 }
 
 #[test]

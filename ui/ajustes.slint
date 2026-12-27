@@ -124,6 +124,23 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
+                nombre: @tr("Nombre de los archivos");
+                ayuda: Estado.nombres == 1 ? @tr("Si el título ya empieza por el autor, no se repite.")
+                    : Estado.nombres == 2 ? @tr("Usa la fecha de publicación: «2026-12-31 - Título».")
+                    : Estado.nombres == 3 ? @tr("Usa su lugar en la lista: «07 - Título». Los videos sueltos van sin número.")
+                    : @tr("Puedes añadir algo delante del título para ordenarlos mejor.");
+                ComboBox {
+                    width: 190px;
+                    accessible-label: @tr("Nombre de los archivos");
+                    model: [@tr("Título"), @tr("Autor - Título"), @tr("Fecha - Título"), @tr("Número - Título")];
+                    current-index: Estado.nombres;
+                    selected => {
+                        Estado.nombres = self.current-index;
+                        Estado.guardar-ajustes();
+                    }
+                }
+            }
+            Fila {
                 nombre: @tr("Descargas a la vez");
                 ayuda: @tr("Con muchas a la vez, algunos sitios bloquean las descargas.");
                 ComboBox {
