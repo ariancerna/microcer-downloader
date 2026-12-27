@@ -3,13 +3,13 @@
 use std::cell::Cell;
 use std::fs;
 use std::os::windows::ffi::OsStrExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use microcer::cookies::Cookies;
 use microcer::descarga::formatos::Pedido;
 use microcer::descarga::subtitulos::Eleccion;
-use microcer::descarga::tarea::{Entorno, Evento, Final, Tarea, ejecutar};
+use microcer::descarga::tarea::{Entorno, Evento, Final, RENOVACIONES, Tarea, ejecutar};
 use microcer::errores::{Causa, Resultado};
 use microcer::herramientas::Programas;
 use microcer::proceso::Cancelacion;
@@ -37,7 +37,7 @@ impl Entorno for Simulado {
         })
     }
 
-    fn renovar(&self, _: &Cancelacion) -> Resultado<bool> {
+    fn renovar(&self, _: &Path, _: &Cancelacion) -> Resultado<bool> {
         self.renovaciones.set(self.renovaciones.get() + 1);
         fs::write(self.destino.join("renovado"), "").unwrap();
         Ok(true)
@@ -260,6 +260,12 @@ fn renueva_ytdlp_si_quedo_antiguo() {
     assert!(matches!(r.unwrap(), Final::Completa { .. }));
     assert!(eventos.contains(&Evento::RenovandoYtdlp));
     assert_eq!(p.entorno.renovaciones.get(), 1);
+
+    // Con la estable y la diaria ya no queda nada más que probar.
+    let p = Prueba::nueva("incomprensible");
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::ExtractorAntiguo);
+    assert_eq!(p.entorno.renovaciones.get(), RENOVACIONES);
 }
 
 #[test]

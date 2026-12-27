@@ -20,7 +20,7 @@ use super::recorte::Recorte;
 use super::subtitulos::{self, Subtitulo};
 use crate::cookies::Cookies;
 use crate::errores::{Causa, ErrorApp, Resultado};
-use crate::herramientas::{Actualizacion, Herramientas, Programas};
+use crate::herramientas::{Herramientas, Programas};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
 use crate::reintentos::Reintentos;
 use crate::tr;
@@ -103,8 +103,9 @@ pub enum Final {
 /// Lo que la descarga necesita del resto de la app.
 pub trait Entorno {
     fn programas(&self) -> Option<Programas>;
-    /// Busca una versión nueva de yt-dlp. `true` si instaló una.
-    fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool>;
+    /// Busca otra versión de yt-dlp porque `usado` no entiende el sitio. `true`
+    /// si vale la pena probar otra vez.
+    fn renovar(&self, usado: &Path, cancelacion: &Cancelacion) -> Resultado<bool>;
     /// Vuelve a poner lo que falte o esté dañado. `desde` es cuándo empezó el
     /// intento que falló. `true` si vale la pena probar otra vez.
     fn reparar(&self, _desde: Instant, _cancelacion: &Cancelacion) -> Resultado<bool> {
@@ -124,11 +125,8 @@ impl Entorno for Herramientas {
         self.programas()
     }
 
-    fn renovar(&self, cancelacion: &Cancelacion) -> Resultado<bool> {
-        Ok(matches!(
-            self.actualizar_ytdlp(cancelacion)?,
-            Actualizacion::Instalada(_)
-        ))
+    fn renovar(&self, usado: &Path, cancelacion: &Cancelacion) -> Resultado<bool> {
+        self.renovar(usado, cancelacion)
     }
 
     fn reparar(&self, desde: Instant, cancelacion: &Cancelacion) -> Resultado<bool> {
@@ -167,6 +165,9 @@ impl Tarea {
     }
 }
 
+/// Si el sitio cambió, se prueba con la última versión estable y con la diaria.
+pub const RENOVACIONES: u32 = 2;
+
 /// Descarga hasta terminar, cancelar o toparse con un error sin arreglo.
 ///
 /// `json` es la consulta previa del video y ahorra repetirla al empezar.
@@ -197,7 +198,7 @@ pub fn ejecutar(
         datos: None,
     };
     let mut reintentos = Reintentos::default();
-    let mut renovado = false;
+    let mut renovado = 0;
     let mut reparado = false;
     loop {
         al_cambiar(Evento::Preparando);
@@ -231,13 +232,14 @@ pub fn ejecutar(
         };
         olvidar(&consulta)?;
 
-        if error.causa == Causa::ExtractorAntiguo && !renovado {
-            renovado = true;
+        if error.causa == Causa::ExtractorAntiguo
+            && renovado < RENOVACIONES
+            && let Some(usado) = usado
+        {
+            renovado += 1;
             al_cambiar(Evento::RenovandoYtdlp);
-            match entorno.renovar(cancelacion) {
+            match entorno.renovar(&usado, cancelacion) {
                 Ok(true) => continue,
-                // Otra descarga simultánea pudo instalar ya la versión nueva.
-                Ok(false) if entorno.programas().map(|p| p.ytdlp) != usado => continue,
                 _ if cancelacion.cancelada() => return Ok(Final::Cancelada),
                 _ => return Err(error),
             }

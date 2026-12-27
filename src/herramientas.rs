@@ -21,6 +21,9 @@ use crate::red;
 use crate::trf;
 
 const YTDLP: &str = "https://github.com/yt-dlp/yt-dlp/releases";
+/// La versión de cada día, de los mismos autores: arregla antes los sitios que
+/// cambian, a cambio de estar menos probada.
+const YTDLP_DIARIA: &str = "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases";
 /// Tamaño orientativo, solo para la barra de progreso.
 const YTDLP_BYTES: u64 = 23_000_000;
 const DIA: i64 = 24 * 60 * 60;
@@ -141,7 +144,7 @@ impl Herramientas {
                 .collect();
             if falta_ytdlp {
                 tareas.push(s.spawn(move || {
-                    let version = ultima_ytdlp(cancelacion)?;
+                    let version = ultima_ytdlp(YTDLP, cancelacion)?;
                     self.instalar_ytdlp(&version, cancelacion, |b| anotar(2, b))
                 }));
             }
@@ -159,9 +162,14 @@ impl Herramientas {
         !(0..DIA).contains(&pasado)
     }
 
+    /// Pone la última versión estable, salvo que ya se use una diaria posterior.
     pub fn actualizar_ytdlp(&self, cancelacion: &Cancelacion) -> Resultado<Actualizacion> {
         let _turno = self.instalando.lock().unwrap();
-        let version = ultima_ytdlp(cancelacion)?;
+        let estable = ultima_ytdlp(YTDLP, cancelacion)?;
+        let version = self
+            .version_ytdlp()
+            .filter(|actual| es_posterior(actual, &estable))
+            .unwrap_or(estable);
         let igual = self.version_ytdlp().as_deref() == Some(version.as_str());
         // La que ya está puede haber perdido algún archivo, por ejemplo por el antivirus.
         let sana = igual && self.exe_ytdlp().is_some_and(|exe| comprobar(&exe).is_ok());
@@ -174,6 +182,26 @@ impl Herramientas {
         } else {
             Actualizacion::Instalada(version)
         })
+    }
+
+    /// Busca un yt-dlp que entienda un sitio que cambió: primero la última
+    /// estable y, si ya es esa la que falla, la diaria. `true` si hay otro que
+    /// probar en vez de `usado`.
+    pub fn renovar(&self, usado: &Path, cancelacion: &Cancelacion) -> Resultado<bool> {
+        let _turno = self.instalando.lock().unwrap();
+        // Otra descarga simultánea pudo cambiarlo ya.
+        if self.exe_ytdlp().is_none_or(|exe| exe != usado) {
+            return Ok(true);
+        }
+        let actual = self.version_ytdlp().unwrap_or_default();
+        for origen in [YTDLP, YTDLP_DIARIA] {
+            let version = ultima_ytdlp(origen, cancelacion)?;
+            if es_posterior(&version, &actual) {
+                self.instalar_ytdlp(&version, cancelacion, |_| {})?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Instala otra vez lo que no arranca. No hace nada si otra descarga ya lo
@@ -189,7 +217,7 @@ impl Herramientas {
         }
         let version = match self.version_ytdlp() {
             Some(version) => version,
-            None => ultima_ytdlp(cancelacion)?,
+            None => ultima_ytdlp(YTDLP, cancelacion)?,
         };
         self.instalar_ytdlp(&version, cancelacion, |_| {})?;
         *self.reparado.lock().unwrap() = Some(Instant::now());
@@ -252,7 +280,12 @@ impl Herramientas {
         al_avanzar: impl FnMut(u64),
     ) -> Resultado<()> {
         const ARCHIVO: &str = "yt-dlp_win.zip";
-        let base = format!("{YTDLP}/download/{version}");
+        let origen = if es_diaria(version) {
+            YTDLP_DIARIA
+        } else {
+            YTDLP
+        };
+        let base = format!("{origen}/download/{version}");
         let sumas = red::leer_texto(&format!("{base}/SHA2-256SUMS"), cancelacion)?;
         let sha256 = suma_de(&sumas, ARCHIVO).ok_or_else(|| {
             ErrorApp::nuevo(
@@ -337,8 +370,8 @@ impl Herramientas {
     }
 }
 
-fn ultima_ytdlp(cancelacion: &Cancelacion) -> Resultado<String> {
-    let destino = red::destino_de(&format!("{YTDLP}/latest"), cancelacion)?;
+fn ultima_ytdlp(origen: &str, cancelacion: &Cancelacion) -> Resultado<String> {
+    let destino = red::destino_de(&format!("{origen}/latest"), cancelacion)?;
     version_de(&destino).map(str::to_owned).ok_or_else(|| {
         ErrorApp::nuevo(
             Causa::ServidorOcupado,
@@ -348,6 +381,20 @@ fn ultima_ytdlp(cancelacion: &Cancelacion) -> Resultado<String> {
             ),
         )
     })
+}
+
+/// Las diarias llevan también la hora: `2026.12.22.232701`.
+pub fn es_diaria(version: &str) -> bool {
+    version
+        .split('.')
+        .nth(3)
+        .is_some_and(|hora| hora.len() == 6)
+}
+
+/// Las versiones son fechas, así que se comparan número a número.
+fn es_posterior(una: &str, otra: &str) -> bool {
+    let numeros = |v: &str| -> Vec<u32> { v.split('.').map(|n| n.parse().unwrap_or(0)).collect() };
+    numeros(una) > numeros(otra)
 }
 
 /// La versión acaba en una ruta de disco: solo se aceptan números y puntos.
@@ -452,6 +499,17 @@ mod pruebas {
         assert_eq!(version_de(&format!("{base}../../otro")), None);
         assert_eq!(version_de(&format!("{base}..")), None);
         assert_eq!(version_de("https://github.com/login"), None);
+    }
+
+    #[test]
+    fn ordena_las_versiones_por_fecha() {
+        assert!(es_posterior("2026.12.22.232701", "2026.12.12"));
+        assert!(es_posterior("2026.12.23", "2026.12.22.232701"));
+        assert!(es_posterior("2026.12.12.1", "2026.12.12"));
+        assert!(!es_posterior("2026.12.12", "2026.12.12"));
+        assert!(!es_posterior("2026.9.30", "2026.12.1"));
+        assert!(es_diaria("2026.12.22.232701"));
+        assert!(!es_diaria("2026.12.12") && !es_diaria("2026.12.12.1"));
     }
 
     #[test]

@@ -62,7 +62,7 @@ impl App {
         let app = self.clone();
         thread::spawn(move || {
             let mut reintentos = Reintentos::default();
-            let mut renovado = false;
+            let mut renovado = 0;
             let mut reparado = false;
             let mut programas = programas;
             let r = loop {
@@ -75,10 +75,10 @@ impl App {
                             _ => break Ok(None),
                         }
                     }
-                    Err(e) if e.causa == Causa::ExtractorAntiguo && !renovado => {
-                        renovado = true;
-                        match app.herramientas.actualizar_ytdlp(&cancelacion) {
-                            Ok(Actualizacion::Instalada(_)) => {
+                    Err(e) if e.causa == Causa::ExtractorAntiguo && renovado < RENOVACIONES => {
+                        renovado += 1;
+                        match app.herramientas.renovar(&programas.ytdlp, &cancelacion) {
+                            Ok(true) => {
                                 programas = app.herramientas.programas().unwrap_or(programas);
                             }
                             _ => break Err(e),
