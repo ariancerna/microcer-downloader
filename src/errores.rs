@@ -29,6 +29,8 @@ pub enum Causa {
     SitioNoCompatible,
     /// El archivo no es de texto o no trae ningún enlace.
     SinEnlaces,
+    /// El enlace no lleva a ningún canal de YouTube.
+    SinCanal,
     ListaVacia,
     FormatoNoDisponible,
     DiscoLleno,
@@ -235,6 +237,16 @@ impl Causa {
                 tr!(
                     "Usa un archivo de texto (.txt) con un enlace en cada línea.",
                     "Use a text file (.txt) with one link per line."
+                ),
+            ),
+            Self::SinCanal => (
+                tr!(
+                    "Ese enlace no es de un canal de YouTube",
+                    "That link is not from a YouTube channel"
+                ),
+                tr!(
+                    "Abre el canal en YouTube, copia su dirección y pégala aquí.",
+                    "Open the channel on YouTube, copy its address and paste it here."
                 ),
             ),
             Self::ListaVacia => (

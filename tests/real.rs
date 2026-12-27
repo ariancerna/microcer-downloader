@@ -5,17 +5,19 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use microcer::canales;
 use microcer::cookies::Cookies;
 use microcer::descarga::formatos::{
     Calidad, Contenedor, Sonido, calidades, calidades_audio, contenedores,
 };
-use microcer::descarga::info::{Hallado, Video, consultar};
+use microcer::descarga::info::{self, Hallado, Video, consultar};
 use microcer::descarga::recorte::Recorte;
 use microcer::descarga::subtitulos::Eleccion;
 use microcer::descarga::tarea::{Evento, Final, Tarea, ejecutar};
 use microcer::errores::Causa;
 use microcer::herramientas::{Actualizacion, Herramientas, es_diaria};
 use microcer::proceso::Cancelacion;
+use microcer::red;
 
 /// «Me at the zoo», 19 segundos.
 const CORTO: &str = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
@@ -529,6 +531,29 @@ fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u
     };
     assert!(esperas > 0, "debió esperar y reintentar");
     (archivo, datos)
+}
+
+#[test]
+#[ignore = "necesita internet"]
+fn lee_lo_que_publica_un_canal() {
+    let de = |enlace| {
+        let programas = herramientas().programas().unwrap();
+        info::canal(enlace, &programas, &Cookies::Ninguna, &Cancelacion::nueva())
+    };
+    let (id, nombre) = de("https://www.youtube.com/@BlenderOfficial").unwrap();
+    assert_eq!(nombre, "Blender");
+    // También sirve el enlace de uno de sus videos.
+    assert_eq!(de(LIBRE_4K).unwrap().0, id);
+
+    let xml = red::leer_bytes(&canales::direccion(&id), 4 << 20).unwrap();
+    let videos = canales::leer(&String::from_utf8(xml).unwrap()).unwrap();
+    println!(
+        "{nombre}: {} videos, el último {:?}",
+        videos.len(),
+        videos[0]
+    );
+    assert!(videos.len() > 5);
+    assert!(videos.iter().any(|v| v.corto) || videos.iter().all(|v| v.url.contains("watch")));
 }
 
 #[test]

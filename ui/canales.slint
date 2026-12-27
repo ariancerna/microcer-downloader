@@ -1,0 +1,209 @@
+import { ComboBox, LineEdit, ScrollView, Switch } from "std-widgets.slint";
+import { Tema } from "tema.slint";
+import { Boton, TipoBoton, Superficie, Titulo, Nota } from "componentes.slint";
+import { Estado } from "estado.slint";
+
+component Apartado inherits Text {
+    color: Tema.marca-tinta;
+    font-size: 16px;
+    font-weight: 700;
+    vertical-alignment: center;
+}
+
+// Un nombre, algo debajo y, a la derecha, lo que se puede hacer con él.
+component Renglon inherits Superficie {
+    in property <string> nombre;
+    in property <string> detalle;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 18px;
+        padding-right: 16px;
+        spacing: 16px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            Text {
+                text: root.nombre;
+                color: Tema.tinta;
+                font-size: 15px;
+                font-weight: 700;
+                overflow: elide;
+            }
+            Nota {
+                text: root.detalle;
+                overflow: elide;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: 6px;
+                @children
+            }
+        }
+    }
+}
+
+export component Canales inherits Rectangle {
+    // El canal que se está por dejar; vacío si ninguno
+    property <string> dejando;
+
+    VerticalLayout {
+        padding: Tema.margen;
+        padding-right: Tema.margen - 14px;
+        spacing: 16px;
+        HorizontalLayout {
+            padding-right: 14px;
+            spacing: 12px;
+            Titulo {
+                horizontal-stretch: 1;
+                text: @tr("Canales");
+                vertical-alignment: center;
+            }
+            if Estado.canales.length > 0: Nota {
+                text: Estado.canales-revisado;
+                vertical-alignment: center;
+            }
+            if Estado.canales.length > 0: Boton {
+                activo: !Estado.revisando-canales;
+                texto: Estado.revisando-canales ? @tr("Revisando…") : @tr("Revisar ahora");
+                pulsado => { Estado.revisar-canales(); }
+            }
+        }
+        HorizontalLayout {
+            padding-right: 14px;
+            spacing: 10px;
+            LineEdit {
+                horizontal-stretch: 1;
+                enabled: !Estado.siguiendo;
+                accessible-label: @tr("Enlace del canal");
+                placeholder-text: @tr("Pega el enlace de un canal de YouTube, o escribe su @nombre");
+                text <=> Estado.enlace-canal;
+                edited => { Estado.aviso-canal = ""; }
+                accepted => { Estado.seguir-canal(self.text); }
+            }
+            Boton {
+                tipo: TipoBoton.principal;
+                activo: !Estado.siguiendo && Estado.enlace-canal != "";
+                texto: Estado.siguiendo ? @tr("Buscando…") : @tr("Seguir");
+                pulsado => { Estado.seguir-canal(Estado.enlace-canal); }
+            }
+        }
+        if Estado.aviso-canal != "": Text {
+            text: Estado.aviso-canal;
+            color: Tema.peligro;
+            font-size: 13px;
+            wrap: word-wrap;
+        }
+        if Estado.canales.length == 0 && Estado.novedades-canales.length == 0: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            Text {
+                text: @tr("Aún no sigues ningún canal");
+                color: Tema.tinta;
+                font-size: 20px;
+                font-weight: 700;
+                horizontal-alignment: center;
+            }
+            Nota {
+                text: @tr("Sigue uno y la app te avisará de sus videos nuevos, o los descargará sola.");
+                font-size: 14px;
+                horizontal-alignment: center;
+            }
+        }
+        if Estado.canales.length > 0 || Estado.novedades-canales.length > 0: ScrollView {
+            vertical-stretch: 1;
+            content-width: self.visible-width;
+            VerticalLayout {
+                padding-right: 14px;
+                alignment: start;
+                spacing: 10px;
+                if Estado.novedades-canales.length > 0: HorizontalLayout {
+                    Apartado {
+                        horizontal-stretch: 1;
+                        text: @tr("Videos nuevos");
+                    }
+                    Boton {
+                        tipo: TipoBoton.texto;
+                        texto: @tr("Quitar todos los avisos");
+                        pulsado => { Estado.quitar-novedades(); }
+                    }
+                }
+                for n in Estado.novedades-canales: Renglon {
+                    nombre: n.titulo;
+                    detalle: n.detalle;
+                    Boton {
+                        tipo: TipoBoton.texto;
+                        texto: @tr("Quitar");
+                        descripcion: n.titulo;
+                        pulsado => { Estado.quitar-novedad(n.id); }
+                    }
+                    Boton {
+                        tipo: TipoBoton.principal;
+                        texto: @tr("Descargar");
+                        descripcion: n.titulo;
+                        pulsado => { Estado.abrir-novedad(n.id); }
+                    }
+                }
+                if Estado.canales.length > 0: Apartado {
+                    height: 36px;
+                    text: @tr("Canales que sigues");
+                }
+                for c in Estado.canales: Renglon {
+                    nombre: c.nombre;
+                    detalle: root.dejando == c.id ? @tr("¿Dejar de seguirlo? Lo descargado no se toca.") : c.detalle;
+                    if root.dejando != c.id: Boton {
+                        tipo: TipoBoton.peligro;
+                        texto: @tr("Dejar de seguir");
+                        descripcion: c.nombre;
+                        pulsado => { root.dejando = c.id; }
+                    }
+                    if root.dejando != c.id: ComboBox {
+                        width: 180px;
+                        horizontal-stretch: 0;
+                        accessible-label: @tr("Con los videos nuevos de {}", c.nombre);
+                        model: [@tr("Avisarme"), @tr("Descargarlos")];
+                        current-index: c.descarga ? 1 : 0;
+                        selected => { Estado.cambiar-canal(c.id, self.current-index == 1); }
+                    }
+                    if root.dejando == c.id: Boton {
+                        texto: @tr("No");
+                        pulsado => { root.dejando = ""; }
+                    }
+                    if root.dejando == c.id: Boton {
+                        tipo: TipoBoton.peligro;
+                        texto: @tr("Sí, dejar de seguir");
+                        pulsado => {
+                            root.dejando = "";
+                            Estado.dejar-canal(c.id);
+                        }
+                    }
+                }
+                if Estado.canales.length > 0: HorizontalLayout {
+                    padding-top: 6px;
+                    spacing: 16px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: @tr("Incluir los Shorts");
+                        color: Tema.tinta;
+                        font-size: 14px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                    Switch {
+                        accessible-label: @tr("Incluir los Shorts");
+                        checked: Estado.incluye-cortos;
+                        toggled => { Estado.cambiar-cortos(self.checked); }
+                    }
+                }
+                if Estado.canales.length > 0: Nota {
+                    text: @tr("La app revisa los canales al abrirse y cada 3 horas, mientras esté abierta o junto al reloj. Los videos que descarga sola usan el formato y la calidad de Ajustes, y van a una carpeta con el nombre del canal.");
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

@@ -30,6 +30,24 @@ impl App {
         }
     }
 
+    /// La que se propondría para un video o, sin él, la de las listas.
+    pub(super) fn calidad_habitual(&self, video: Option<&Video>) -> Option<Calidad> {
+        let a = self.ajustes();
+        let nada = Vec::new();
+        let formatos = video.map_or(&nada, |v| &v.formatos);
+        let duracion = video.and_then(|v| v.duracion);
+        let calidades = if sin_imagen(formatos) || (a.musica && !sin_sonido(formatos)) {
+            calidades_audio(formatos, duracion, Sonido::Mp3, None)
+        } else if video.is_some() {
+            calidades(formatos, duracion, Contenedor::Mp4, None)
+        } else {
+            calidades_lista(Contenedor::Mp4)
+        };
+        let mut calidad = calidades.get(a.elegir(&calidades))?.clone();
+        calidad.pedido = calidad.pedido.con_caratula(a.caratula);
+        Some(calidad)
+    }
+
     pub(super) fn calidad_elegida(&self, e: &Estado) -> Option<Calidad> {
         let [videos, audios] = self.calidades(e);
         let mut calidad = if e.get_musica() {

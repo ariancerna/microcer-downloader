@@ -1,0 +1,5 @@
+Sigue tus canales y ponle a los archivos el nombre que quieras.
+
+- Sigue canales de YouTube: la app te avisa de sus videos nuevos o los descarga sola.
+- Elige cómo se llaman los archivos: con el autor, la fecha de publicación o el número de la lista delante del título.
+- La app puede quitar los patrocinios de los videos de YouTube. Está apagado: se activa en Ajustes.

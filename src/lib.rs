@@ -3,6 +3,7 @@
 pub mod actualizador;
 pub mod ajustes;
 pub mod almacen;
+pub mod canales;
 pub mod cola;
 pub mod cookies;
 pub mod descarga;

@@ -119,6 +119,7 @@ impl App {
         self.mostrar_perfiles(e);
         self.pintar_cola();
         self.cargar_historial();
+        self.mostrar_canales();
     }
 
     pub(super) fn cambiar_ajustes(self: &Arc<Self>, cambio: impl FnOnce(&mut Ajustes)) {
