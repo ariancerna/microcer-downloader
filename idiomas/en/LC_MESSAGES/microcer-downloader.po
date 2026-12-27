@@ -109,8 +109,8 @@ msgstr "Videos that require an account"
 msgid "Usar mis cookies"
 msgstr "Use my cookies"
 
-msgid "Permiten descargar videos que el sitio solo muestra con tu sesión iniciada."
-msgstr "They let you download videos the site only shows when you are signed in."
+msgid "Permiten descargar videos que el sitio solo muestra con tu sesión iniciada. Con Chrome, Edge u otro navegador, elige «De un archivo»: un cookies.txt exportado con una extensión."
+msgstr "They let you download videos the site only shows when you are signed in. With Chrome, Edge or another browser, choose “From a file”: a cookies.txt exported with an extension."
 
 msgid "Entra al sitio desde Firefox con tu cuenta. Microcer leerá esa sesión al descargar."
 msgstr "Sign in to the site in Firefox. Microcer will read that session when downloading."
