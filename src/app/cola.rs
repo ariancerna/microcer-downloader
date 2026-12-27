@@ -33,6 +33,7 @@ impl App {
             let parte = video.duracion.map(|d| r.segundos() / d);
             bytes = bytes.zip(parte).map(|(b, p)| (b as f64 * p) as u64);
         }
+        let sin_patrocinios = recorte.is_none() && self.sin_patrocinios(&video.url);
         let tarea = Tarea {
             id: chrono::Utc::now().timestamp_millis().to_string(),
             url: video.url,
@@ -49,6 +50,7 @@ impl App {
             parte: video.parte,
             modelo: self.ajustes().nombres,
             numero: String::new(),
+            sin_patrocinios,
         };
         self.encolar(vec![(tarea, Some(video.json))], inicio);
     }
@@ -82,6 +84,7 @@ impl App {
             .enumerate()
             .filter(|(_, (_, x))| x.elegido)
             .map(|(i, (video, _))| {
+                let sin_patrocinios = self.sin_patrocinios(&video.url);
                 let tarea = Tarea {
                     id: format!("{ahora}-{i:03}"),
                     url: video.url,
@@ -102,6 +105,7 @@ impl App {
                     } else {
                         String::new()
                     },
+                    sin_patrocinios,
                 };
                 (tarea, video.json)
             })
@@ -110,6 +114,11 @@ impl App {
             self.encolar(tareas, inicio);
             e.set_pagina(1);
         }
+    }
+
+    /// SponsorBlock solo conoce los videos de YouTube.
+    fn sin_patrocinios(&self, url: &str) -> bool {
+        self.ajustes().sin_patrocinios && info::servidor(url) == "youtube.com"
     }
 
     fn encolar(self: &Arc<Self>, tareas: Vec<(Tarea, Option<String>)>, inicio: Option<i64>) {
@@ -273,6 +282,7 @@ impl App {
                 archivo,
                 bytes,
                 sin_subtitulos,
+                con_patrocinios,
                 restantes,
             }) => {
                 let nombre = archivo.file_name().unwrap_or_default();
@@ -287,6 +297,12 @@ impl App {
                         tr!("Terminada", "Finished")
                     };
                     let mut detalle = format!("{que} · {} · {nombre}", texto::tamano(bytes));
+                    if con_patrocinios {
+                        detalle.push_str(tr!(
+                            " · Con patrocinios: SponsorBlock no respondió",
+                            " · With sponsors: SponsorBlock did not respond"
+                        ));
+                    }
                     if restantes > 0 {
                         detalle.push_str(" · ");
                         detalle.push_str(&if restantes == 1 {

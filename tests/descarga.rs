@@ -93,6 +93,7 @@ impl Prueba {
                 parte: None,
                 modelo: Default::default(),
                 numero: String::new(),
+                sin_patrocinios: false,
             },
         }
     }
@@ -222,6 +223,22 @@ fn sin_subtitulos_igual_entrega_el_video() {
                 .any(|e| matches!(e, Evento::Esperando { .. })),
             "no debe esperar: {motivo}"
         );
+    }
+}
+
+#[test]
+fn sponsorblock_no_impide_descargar() {
+    for (caso, quedan) in [("patrocinios", true), ("todo-caido", false)] {
+        let mut p = Prueba::nueva(caso);
+        p.tarea.sin_patrocinios = true;
+        let (r, _) = p.correr(&Cancelacion::nueva());
+        let Final::Completa {
+            con_patrocinios, ..
+        } = r.unwrap()
+        else {
+            panic!("debió completarse")
+        };
+        assert_eq!(con_patrocinios, quedan, "{caso}");
     }
 }
 

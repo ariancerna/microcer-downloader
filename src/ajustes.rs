@@ -21,6 +21,8 @@ pub struct Ajustes {
     /// Poner la miniatura como carátula en la música.
     pub caratula: bool,
     pub nombres: Modelo,
+    /// Quitar de los videos de YouTube la publicidad que mete su autor.
+    pub sin_patrocinios: bool,
     /// Cuántas descargas corren a la vez.
     pub simultaneas: usize,
     /// Velocidad máxima de cada descarga, en KB/s; 0 es sin límite.
@@ -62,6 +64,7 @@ impl Default for Ajustes {
             kbps: 192,
             caratula: true,
             nombres: Modelo::Titulo,
+            sin_patrocinios: false,
             simultaneas: 2,
             limite: 0,
             ofrecer_enlaces: true,

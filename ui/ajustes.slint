@@ -141,6 +141,15 @@ export component Ajustes inherits ScrollView {
                 }
             }
             Fila {
+                nombre: @tr("Quitar patrocinios en YouTube");
+                ayuda: @tr("Corta la publicidad que el autor incluye en su video, donde la marcaron los usuarios de SponsorBlock. No se aplica al descargar solo una parte.");
+                Switch {
+                    accessible-label: @tr("Quitar patrocinios en YouTube");
+                    checked <=> Estado.sin-patrocinios;
+                    toggled => { Estado.guardar-ajustes(); }
+                }
+            }
+            Fila {
                 nombre: @tr("Descargas a la vez");
                 ayuda: @tr("Con muchas a la vez, algunos sitios bloquean las descargas.");
                 ComboBox {

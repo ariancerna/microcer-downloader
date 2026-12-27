@@ -100,6 +100,7 @@ fn descargar_con(
         parte: None,
         modelo: Default::default(),
         numero: String::new(),
+        sin_patrocinios: false,
     };
     let mut eventos = Vec::new();
     let r = ejecutar(
@@ -248,6 +249,7 @@ fn descarga_solo_una_parte() {
             parte: None,
             modelo: Default::default(),
             numero: String::new(),
+            sin_patrocinios: false,
         };
         let r = ejecutar(
             &tarea,
@@ -513,6 +515,7 @@ fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u
         parte: None,
         modelo: Default::default(),
         numero: String::new(),
+        sin_patrocinios: false,
     };
     let mut esperas = 0;
     let r = ejecutar(&tarea, None, herramientas(), &Cancelacion::nueva(), |e| {
@@ -526,4 +529,59 @@ fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u
     };
     assert!(esperas > 0, "debió esperar y reintentar");
     (archivo, datos)
+}
+
+#[test]
+#[ignore = "necesita internet"]
+fn quita_los_patrocinios() {
+    // Dura 13 minutos, con dos de publicidad casi al final.
+    let v = video("https://www.youtube.com/watch?v=n3Xv_g3g-mA");
+    let h = herramientas();
+    let mp3 = calidades_audio(&v.formatos, v.duracion, Sonido::Mp3, None).remove(2);
+    let video = mp4(&v).pop().unwrap();
+    std::thread::scope(|s| {
+        for (n, (c, subtitulos)) in [(mp3, None), (video, Some("en"))].into_iter().enumerate() {
+            let v = &v;
+            s.spawn(move || {
+                let destino = std::env::temp_dir().join(format!("microcer-real-patrocinio-{n}"));
+                let _ = fs::remove_dir_all(&destino);
+                fs::create_dir_all(&destino).unwrap();
+                let tarea = Tarea {
+                    id: "1".into(),
+                    url: v.url.clone(),
+                    titulo: "Sin anuncios".into(),
+                    autor: v.autor.clone(),
+                    duracion: v.duracion,
+                    calidad: c.nombre,
+                    pedido: c.pedido,
+                    bytes: c.bytes,
+                    destino: destino.clone(),
+                    miniatura: None,
+                    subtitulos: subtitulos.map(|i| Eleccion {
+                        idioma: i.into(),
+                        aparte: false,
+                    }),
+                    recorte: None,
+                    parte: None,
+                    modelo: Default::default(),
+                    numero: String::new(),
+                    sin_patrocinios: true,
+                };
+                let r = ejecutar(&tarea, Some(&v.json), h, &Cancelacion::nueva(), |_| {});
+                let Final::Completa {
+                    archivo,
+                    con_patrocinios,
+                    ..
+                } = r.unwrap()
+                else {
+                    panic!("debió completarse")
+                };
+                assert!(!con_patrocinios);
+                let quitado = v.duracion.unwrap() - duracion(&archivo);
+                println!("{} · {quitado:.1} s menos", archivo.display());
+                assert!((100.0..140.0).contains(&quitado), "{quitado}");
+                fs::remove_dir_all(destino).unwrap();
+            });
+        }
+    });
 }
