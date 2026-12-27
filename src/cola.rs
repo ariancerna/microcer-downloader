@@ -452,6 +452,7 @@ mod pruebas {
             parte: None,
             modelo: Default::default(),
             numero: String::new(),
+            sin_patrocinios: false,
         };
         (tarea, None)
     }

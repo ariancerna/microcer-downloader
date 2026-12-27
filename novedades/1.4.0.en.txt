@@ -1,0 +1,4 @@
+Your files, your way.
+
+- Choose how files are named: with the author, the publication date or the playlist number before the title.
+- The app can remove the sponsored parts of YouTube videos. It is off by default: turn it on in Settings.

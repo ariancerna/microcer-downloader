@@ -16,6 +16,7 @@ impl App {
         e.set_kbps_preferidos(a.kbps as i32);
         e.set_caratula(a.caratula);
         e.set_nombres(a.nombres as i32);
+        e.set_sin_patrocinios(a.sin_patrocinios);
         e.set_simultaneas(a.simultaneas as i32);
         e.set_limite(a.limite as i32);
         e.set_ofrece_enlaces(a.ofrecer_enlaces);
@@ -57,6 +58,7 @@ impl App {
                 3 => Modelo::Numero,
                 _ => Modelo::Titulo,
             };
+            a.sin_patrocinios = e.get_sin_patrocinios();
             a.simultaneas = e.get_simultaneas().clamp(1, 4) as usize;
             a.limite = e.get_limite().max(0) as u32;
             a.ofrecer_enlaces = e.get_ofrece_enlaces();

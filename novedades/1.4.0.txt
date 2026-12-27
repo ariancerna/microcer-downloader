@@ -1,0 +1,4 @@
+Tus archivos, a tu gusto.
+
+- Elige cómo se llaman los archivos: con el autor, la fecha de publicación o el número de la lista delante del título.
+- La app puede quitar los patrocinios de los videos de YouTube. Está apagado: se activa en Ajustes.

@@ -49,7 +49,20 @@ fn main() {
         fallar("pidió otro video");
     }
 
+    let limpiar = args.iter().any(|a| a == "--sponsorblock-remove");
+    let volvio = carpeta.join("../../volvio");
     match caso {
+        "patrocinios" if limpiar => {
+            fallar("Preprocessing: Unable to communicate with SponsorBlock API: timed out")
+        }
+        // Sin internet falla todo; al volver, SponsorBlock también responde.
+        "todo-caido" if !volvio.exists() => {
+            if limpiar {
+                fallar("Preprocessing: Unable to communicate with SponsorBlock API: timed out");
+            }
+            fs::write(volvio, "").unwrap();
+            fallar("[generic] Unable to download webpage: getaddrinfo failed")
+        }
         "corte" if hecho == 0 => {
             fs::write(&parcial, [b'a'; 600]).unwrap();
             avance(600);

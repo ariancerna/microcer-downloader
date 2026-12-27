@@ -70,6 +70,12 @@ msgstr "Date - Title"
 msgid "Número - Título"
 msgstr "Number - Title"
 
+msgid "Quitar patrocinios en YouTube"
+msgstr "Remove sponsors on YouTube"
+
+msgid "Corta la publicidad que el autor incluye en su video, donde la marcaron los usuarios de SponsorBlock. No se aplica al descargar solo una parte."
+msgstr "Cuts the ads the author includes in the video, where SponsorBlock users marked them. It does not apply when you download only a part."
+
 msgid "Descargas a la vez"
 msgstr "Downloads at once"
 

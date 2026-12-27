@@ -31,6 +31,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 - Download only part of a video or song
 - Download whole playlists or only the videos you pick, each playlist in its own folder
 - Several links at once: paste them together, open a `.txt` file or drop it on the window
+- Optional removal of the sponsored parts of YouTube videos, with the data from [SponsorBlock](https://sponsor.ajay.app) (off by default)
 - Optional cookies for videos that need your account (off by default): read from Firefox, or from a `cookies.txt` file exported with an extension in Chrome, Edge and other browsers
 
 **Reliable**

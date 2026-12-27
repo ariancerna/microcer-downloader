@@ -59,6 +59,10 @@ pub struct Tarea {
     /// Su lugar en la lista, ya escrito: `07`.
     #[serde(default)]
     pub numero: String,
+    /// Quitar la publicidad del propio autor. Solo sirve en YouTube, y no al
+    /// recortar, porque los tiempos ya no serían los del video completo.
+    #[serde(default)]
+    pub sin_patrocinios: bool,
 }
 
 /// Lo que se averigua al empezar: da nombre al archivo y, si solo se tenía el
@@ -104,6 +108,8 @@ pub enum Final {
         bytes: u64,
         /// Se pidieron subtítulos, pero el sitio no los tiene o no los entregó.
         sin_subtitulos: bool,
+        /// Se pidió quitar los patrocinios, pero no se pudo saber dónde están.
+        con_patrocinios: bool,
         /// Otros videos que trae el mismo enlace y no se descargaron.
         restantes: usize,
     },
@@ -216,6 +222,7 @@ pub fn ejecutar(
         cancelacion,
         contador: Contador::nuevo(tarea.bytes, tarea.pedido.partes()),
         sin_subtitulos: false,
+        con_patrocinios: false,
         datos: None,
     };
     let mut reintentos = Reintentos::default();
@@ -242,6 +249,7 @@ pub fn ejecutar(
                     archivo,
                     bytes,
                     sin_subtitulos: intento.sin_subtitulos,
+                    con_patrocinios: intento.con_patrocinios,
                     restantes,
                 });
             }
@@ -305,6 +313,7 @@ struct Intento<'a> {
     cancelacion: &'a Cancelacion,
     contador: Contador,
     sin_subtitulos: bool,
+    con_patrocinios: bool,
     datos: Option<Datos>,
 }
 
@@ -350,6 +359,10 @@ impl Intento<'_> {
         if let (Some(eleccion), Some(s)) = (&self.tarea.subtitulos, &subtitulo) {
             comando.args(eleccion.argumentos(s, &self.tarea.pedido));
         }
+        let limpiar = self.tarea.sin_patrocinios && !self.con_patrocinios;
+        if limpiar {
+            comando.args(["--sponsorblock-remove", "sponsor"]);
+        }
         if let Some(recorte) = &self.tarea.recorte {
             comando.args(recorte.argumentos());
             al_cambiar(Evento::Recortando);
@@ -385,7 +398,9 @@ impl Intento<'_> {
             } else if let Some(paso) = l.strip_prefix(MARCA_PROCESO) {
                 match paso {
                     "Merger" => al_cambiar(Evento::Uniendo),
-                    "ExtractAudio" | "VideoRemuxer" => al_cambiar(Evento::Convirtiendo),
+                    "ExtractAudio" | "VideoRemuxer" | "ModifyChapters" => {
+                        al_cambiar(Evento::Convirtiendo)
+                    }
                     _ => {}
                 }
             } else if let Some(datos) = l.strip_prefix(MARCA_DATOS) {
@@ -438,6 +453,14 @@ impl Intento<'_> {
                     && errores.contains("ffmpeg exited")
                 {
                     error.causa = Causa::SinConexion;
+                }
+                // SponsorBlock no es del sitio: que falle no debe impedir la descarga.
+                if limpiar && errores.contains("SponsorBlock API") {
+                    self.con_patrocinios = true;
+                    let r = self.correr(al_cambiar);
+                    // Si lo que falta es internet, al volver se le pregunta otra vez.
+                    self.con_patrocinios = r.is_ok();
+                    return r;
                 }
                 // Más vale el video sin subtítulos que quedarse sin nada.
                 if subtitulo.is_some()
