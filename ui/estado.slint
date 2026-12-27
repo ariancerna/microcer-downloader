@@ -188,7 +188,13 @@ export global Estado {
     callback abrir-carpeta-descarga(string);
 
     // Historial
+    // Solo lo que coincide con la búsqueda; `hay-historial` cuenta todo
     in property <[Registro]> historial;
+    in property <bool> hay-historial;
+    in-out property <string> buscado;
+    // 0: todo, 1: videos, 2: música
+    in-out property <int> tipo-buscado;
+    callback filtrar-historial();
     callback cargar-historial();
     callback abrir(string);
     callback abrir-carpeta(string);

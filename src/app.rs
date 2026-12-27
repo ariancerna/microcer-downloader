@@ -59,6 +59,7 @@ use crate::{
 use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
 use busqueda::{Hallazgo, leer_miniatura, sin_adornos};
 use formatos::nombre_calidad;
+use historial::Fila;
 use versiones::hay_version;
 
 pub struct App {
@@ -71,6 +72,8 @@ pub struct App {
     nueva: Mutex<(Option<Version>, Cancelacion)>,
     ajustes: Mutex<Ajustes>,
     historial: Mutex<Historial>,
+    /// El historial listo para la pantalla, sin filtrar.
+    filas: Mutex<Vec<Fila>>,
     cola: Mutex<Cola>,
     busqueda: Mutex<Hallazgo>,
     /// Ya hay un temporizador pendiente de la hora de la cola.
@@ -121,6 +124,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         herramientas: Herramientas::abrir(datos.join("herramientas")),
         ajustes: Mutex::new(almacen::leer(&datos.join("ajustes.json"))),
         historial: Mutex::new(Historial::abrir(&datos)),
+        filas: Mutex::default(),
         cola: Mutex::new(Cola::abrir(&datos, chrono::Utc::now().timestamp())),
         busqueda: Mutex::default(),
         vigilando: AtomicBool::new(false),
@@ -210,6 +214,7 @@ impl App {
         al!(on_abrir_carpeta_descarga, |app, id| app
             .abrir_de_la_cola(&id, sistema::abrir_carpeta));
         al!(on_cargar_historial, |app| app.cargar_historial());
+        al!(on_filtrar_historial, |app| app.filtrar_historial());
         al!(on_abrir, |app, id| app
             .abrir_del_historial(&id, sistema::abrir_archivo));
         al!(on_abrir_carpeta, |app, id| app

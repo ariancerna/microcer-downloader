@@ -36,12 +36,33 @@ impl App {
                     ..f
                 })
                 .collect();
-            app.pintar(move |_, v| {
-                // Cada miniatura se lee solo cuando su fila aparece en pantalla.
-                let modelo = VecModel::from(filas).map(Fila::registro);
-                v.global::<Estado>().set_historial(Rc::new(modelo).into());
-            });
+            *app.filas.lock().unwrap() = filas;
+            app.pintar(|app, _| app.filtrar_historial());
         });
+    }
+
+    /// Muestra lo que coincide con lo escrito y el tipo elegido.
+    pub(super) fn filtrar_historial(&self) {
+        let Some(ventana) = self.ventana.upgrade() else {
+            return;
+        };
+        let e = ventana.global::<Estado>();
+        let (busqueda, tipo) = (e.get_buscado(), e.get_tipo_buscado());
+        let filas = self.filas.lock().unwrap();
+        let hallados: Vec<Fila> = filas
+            .iter()
+            .filter(|f| match tipo {
+                1 => !f.entrada.es_musica(),
+                2 => f.entrada.es_musica(),
+                _ => true,
+            })
+            .filter(|f| f.entrada.contiene(&busqueda))
+            .cloned()
+            .collect();
+        e.set_hay_historial(!filas.is_empty());
+        // Cada miniatura se lee solo cuando su fila aparece en pantalla.
+        let modelo = VecModel::from(hallados).map(Fila::registro);
+        e.set_historial(Rc::new(modelo).into());
     }
 
     pub(super) fn abrir_del_historial(

@@ -1,4 +1,4 @@
-import { ListView } from "std-widgets.slint";
+import { ComboBox, LineEdit, ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Titulo, Nota } from "componentes.slint";
 import { Estado } from "estado.slint";
@@ -6,7 +6,13 @@ import { Estado } from "estado.slint";
 export component Historial inherits Rectangle {
     property <bool> confirmando;
 
-    init => { Estado.cargar-historial(); }
+    property <bool> filtrando: Estado.buscado != "" || Estado.tipo-buscado != 0;
+
+    init => {
+        Estado.buscado = "";
+        Estado.tipo-buscado = 0;
+        Estado.cargar-historial();
+    }
 
     VerticalLayout {
         padding: Tema.margen;
@@ -20,7 +26,7 @@ export component Historial inherits Rectangle {
                 text: @tr("Historial");
                 vertical-alignment: center;
             }
-            if Estado.historial.length > 0 && !root.confirmando: Boton {
+            if Estado.hay-historial && !root.filtrando && !root.confirmando: Boton {
                 tipo: TipoBoton.texto;
                 texto: @tr("Borrar todo");
                 pulsado => { root.confirmando = true; }
@@ -42,19 +48,46 @@ export component Historial inherits Rectangle {
                 }
             }
         }
+        if Estado.hay-historial: HorizontalLayout {
+            padding-right: 14px;
+            spacing: 10px;
+            LineEdit {
+                horizontal-stretch: 1;
+                accessible-label: @tr("Buscar en el historial");
+                placeholder-text: @tr("Buscar en el historial");
+                text <=> Estado.buscado;
+                edited => {
+                    // Al borrar todo hay que ver qué se borra.
+                    root.confirmando = false;
+                    Estado.filtrar-historial();
+                }
+            }
+            ComboBox {
+                width: 150px;
+                accessible-label: @tr("Mostrar");
+                model: [@tr("Todo"), @tr("Videos"), @tr("Música")];
+                current-index: Estado.tipo-buscado;
+                selected => {
+                    root.confirmando = false;
+                    Estado.tipo-buscado = self.current-index;
+                    Estado.filtrar-historial();
+                }
+            }
+        }
         if Estado.historial.length == 0: VerticalLayout {
             vertical-stretch: 1;
             alignment: center;
             spacing: 4px;
             Text {
-                text: @tr("Aún no hay descargas");
+                text: Estado.hay-historial ? @tr("No se encontró nada") : @tr("Aún no hay descargas");
                 color: Tema.tinta;
                 font-size: 20px;
                 font-weight: 700;
                 horizontal-alignment: center;
             }
             Nota {
-                text: @tr("Cuando termines una, aparecerá aquí para abrirla cuando quieras.");
+                text: Estado.hay-historial ? @tr("Prueba con otra palabra del título o con el nombre del sitio.")
+                    : @tr("Cuando termines una, aparecerá aquí para abrirla cuando quieras.");
                 font-size: 14px;
                 horizontal-alignment: center;
             }

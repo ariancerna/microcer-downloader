@@ -70,6 +70,28 @@ pub fn espera(segundos: u64) -> String {
     }
 }
 
+/// Minúsculas y sin tildes, para buscar sin tener que escribirlo igual.
+pub fn simple(texto: &str) -> String {
+    texto
+        .chars()
+        .flat_map(char::to_lowercase)
+        .filter_map(|c| {
+            Some(match c {
+                'á' | 'à' | 'ä' | 'â' | 'ã' | 'å' => 'a',
+                'é' | 'è' | 'ë' | 'ê' => 'e',
+                'í' | 'ì' | 'ï' | 'î' => 'i',
+                'ó' | 'ò' | 'ö' | 'ô' | 'õ' => 'o',
+                'ú' | 'ù' | 'ü' | 'û' => 'u',
+                'ñ' => 'n',
+                'ç' => 'c',
+                // Tildes escritas como un signo aparte.
+                '\u{300}'..='\u{36f}' => return None,
+                otro => otro,
+            })
+        })
+        .collect()
+}
+
 pub fn fecha(segundos: i64) -> String {
     DateTime::from_timestamp(segundos, 0)
         .map(|f| f.with_timezone(&Local))
