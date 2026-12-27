@@ -66,6 +66,7 @@ impl App {
     ) {
         let r = cambio(&mut self.historial());
         self.cargar_historial();
+        self.revisar_repetidos();
         if let Err(e) = r {
             self.mostrar_fallo(e.into());
         }

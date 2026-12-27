@@ -141,8 +141,10 @@ impl App {
                     .into(),
                 miniatura: Image::default(),
             });
+            e.set_ya_descargado("".into());
             e.set_busqueda(Busqueda::Lista);
         });
+        self.revisar_repetidos();
 
         // La miniatura llega después para no retrasar lo demás.
         let Some(imagen) = miniatura.and_then(|url| leer_miniatura(&url)) else {
@@ -183,6 +185,7 @@ impl App {
                     titulo: sin_adornos(&x.titulo).into(),
                     duracion: x.duracion.map(texto::duracion).unwrap_or_default().into(),
                     elegido: true,
+                    repetido: false,
                 })
                 .collect();
             app.mostrar_formatos(&e, true);
@@ -190,9 +193,64 @@ impl App {
             app.mostrar_perfiles(&e);
             app.nombrar_lista(&e);
             e.set_elegidos(videos.len() as i32);
+            e.set_repetidos(0);
             e.set_lista(ModelRc::new(VecModel::from(videos)));
             e.set_busqueda(Busqueda::Coleccion);
         });
+        self.revisar_repetidos();
+    }
+
+    /// Señala lo que ya se descargó y sigue en su sitio.
+    pub(super) fn revisar_repetidos(self: &Arc<Self>) {
+        let app = self.clone();
+        // Aparte: hay que mirar en el disco, y uno de red puede tardar.
+        thread::spawn(move || {
+            let (videos, cancelacion) = {
+                let b = app.busqueda();
+                let videos: Vec<_> = match (&b.video, &b.lista) {
+                    (Some(v), _) => vec![identidad(&v.url, v.parte)],
+                    (_, Some(l)) => {
+                        let videos = l.videos.iter();
+                        videos.map(|v| identidad(&v.url, v.parte)).collect()
+                    }
+                    _ => return,
+                };
+                (videos, b.cancelacion.clone())
+            };
+            let hechos = app.historial().por_video();
+            let hallados: Vec<Option<Entrada>> = videos
+                .iter()
+                .map(|v| hechos.get(v).filter(|e| e.archivo.is_file()).cloned())
+                .collect();
+            app.pintar(move |app, v| {
+                if cancelacion.cancelada() {
+                    return;
+                }
+                let e = v.global::<Estado>();
+                if app.busqueda().lista.is_none() {
+                    let hallado = hallados.into_iter().next().flatten();
+                    let texto = hallado.as_ref().map(ya_descargado).unwrap_or_default();
+                    e.set_ya_descargado(texto.into());
+                    e.set_ya_id(hallado.map(|h| h.id).unwrap_or_default().into());
+                    return;
+                }
+                let lista = e.get_lista();
+                for (i, hallado) in hallados.iter().enumerate() {
+                    if let Some(mut x) = lista.row_data(i)
+                        && x.repetido != hallado.is_some()
+                    {
+                        x.repetido = hallado.is_some();
+                        lista.set_row_data(i, x);
+                    }
+                }
+                contar_elegidos(&e);
+            });
+        });
+    }
+
+    /// Deja sin marcar lo que ya se descargó.
+    pub(super) fn quitar_repetidos(&self) {
+        self.marcar(|_, x| x.elegido && !x.repetido);
     }
 
     /// Los enlaces sueltos se muestran como una lista, sin consultar ninguno:
@@ -283,7 +341,7 @@ impl App {
     }
 
     /// El resultado que está en pantalla, en el idioma nuevo.
-    pub(super) fn traducir_resultado(&self, e: &Estado) {
+    pub(super) fn traducir_resultado(self: &Arc<Self>, e: &Estado) {
         let (hay_video, hay_lista) = {
             let b = self.busqueda();
             (b.video.is_some(), b.lista.is_some())
@@ -304,6 +362,7 @@ impl App {
             self.mostrar_formatos(e, false);
             self.revisar_recorte();
         }
+        self.revisar_repetidos();
     }
 
     pub(super) fn buscar_lista(self: &Arc<Self>) {
@@ -315,20 +374,31 @@ impl App {
 
     /// Marca o desmarca los videos indicados; todos si no se indica ninguno.
     pub(super) fn elegir(&self, cual: Option<usize>, marcar: Option<bool>) {
+        self.marcar(|i, x| {
+            if cual.is_none_or(|c| c == i) {
+                marcar.unwrap_or(!x.elegido)
+            } else {
+                x.elegido
+            }
+        });
+    }
+
+    fn marcar(&self, elegir: impl Fn(usize, &Elemento) -> bool) {
         let Some(ventana) = self.ventana.upgrade() else {
             return;
         };
         let e = ventana.global::<Estado>();
         let lista = e.get_lista();
         for i in 0..lista.row_count() {
-            if cual.is_none_or(|c| c == i)
-                && let Some(mut x) = lista.row_data(i)
-            {
-                x.elegido = marcar.unwrap_or(!x.elegido);
-                lista.set_row_data(i, x);
+            if let Some(mut x) = lista.row_data(i) {
+                let elegido = elegir(i, &x);
+                if x.elegido != elegido {
+                    x.elegido = elegido;
+                    lista.set_row_data(i, x);
+                }
             }
         }
-        e.set_elegidos(lista.iter().filter(|x| x.elegido).count() as i32);
+        contar_elegidos(&e);
     }
 
     pub(super) fn limpiar(self: &Arc<Self>) {
@@ -359,6 +429,20 @@ impl App {
             }
         });
     }
+}
+
+fn contar_elegidos(e: &Estado) {
+    let elegidos: Vec<_> = e.get_lista().iter().filter(|x| x.elegido).collect();
+    e.set_elegidos(elegidos.len() as i32);
+    e.set_repetidos(elegidos.iter().filter(|x| x.repetido).count() as i32);
+}
+
+fn ya_descargado(entrada: &Entrada) -> String {
+    let (fecha, calidad) = (texto::fecha(entrada.fecha), &entrada.calidad);
+    trf!(
+        "Ya lo descargaste\n{fecha} · {calidad}",
+        "You already downloaded it\n{fecha} · {calidad}"
+    )
 }
 
 pub(super) fn leer_miniatura(url: &str) -> Option<RgbImage> {

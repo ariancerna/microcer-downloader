@@ -621,3 +621,15 @@ msgstr "Sleep"
 
 msgid "Apagar el equipo"
 msgstr "Shut down"
+
+msgid "Ya descargaste 1 de los elegidos."
+msgstr "You already downloaded 1 of the chosen ones."
+
+msgid "Ya descargaste {} de los elegidos."
+msgstr "You already downloaded {} of the chosen ones."
+
+msgid "No repetirlos"
+msgstr "Skip them"
+
+msgid "ya descargado"
+msgstr "downloaded"

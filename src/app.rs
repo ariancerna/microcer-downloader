@@ -39,7 +39,7 @@ use microcer::descarga::tarea::{
 use microcer::enlaces::{self, Leidos};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas, es_diaria};
-use microcer::historial::{Entrada, Historial};
+use microcer::historial::{Entrada, Historial, identidad};
 use microcer::horario::{self, Horario};
 use microcer::idioma::{Frase, Idioma, es_ingles};
 use microcer::proceso::{self, Cancelacion};
@@ -188,6 +188,7 @@ impl App {
         al!(on_buscar_lista, |app| app.buscar_lista());
         al!(on_elegir, |app, i| app.elegir(Some(i as usize), None));
         al!(on_elegir_todos, |app, si| app.elegir(None, Some(si)));
+        al!(on_quitar_repetidos, |app| app.quitar_repetidos());
         al!(on_descargar_lista, |app| app.descargar_lista(None));
         al!(on_hacer_ya, |app| app.hacer_ya());
         al!(on_cancelar, |app, id| app.detener(|c| c.detener(&id)));

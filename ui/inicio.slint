@@ -276,6 +276,30 @@ component Resultado inherits Superficie {
                     text: Estado.ficha.detalle;
                     overflow: elide;
                 }
+                if Estado.ya-descargado != "": Rectangle {
+                    background: Tema.marca-clara;
+                    border-radius: 10px;
+                    HorizontalLayout {
+                        padding: 10px;
+                        padding-left: 12px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: Estado.ya-descargado;
+                            color: Tema.tinta;
+                            font-size: 13px;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Boton {
+                                texto: @tr("Abrir");
+                                pulsado => { Estado.abrir(Estado.ya-id); }
+                            }
+                        }
+                    }
+                }
                 if Estado.ofrece-lista: HorizontalLayout {
                     alignment: start;
                     Boton {
@@ -317,8 +341,10 @@ component ResultadoLista inherits Superficie {
                     font-size: 17px;
                     font-weight: 700;
                     overflow: elide;
+                    vertical-stretch: 0;
                 }
                 HorizontalLayout {
+                    vertical-stretch: 0;
                     Nota {
                         horizontal-stretch: 1;
                         text: Estado.lista-detalle;
@@ -331,13 +357,28 @@ component ResultadoLista inherits Superficie {
                         pulsado => { Estado.elegir-todos(Estado.elegidos != Estado.lista.length); }
                     }
                 }
+                if Estado.repetidos > 0: HorizontalLayout {
+                    vertical-stretch: 0;
+                    Nota {
+                        horizontal-stretch: 1;
+                        text: Estado.repetidos == 1 ? @tr("Ya descargaste 1 de los elegidos.") : @tr("Ya descargaste {} de los elegidos.", Estado.repetidos);
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    Boton {
+                        tipo: TipoBoton.texto;
+                        texto: @tr("No repetirlos");
+                        pulsado => { Estado.quitar-repetidos(); }
+                    }
+                }
                 if Estado.lista-avisos != "": Nota {
                     text: Estado.lista-avisos;
                     color: Tema.peligro;
                     wrap: word-wrap;
                 }
                 Rectangle {
-                    height: 300px;
+                    min-height: 300px;
+                    vertical-stretch: 1;
                     border-radius: 10px;
                     border-width: 1px;
                     border-color: Tema.borde;
@@ -366,6 +407,11 @@ component ResultadoLista inherits Superficie {
                                     vertical-alignment: center;
                                     overflow: elide;
                                     accessible-role: none;
+                                }
+                                if video.repetido: Nota {
+                                    text: @tr("ya descargado");
+                                    color: Tema.exito;
+                                    vertical-alignment: center;
                                 }
                                 Nota {
                                     text: video.duracion;

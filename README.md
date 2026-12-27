@@ -47,6 +47,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 - Profiles that save the format, quality, folder and subtitles, and are applied with one click
 - Optional speed limit
 - Offers to search the video link you just copied; nothing is searched until you accept
+- Tells you if you already downloaded a video, and can skip the repeated ones in a playlist
 - Windows notification when the queue finishes
 - Optional icon next to the clock: the app keeps downloading after you close the window (off by default)
 - Light and dark themes, or the same as Windows

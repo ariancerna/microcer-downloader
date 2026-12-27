@@ -297,6 +297,7 @@ impl App {
                         id: tarea.id,
                         fecha: chrono::Utc::now().timestamp(),
                         url: tarea.url,
+                        parte: tarea.parte,
                         titulo: tarea.titulo,
                         calidad: tarea.calidad,
                         archivo: archivo.clone(),
