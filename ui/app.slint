@@ -5,6 +5,7 @@ import { Inicio } from "inicio.slint";
 import { Historial } from "historial.slint";
 import { Ajustes } from "ajustes.slint";
 import { Cola } from "cola.slint";
+import { Canales } from "canales.slint";
 import { Muelle } from "muelle.slint";
 import { AvisoEnlace, AvisoVersion, Detalles, NombrePerfil, OtroNombre, Novedades, Cierre, Despedida } from "avisos.slint";
 import { AvisoHora, Programar } from "programar.slint";
@@ -45,6 +46,7 @@ export component Ventana inherits Window {
             }
             if Estado.pagina == 1: Cola { }
             if Estado.pagina == 2: Historial { }
+            if Estado.pagina == 4: Canales { }
             if Estado.pagina == 3: Ajustes {
                 width: 100%;
                 height: 100%;

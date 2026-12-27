@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use super::formatos::{self, Formato, Voces};
 use super::subtitulos::{self, Subtitulo};
+use crate::canales;
 use crate::cookies::{Cookies, Preparadas};
 use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::Programas;
@@ -227,24 +228,51 @@ pub fn consultar(
     cookies: &Cookies,
     cancelacion: &Cancelacion,
 ) -> Resultado<Option<Hallado>> {
-    con_certificados(|| consultar_una_vez(url, programas, cookies, cancelacion))
+    let url = validar_enlace(url)?;
+    match con_certificados(|| pedir(&url, MAXIMO_LISTA, programas, cookies, cancelacion))? {
+        Some(json) => interpretar(url, json).map(Some),
+        None => Ok(None),
+    }
 }
 
-fn consultar_una_vez(
+/// Identificador y nombre del canal de YouTube al que pertenece un enlace.
+pub fn canal(
     url: &str,
     programas: &Programas,
     cookies: &Cookies,
     cancelacion: &Cancelacion,
-) -> Resultado<Option<Hallado>> {
-    let url = validar_enlace(url)?;
+) -> Resultado<(String, String)> {
+    #[derive(Default, Deserialize)]
+    #[serde(default)]
+    struct Suyo {
+        channel_id: Option<String>,
+        channel: Option<String>,
+        uploader: Option<String>,
+    }
+    let json = con_certificados(|| pedir(url, 1, programas, cookies, cancelacion))?;
+    let c: Suyo = serde_json::from_str(&json.unwrap_or_default()).unwrap_or_default();
+    let id = c.channel_id.filter(|id| canales::es_id(id, 24));
+    let id = id.ok_or_else(|| ErrorApp::nuevo(Causa::SinCanal, url))?;
+    let nombre = c.channel.or(c.uploader).unwrap_or_else(|| id.clone());
+    Ok((id, nombre))
+}
+
+/// La respuesta de yt-dlp sobre un enlace, con los primeros videos si es una lista.
+fn pedir(
+    url: &str,
+    cuantos: usize,
+    programas: &Programas,
+    cookies: &Cookies,
+    cancelacion: &Cancelacion,
+) -> Resultado<Option<String>> {
     let cookies = cookies.preparar()?;
     let mut json = String::new();
     let mut errores = String::new();
     let fin = proceso::ejecutar(
         comando(programas, &cookies)
-            .args(["--playlist-items", &format!("1:{MAXIMO_LISTA}")])
+            .args(["--playlist-items", &format!("1:{cuantos}")])
             .args(["--flat-playlist", "--dump-single-json", "--"])
-            .arg(&url),
+            .arg(url),
         cancelacion,
         Some(Duration::from_secs(90)),
         |linea| match linea {
@@ -266,7 +294,7 @@ fn consultar_una_vez(
                 "yt-dlp stopped responding\n{errores}"
             ),
         )),
-        Fin::Terminado(estado) if estado.success() => interpretar(url, json).map(Some),
+        Fin::Terminado(estado) if estado.success() => Ok(Some(json)),
         Fin::Terminado(estado) => Err(fallo(estado, &errores)),
     }
 }

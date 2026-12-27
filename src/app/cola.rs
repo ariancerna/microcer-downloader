@@ -117,7 +117,7 @@ impl App {
     }
 
     /// SponsorBlock solo conoce los videos de YouTube.
-    fn sin_patrocinios(&self, url: &str) -> bool {
+    pub(super) fn sin_patrocinios(&self, url: &str) -> bool {
         self.ajustes().sin_patrocinios && info::servidor(url) == "youtube.com"
     }
 

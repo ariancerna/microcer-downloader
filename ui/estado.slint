@@ -57,6 +57,11 @@ export struct Registro {
     miniatura: image,
 }
 
+// Un canal que se sigue; `descarga` baja lo nuevo en vez de avisar
+export struct FilaCanal { id: string, nombre: string, detalle: string, descarga: bool }
+// Un video nuevo de esos canales
+export struct Novedad { id: string, titulo: string, detalle: string }
+
 export global Estado {
     in-out property <int> pagina;
 
@@ -200,6 +205,25 @@ export global Estado {
     callback abrir-carpeta(string);
     callback quitar(string);
     callback vaciar-historial();
+
+    // Canales
+    in property <[FilaCanal]> canales;
+    in property <[Novedad]> novedades-canales;
+    in property <string> canales-revisado;
+    in property <bool> revisando-canales;
+    in-out property <string> enlace-canal;
+    // Se está averiguando de quién es el enlace
+    in property <bool> siguiendo;
+    in-out property <string> aviso-canal;
+    in property <bool> incluye-cortos;
+    callback seguir-canal(string);
+    callback dejar-canal(string);
+    callback cambiar-canal(string, bool);
+    callback cambiar-cortos(bool);
+    callback revisar-canales();
+    callback abrir-novedad(string);
+    callback quitar-novedad(string);
+    callback quitar-novedades();
 
     // Ajustes
     in-out property <bool> prefiere-musica;

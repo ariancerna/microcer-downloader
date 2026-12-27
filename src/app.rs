@@ -5,6 +5,7 @@ mod ajustes;
 mod avisos;
 mod bandeja;
 mod busqueda;
+mod canales;
 mod cola;
 mod componentes;
 mod energia;
@@ -24,6 +25,7 @@ use std::time::Instant;
 use image::RgbImage;
 use microcer::actualizador::{self, Actualizador, Version};
 use microcer::ajustes::{Ajustes, Apariencia};
+use microcer::canales::Canales;
 use microcer::cola::{Arranque, Cola};
 use microcer::cookies::{self, Cookies};
 use microcer::descarga::formatos::{
@@ -54,8 +56,8 @@ use slint::{
 };
 
 use crate::{
-    Busqueda, Carpeta, Descarga, Elemento, Estado, Fallo, Ficha, Opcion, Programa, Registro,
-    Resumen, Tema, Trabajo, Ventana,
+    Busqueda, Carpeta, Descarga, Elemento, Estado, Fallo, Ficha, FilaCanal, Novedad, Opcion,
+    Programa, Registro, Resumen, Tema, Trabajo, Ventana,
 };
 use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
 use busqueda::{Hallazgo, leer_miniatura, sin_adornos};
@@ -76,6 +78,9 @@ pub struct App {
     /// El historial listo para la pantalla, sin filtrar.
     filas: Mutex<Vec<Fila>>,
     cola: Mutex<Cola>,
+    canales: Mutex<Canales>,
+    /// Hay una revisión de los canales en marcha.
+    revisando: AtomicBool,
     busqueda: Mutex<Hallazgo>,
     /// Ya hay un temporizador pendiente de la hora de la cola.
     vigilando: AtomicBool,
@@ -127,6 +132,8 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         historial: Mutex::new(Historial::abrir(&datos)),
         filas: Mutex::default(),
         cola: Mutex::new(Cola::abrir(&datos, chrono::Utc::now().timestamp())),
+        canales: Mutex::new(Canales::abrir(&datos)),
+        revisando: AtomicBool::new(false),
         busqueda: Mutex::default(),
         vigilando: AtomicBool::new(false),
         acabo_sola: AtomicBool::new(false),
@@ -160,6 +167,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         app.buscar_actualizacion(false);
     }
     app.buscar_version(false);
+    app.vigilar_canales();
 }
 
 impl App {
@@ -224,6 +232,19 @@ impl App {
             .cambiar_historial(|h| h.quitar(&id)));
         al!(on_vaciar_historial, |app| app
             .cambiar_historial(Historial::vaciar));
+        al!(on_seguir_canal, |app, enlace| app.seguir_canal(&enlace));
+        al!(on_dejar_canal, |app, id| app
+            .cambiar_canales(|c| c.dejar(&id)));
+        al!(on_cambiar_canal, |app, id, si| app
+            .cambiar_canales(|c| c.poner_descarga(&id, si)));
+        al!(on_revisar_canales, |app| app.revisar_ahora());
+        al!(on_cambiar_cortos, |app, si| app
+            .cambiar_canales(|c| c.poner_cortos(si)));
+        al!(on_abrir_novedad, |app, id| app.abrir_novedad(&id));
+        al!(on_quitar_novedad, |app, id| app
+            .cambiar_canales(|c| c.quitar(&id)));
+        al!(on_quitar_novedades, |app| app
+            .cambiar_canales(Canales::quitar_todas));
         al!(on_guardar_ajustes, |app| app.leer_ajustes());
         al!(on_elegir_cookies, |app, cual| app.elegir_cookies(cual));
         al!(on_buscar_version, |app| app.buscar_version(true));

@@ -15,10 +15,12 @@ component Icono inherits Path {
 component Pestana inherits Pulsable {
     in property <string> icono;
     in property <int> cuenta;
+    // Lo que significa la cuenta, para los lectores de pantalla
+    in property <string> que;
     in property <bool> elegida;
     property <color> tono: root.elegida ? white : root.encima ? Tema.tinta : Tema.suave;
 
-    descripcion: root.cuenta > 0 ? @tr("{} en curso", root.cuenta) : "";
+    descripcion: root.cuenta > 0 ? root.que : "";
     height: 38px;
     border-radius: 10px;
     background: root.elegida ? Tema.marca : root.encima ? Tema.superficie : transparent;
@@ -123,8 +125,17 @@ export component Cabecera inherits Rectangle {
                 nombre: @tr("Cola");
                 icono: "M 4 6 L 15 6 M 4 12 L 15 12 M 4 18 L 11 18 M 19 11 L 19 19 M 16 16 L 19 19 L 22 16";
                 cuenta: Estado.resumen.en-curso;
+                que: @tr("{} en curso", Estado.resumen.en-curso);
                 elegida: Estado.pagina == 1;
                 pulsado => { Estado.pagina = 1; }
+            }
+            Pestana {
+                nombre: @tr("Canales");
+                icono: "M 4 5 L 20 5 L 20 17 L 4 17 Z M 10 8.5 L 14.5 11 L 10 13.5 Z M 8 20.5 L 16 20.5";
+                cuenta: Estado.novedades-canales.length;
+                que: @tr("{} videos nuevos", Estado.novedades-canales.length);
+                elegida: Estado.pagina == 4;
+                pulsado => { Estado.pagina = 4; }
             }
             Pestana {
                 nombre: @tr("Historial");

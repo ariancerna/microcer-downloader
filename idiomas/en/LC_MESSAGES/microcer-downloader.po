@@ -76,6 +76,66 @@ msgstr "Remove sponsors on YouTube"
 msgid "Corta la publicidad que el autor incluye en su video, donde la marcaron los usuarios de SponsorBlock. No se aplica al descargar solo una parte."
 msgstr "Cuts the ads the author includes in the video, where SponsorBlock users marked them. It does not apply when you download only a part."
 
+msgid "Canales"
+msgstr "Channels"
+
+msgid "{} videos nuevos"
+msgstr "{} new videos"
+
+msgid "Revisando…"
+msgstr "Checking…"
+
+msgid "Revisar ahora"
+msgstr "Check now"
+
+msgid "Enlace del canal"
+msgstr "Channel link"
+
+msgid "Pega el enlace de un canal de YouTube, o escribe su @nombre"
+msgstr "Paste the link of a YouTube channel, or type its @name"
+
+msgid "Seguir"
+msgstr "Follow"
+
+msgid "Aún no sigues ningún canal"
+msgstr "You do not follow any channel yet"
+
+msgid "Sigue uno y la app te avisará de sus videos nuevos, o los descargará sola."
+msgstr "Follow one and the app will tell you about its new videos, or download them by itself."
+
+msgid "Videos nuevos"
+msgstr "New videos"
+
+msgid "Quitar todos los avisos"
+msgstr "Remove all notices"
+
+msgid "Canales que sigues"
+msgstr "Channels you follow"
+
+msgid "¿Dejar de seguirlo? Lo descargado no se toca."
+msgstr "Stop following it? Your downloads are not touched."
+
+msgid "Dejar de seguir"
+msgstr "Unfollow"
+
+msgid "Con los videos nuevos de {}"
+msgstr "With the new videos from {}"
+
+msgid "Avisarme"
+msgstr "Tell me"
+
+msgid "Descargarlos"
+msgstr "Download them"
+
+msgid "Sí, dejar de seguir"
+msgstr "Yes, unfollow"
+
+msgid "Incluir los Shorts"
+msgstr "Include Shorts"
+
+msgid "La app revisa los canales al abrirse y cada 3 horas, mientras esté abierta o junto al reloj. Los videos que descarga sola usan el formato y la calidad de Ajustes, y van a una carpeta con el nombre del canal."
+msgstr "The app checks the channels when it opens and every 3 hours, while it is open or next to the clock. The videos it downloads by itself use the format and quality from Settings, and go to a folder named after the channel."
+
 msgid "Descargas a la vez"
 msgstr "Downloads at once"
 
