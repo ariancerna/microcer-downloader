@@ -1,4 +1,4 @@
-import { ListView } from "std-widgets.slint";
+import { ComboBox, ListView } from "std-widgets.slint";
 import { Tema } from "tema.slint";
 import { Boton, TipoBoton, Superficie, Titulo, Nota } from "componentes.slint";
 import { Avance, FilaTrabajo } from "trabajo.slint";
@@ -91,6 +91,31 @@ export component Cola inherits Rectangle {
                         }
                     }
                 }
+            }
+        }
+        if Estado.resumen.en-curso > 0: HorizontalLayout {
+            padding-right: 14px;
+            spacing: 12px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Nota {
+                    text: Estado.al-terminar == 0 ? @tr("El equipo no se suspenderá solo mientras queden descargas.")
+                        : @tr("Solo por esta vez, cuando no quede ninguna. Antes te avisará 60 segundos.");
+                    wrap: word-wrap;
+                }
+            }
+            Text {
+                text: @tr("Al terminar:");
+                color: Tema.tinta;
+                font-size: 14px;
+                vertical-alignment: center;
+            }
+            ComboBox {
+                width: 200px;
+                accessible-label: @tr("Al terminar:");
+                model: [@tr("No hacer nada"), @tr("Suspender el equipo"), @tr("Apagar el equipo")];
+                current-index <=> Estado.al-terminar;
             }
         }
     }

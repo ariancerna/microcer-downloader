@@ -340,3 +340,32 @@ export component Cierre inherits Dialogo {
         }
     }
 }
+
+// Cuenta atrás antes de suspender o apagar el equipo.
+export component Despedida inherits Dialogo {
+    property <bool> apagar: Estado.accion-final == 2;
+
+    titulo: root.apagar ? @tr("El equipo se apagará en {} s", Estado.cuenta-atras)
+        : @tr("El equipo se suspenderá en {} s", Estado.cuenta-atras);
+    alto: 210px;
+    cerrar => { Estado.cuenta-atras = 0; }
+    Nota {
+        vertical-stretch: 1;
+        text: @tr("La cola terminó y así lo elegiste. Si sigues aquí, cancélalo.");
+        font-size: 14px;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 10px;
+        alignment: end;
+        Boton {
+            texto: root.apagar ? @tr("Apagar ya") : @tr("Suspender ya");
+            pulsado => { Estado.hacer-ya(); }
+        }
+        Boton {
+            tipo: TipoBoton.principal;
+            texto: @tr("Cancelar");
+            pulsado => { root.cerrar(); }
+        }
+    }
+}
