@@ -40,7 +40,7 @@ impl App {
         let app = self.clone();
         bandeja.on_abrir(move || app.mostrar_ventana());
         let app = self.clone();
-        bandeja.on_pausar_todo(move || app.cambiar_cola(Cola::detener_todo));
+        bandeja.on_pausar_todo(move || app.detener(Cola::detener_todo));
         let app = self.clone();
         bandeja.on_reanudar_todo(move || app.cambiar_cola(Cola::reanudar_todo));
         bandeja.on_salir(|| drop(slint::quit_event_loop()));

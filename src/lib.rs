@@ -6,6 +6,7 @@ pub mod almacen;
 pub mod cola;
 pub mod cookies;
 pub mod descarga;
+pub mod energia;
 pub mod enlaces;
 pub mod errores;
 pub mod herramientas;

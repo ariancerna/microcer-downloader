@@ -484,11 +484,11 @@ msgstr "Exit"
 msgid "Lo programado empezará {}"
 msgstr "Scheduled downloads will start {}"
 
-msgid "Deja el equipo encendido y sin suspender. Puedes cerrar la ventana."
-msgstr "Keep the computer on and awake. You can close the window."
+msgid "No apagues el equipo: no se suspenderá solo. Puedes cerrar la ventana."
+msgstr "Do not turn off the computer: it will not go to sleep by itself. You can close the window."
 
-msgid "Deja el equipo encendido y sin suspender, y la app abierta."
-msgstr "Keep the computer on and awake, and the app open."
+msgid "No apagues el equipo ni cierres la app. No se suspenderá solo."
+msgstr "Do not turn off the computer or close the app. It will not go to sleep by itself."
 
 msgid "Quitar hora"
 msgstr "Remove time"
@@ -532,8 +532,8 @@ msgstr "Change the time"
 msgid "Programar la descarga"
 msgstr "Schedule the download"
 
-msgid "El equipo debe estar encendido y sin suspender, y la app, abierta o junto al reloj. Si se pasa la hora, te preguntará."
-msgstr "The computer must be on and awake, and the app open or next to the clock. If the time is missed, it will ask you."
+msgid "No apagues el equipo ni cierres la app. No se suspenderá solo, pero una laptop sí lo hace al cerrar la tapa. Si se pasa la hora, te preguntará."
+msgstr "Do not turn off the computer or close the app. It will not go to sleep by itself, but a laptop does when you close the lid. If the time is missed, it will ask you."
 
 msgid "Programar"
 msgstr "Schedule"
@@ -588,3 +588,36 @@ msgstr "Close the app"
 
 msgid "Dejarla abierta"
 msgstr "Keep it open"
+
+msgid "El equipo se apagará en {} s"
+msgstr "The computer will shut down in {} s"
+
+msgid "El equipo se suspenderá en {} s"
+msgstr "The computer will go to sleep in {} s"
+
+msgid "La cola terminó y así lo elegiste. Si sigues aquí, cancélalo."
+msgstr "The queue finished and you chose this. If you are still here, cancel it."
+
+msgid "Apagar ya"
+msgstr "Shut down now"
+
+msgid "Suspender ya"
+msgstr "Sleep now"
+
+msgid "El equipo no se suspenderá solo mientras queden descargas."
+msgstr "The computer will not go to sleep by itself while there are downloads left."
+
+msgid "Solo por esta vez, cuando no quede ninguna. Antes te avisará 60 segundos."
+msgstr "Only this time, when none are left. It will warn you 60 seconds before."
+
+msgid "Al terminar:"
+msgstr "When finished:"
+
+msgid "No hacer nada"
+msgstr "Do nothing"
+
+msgid "Suspender el equipo"
+msgstr "Sleep"
+
+msgid "Apagar el equipo"
+msgstr "Shut down"

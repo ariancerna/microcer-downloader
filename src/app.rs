@@ -7,6 +7,7 @@ mod bandeja;
 mod busqueda;
 mod cola;
 mod componentes;
+mod energia;
 mod formatos;
 mod historial;
 mod hora;
@@ -74,6 +75,8 @@ pub struct App {
     busqueda: Mutex<Hallazgo>,
     /// Ya hay un temporizador pendiente de la hora de la cola.
     vigilando: AtomicBool,
+    /// Lo último que dejó la cola fue una descarga que acabó, no una detenida.
+    acabo_sola: AtomicBool,
     /// La ventana es la que el usuario está usando.
     en_uso: AtomicBool,
     /// Último enlace copiado que se ofreció, para no insistir con él.
@@ -121,6 +124,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         cola: Mutex::new(Cola::abrir(&datos, chrono::Utc::now().timestamp())),
         busqueda: Mutex::default(),
         vigilando: AtomicBool::new(false),
+        acabo_sola: AtomicBool::new(false),
         en_uso: AtomicBool::new(false),
         ofrecido: Mutex::default(),
         tanda: Mutex::default(),
@@ -185,15 +189,16 @@ impl App {
         al!(on_elegir, |app, i| app.elegir(Some(i as usize), None));
         al!(on_elegir_todos, |app, si| app.elegir(None, Some(si)));
         al!(on_descargar_lista, |app| app.descargar_lista(None));
-        al!(on_cancelar, |app, id| app.cambiar_cola(|c| c.detener(&id)));
-        al!(on_cancelar_todo, |app| app.cambiar_cola(Cola::detener_todo));
+        al!(on_hacer_ya, |app| app.hacer_ya());
+        al!(on_cancelar, |app, id| app.detener(|c| c.detener(&id)));
+        al!(on_cancelar_todo, |app| app.detener(Cola::detener_todo));
         al!(on_reanudar, |app, id| app.cambiar_cola(|c| c.reanudar(&id)));
         al!(on_reanudar_todo, |app| app
             .cambiar_cola(Cola::reanudar_todo));
         al!(on_elegir_hora, |app, para| app.elegir_hora(para));
         al!(on_programar, |app, que, h, m| app
             .programar(que, h as u32, m as u32));
-        al!(on_quitar_hora, |app| app.cambiar_cola(Cola::quitar_horario));
+        al!(on_quitar_hora, |app| app.detener(Cola::quitar_horario));
         al!(on_empezar_ya, |app| app.cambiar_cola(Cola::empezar));
         estado.on_decir_hora(|h, m| hora::decir(h as u32, m as u32).into());
         al!(on_descartar, |app, id| app.descartar(&id));

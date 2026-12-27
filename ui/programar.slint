@@ -25,8 +25,8 @@ export component HoraPuesta inherits Superficie {
                 overflow: elide;
             }
             Nota {
-                text: Estado.usa-bandeja ? @tr("Deja el equipo encendido y sin suspender. Puedes cerrar la ventana.")
-                    : @tr("Deja el equipo encendido y sin suspender, y la app abierta.");
+                text: Estado.usa-bandeja ? @tr("No apagues el equipo: no se suspenderá solo. Puedes cerrar la ventana.")
+                    : @tr("No apagues el equipo ni cierres la app. No se suspenderá solo.");
                 wrap: word-wrap;
             }
         }
@@ -107,7 +107,7 @@ export component Programar inherits Dialogo {
     }
     Nota {
         vertical-stretch: 1;
-        text: root.efecto + "\n" + @tr("El equipo debe estar encendido y sin suspender, y la app, abierta o junto al reloj. Si se pasa la hora, te preguntará.");
+        text: root.efecto + "\n" + @tr("No apagues el equipo ni cierres la app. No se suspenderá solo, pero una laptop sí lo hace al cerrar la tapa. Si se pasa la hora, te preguntará.");
         wrap: word-wrap;
     }
     HorizontalLayout {

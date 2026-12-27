@@ -40,6 +40,8 @@ pub enum Causa {
     SinSonido,
     DescargaDanada,
     HerramientaFalla,
+    /// Windows no dejó suspender o apagar el equipo.
+    Energia,
     Desconocida,
 }
 
@@ -334,6 +336,16 @@ impl Causa {
                 tr!(
                     "Puede que el antivirus lo haya bloqueado. Cierra la app, ábrela de nuevo y permite Microcer Downloader.",
                     "Your antivirus may have blocked it. Close the app, open it again and allow Microcer Downloader."
+                ),
+            ),
+            Self::Energia => (
+                tr!(
+                    "No se pudo suspender o apagar el equipo",
+                    "The computer could not be put to sleep or shut down"
+                ),
+                tr!(
+                    "Tus descargas terminaron bien. Puede que este equipo no admita suspenderse o que tu cuenta no tenga permiso.",
+                    "Your downloads finished fine. This computer may not support sleep, or your account may not have permission."
                 ),
             ),
             Self::Desconocida => (

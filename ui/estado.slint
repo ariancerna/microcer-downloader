@@ -159,6 +159,12 @@ export global Estado {
     callback cancelar-todo();
     callback reanudar(string);
     callback reanudar-todo();
+    // Al vaciarse la cola. 0: nada, 1: suspender, 2: apagar. Vale para una vez.
+    in-out property <int> al-terminar;
+    // Lo que está a punto de hacerse y los segundos que faltan; 0 si nada
+    in property <int> accion-final;
+    in-out property <int> cuenta-atras;
+    callback hacer-ya();
     // Hora de inicio en palabras; vacía si no hay ninguna o no se ha pasado
     in property <string> hora-puesta;
     in property <string> hora-perdida;

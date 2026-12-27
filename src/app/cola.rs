@@ -132,6 +132,12 @@ impl App {
         }
     }
 
+    /// Lo que detiene el usuario, que por tanto está delante del equipo.
+    pub(super) fn detener(self: &Arc<Self>, cambio: impl FnOnce(&mut Cola)) {
+        self.acabo_sola.store(false, Ordering::Relaxed);
+        self.cambiar_cola(cambio);
+    }
+
     pub(super) fn correr(self: &Arc<Self>, arranque: Arranque) {
         let Arranque {
             mut tarea,
@@ -196,7 +202,10 @@ impl App {
                 (filas, resumen)
             };
             bandeja::mostrar_resumen(&resumen);
+            let antes = e.get_resumen().en_curso;
+            let ahora = resumen.en_curso;
             e.set_resumen(resumen);
+            app.cuidar_equipo(&e, antes, ahora);
             let actual = e.get_cola();
             let mismas = actual.row_count() == filas.len()
                 && actual.iter().zip(&filas).all(|(a, b)| a.id == b.id);
@@ -245,6 +254,8 @@ impl App {
             tarea.autor.clone_from(&t.tarea.autor);
         }
         let titulo = tarea.titulo.clone();
+        let sola = !matches!(resultado, Ok(Final::Cancelada));
+        self.acabo_sola.store(sola, Ordering::Relaxed);
         match resultado {
             Ok(Final::Completa {
                 archivo,
@@ -347,7 +358,7 @@ impl App {
     /// Quita una descarga; si no terminó, borra lo que había bajado.
     pub(super) fn descartar(self: &Arc<Self>, id: &str) {
         let mut quitado = None;
-        self.cambiar_cola(|c| quitado = c.quitar(id));
+        self.detener(|c| quitado = c.quitar(id));
         let Some(trabajo) = quitado.filter(|t| t.estado != cola::Estado::Completa) else {
             return;
         };
