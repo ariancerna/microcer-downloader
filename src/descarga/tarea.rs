@@ -24,12 +24,14 @@ use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::{Herramientas, Programas};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
 use crate::reintentos::Reintentos;
-use crate::tr;
+use crate::{red, tr};
 
 /// Carpeta oculta, junto al destino, con lo que aún no termina.
 const PARCIALES: &str = ".microcer";
 /// Casi ningún programa abre archivos de más de 260 letras, contando su carpeta.
 const CARPETA_MAXIMA: usize = 220;
+/// Cada cuánto se mira si volvió internet.
+const SONDEO: Duration = Duration::from_secs(3);
 /// La barra se ve fluida con diez cambios por segundo; más solo gasta CPU.
 const REFRESCO: Duration = Duration::from_millis(100);
 
@@ -96,6 +98,8 @@ pub enum Evento {
         intento: usize,
         causa: Causa,
     },
+    /// No hay conexión con nada: espera lo que haga falta.
+    SinInternet,
     RenovandoYtdlp,
     /// Un componente no arranca y se está instalando otra vez.
     Reparando,
@@ -126,6 +130,10 @@ pub trait Entorno {
     /// intento que falló. `true` si vale la pena probar otra vez.
     fn reparar(&self, _desde: Instant, _cancelacion: &Cancelacion) -> Resultado<bool> {
         Ok(false)
+    }
+    /// Distingue un corte de internet de un sitio que no responde.
+    fn hay_internet(&self, url: &str, cancelacion: &Cancelacion) -> bool {
+        red::hay_internet(url, cancelacion)
     }
     fn cookies(&self) -> Cookies {
         Cookies::Ninguna
@@ -285,6 +293,19 @@ pub fn ejecutar(
         }
         if !error.causa.es_pasajera() {
             return Err(error);
+        }
+        if error.causa == Causa::SinConexion && !entorno.hay_internet(&tarea.url, cancelacion) {
+            al_cambiar(Evento::SinInternet);
+            loop {
+                if !cancelacion.dormir(SONDEO) {
+                    return Ok(Final::Cancelada);
+                }
+                if entorno.hay_internet(&tarea.url, cancelacion) {
+                    break;
+                }
+            }
+            reintentos.reiniciar();
+            continue;
         }
         if ocupado(&carpeta) > antes {
             reintentos.reiniciar();

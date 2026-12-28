@@ -56,7 +56,7 @@ fn main() {
             fallar("Preprocessing: Unable to communicate with SponsorBlock API: timed out")
         }
         // Sin internet falla todo; al volver, SponsorBlock también responde.
-        "todo-caido" if !volvio.exists() => {
+        "todo-caido" | "vuelve" if !volvio.exists() => {
             if limpiar {
                 fallar("Preprocessing: Unable to communicate with SponsorBlock API: timed out");
             }
@@ -73,7 +73,7 @@ fn main() {
             Some(i) => fs::write(&args[i + 1], "cambiado").unwrap(),
             None => fallar("[youtube] x: Sign in to confirm you're not a bot"),
         },
-        "sin-red" => fallar("[generic] Unable to download webpage: getaddrinfo failed"),
+        "sin-red" | "apagado" => fallar("[generic] Unable to download webpage: getaddrinfo failed"),
         "privado" => fallar("[youtube] x: Private video. Sign in if you've been granted access"),
         "certificado" if !args.iter().any(|a| a == "no-certifi") => {
             fallar("[generic] x: [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")

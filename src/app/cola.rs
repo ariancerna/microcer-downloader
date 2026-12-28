@@ -252,7 +252,7 @@ impl App {
         }
         let (avance, medida) = match &evento {
             Evento::Uniendo | Evento::Convirtiendo => (Some(1.0), false),
-            Evento::Esperando { .. } => (None, true),
+            Evento::Esperando { .. } | Evento::SinInternet => (None, true),
             Evento::Avance(a) => (a.fraccion, a.fraccion.is_some()),
             _ => (None, false),
         };
@@ -452,6 +452,10 @@ pub(super) fn describir(evento: &Evento) -> String {
             "The site changed: updating yt-dlp…"
         ),
         Evento::Reparando => tr!("Reparando un componente…", "Repairing a component…"),
+        Evento::SinInternet => tr!(
+            "Esperando internet. Seguirá sola cuando vuelva.",
+            "Waiting for the internet. It will continue by itself."
+        ),
         Evento::Esperando {
             segundos,
             intento,

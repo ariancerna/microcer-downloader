@@ -3,6 +3,8 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Write};
 use std::path::Path;
+use std::sync::mpsc::{self, RecvTimeoutError};
+use std::thread;
 use std::time::Duration;
 
 use sha2::{Digest, Sha256};
@@ -80,6 +82,37 @@ fn insistir<T>(
             },
             otro => return otro,
         }
+    }
+}
+
+/// Si se llega al sitio de un enlace o, por si el caído es él, a GitHub.
+///
+/// Pregunta desde otro hilo: con la red a medias, la respuesta puede tardar
+/// medio minuto y cancelar no debe esperarla.
+pub fn hay_internet(url: &str, cancelacion: &Cancelacion) -> bool {
+    let inicio = url.find("://").map_or(0, |i| i + 3);
+    let fin = url[inicio..]
+        .find(['/', '?', '#'])
+        .map_or(url.len(), |i| i + inicio);
+    let sitio = url[..fin].to_owned();
+    let (avisar, aviso) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = avisar.send(responde(&sitio) || responde("https://github.com"));
+    });
+    while !cancelacion.cancelada() {
+        match aviso.recv_timeout(Duration::from_millis(100)) {
+            Err(RecvTimeoutError::Timeout) => {}
+            respuesta => return respuesta.unwrap_or(false),
+        }
+    }
+    false
+}
+
+/// Vale cualquier respuesta, también un error del sitio.
+fn responde(sitio: &str) -> bool {
+    match cliente(0).head(sitio).call() {
+        Ok(_) => true,
+        Err(e) => ErrorApp::from(e).causa != Causa::SinConexion,
     }
 }
 
