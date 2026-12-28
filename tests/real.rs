@@ -185,6 +185,7 @@ fn descarga_mp4() {
     assert_eq!(v.titulo, "Me at the zoo");
     let (datos, eventos) = descargar("mp4", &v, &mp4(&v)[0]);
     assert_eq!(&datos[4..8], b"ftyp");
+    assert!(contiene(&datos, b"Me at the zoo"), "debe llevar su título");
     assert!(eventos.iter().any(|e| matches!(e, Evento::Avance(_))));
 }
 
@@ -363,10 +364,21 @@ fn ytdlp_envia_las_cookies() {
 #[ignore = "necesita los programas reales"]
 fn sobrevive_a_un_wifi_inestable() {
     let (final_, original) = con_wifi_inestable("video", None);
-    assert!(
-        fs::read(final_).unwrap() == original,
-        "el archivo final debe ser idéntico"
-    );
+    // El archivo final trae además el título y otros datos.
+    assert_eq!(huella(&final_), huella(&original), "debe llegar entero");
+}
+
+/// Resumen de todo el video de un archivo, sin contar lo que lo envuelve.
+fn huella(archivo: &Path) -> String {
+    let ffmpeg = herramientas().programas().unwrap().ffmpeg;
+    let salida = std::process::Command::new(ffmpeg.join("ffmpeg.exe"))
+        .args(["-v", "error", "-i"])
+        .arg(archivo)
+        .args(["-map", "0:v", "-c", "copy", "-f", "md5", "-"])
+        .output()
+        .unwrap();
+    assert!(salida.status.success());
+    String::from_utf8(salida.stdout).unwrap()
 }
 
 #[test]
@@ -401,8 +413,8 @@ fn duracion(archivo: &Path) -> f64 {
         .unwrap()
 }
 
-/// Descarga con cortes. Devuelve el archivo final y el contenido original.
-fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u8>) {
+/// Descarga con cortes. Devuelve el archivo final y el original.
+fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, PathBuf) {
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::process::Command;
@@ -441,8 +453,7 @@ fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u
     .unwrap()
     .success();
     assert!(ok);
-    let datos = fs::read(&original).unwrap();
-    let copia = datos.clone();
+    let copia = fs::read(&original).unwrap();
 
     let escucha = TcpListener::bind("127.0.0.1:0").unwrap();
     let direccion = escucha.local_addr().unwrap();
@@ -530,7 +541,7 @@ fn con_wifi_inestable(nombre: &str, recorte: Option<Recorte>) -> (PathBuf, Vec<u
         panic!("debió completarse")
     };
     assert!(esperas > 0, "debió esperar y reintentar");
-    (archivo, datos)
+    (archivo, original)
 }
 
 #[test]

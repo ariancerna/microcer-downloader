@@ -442,7 +442,7 @@ impl Intento<'_> {
             } else if let Some(paso) = l.strip_prefix(MARCA_PROCESO) {
                 match paso {
                     "Merger" => al_cambiar(Evento::Uniendo),
-                    "ExtractAudio" | "VideoRemuxer" | "ModifyChapters" => {
+                    "ExtractAudio" | "VideoRemuxer" | "ModifyChapters" | "Metadata" => {
                         al_cambiar(Evento::Convirtiendo)
                     }
                     _ => {}
