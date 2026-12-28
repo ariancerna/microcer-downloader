@@ -166,8 +166,8 @@ export global Estado {
     // Cola
     in property <[Trabajo]> cola;
     in property <Resumen> resumen;
-    callback cancelar(string);
-    callback cancelar-todo();
+    callback pausar(string);
+    callback pausar-todo();
     callback reanudar(string);
     callback reanudar-todo();
     // Al vaciarse la cola. 0: nada, 1: suspender, 2: apagar. Vale para una vez.

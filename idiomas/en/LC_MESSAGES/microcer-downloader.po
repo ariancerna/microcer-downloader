@@ -337,8 +337,8 @@ msgstr "History"
 msgid "Quitar terminadas"
 msgstr "Remove finished"
 
-msgid "Cancelar todo"
-msgstr "Cancel all"
+msgid "Pausar"
+msgstr "Pause"
 
 msgid "Reanudar todo"
 msgstr "Resume all"

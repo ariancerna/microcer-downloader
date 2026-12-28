@@ -33,8 +33,8 @@ export component Cola inherits Rectangle {
                         pulsado => { Estado.elegir-hora(Programa.cola); }
                     }
                     if Estado.resumen.en-curso > 0: Boton {
-                        texto: @tr("Cancelar todo");
-                        pulsado => { Estado.cancelar-todo(); }
+                        texto: @tr("Pausar todo");
+                        pulsado => { Estado.pausar-todo(); }
                     }
                     if Estado.resumen.por-reanudar > 0: Boton {
                         tipo: TipoBoton.principal;

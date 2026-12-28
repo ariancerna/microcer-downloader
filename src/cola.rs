@@ -88,8 +88,8 @@ impl Trabajo {
         let detalle = move || match estado {
             Estado::EnEspera => tr!("En espera", "Waiting"),
             Estado::Detenida => tr!(
-                "Descarga detenida. Puedes continuarla donde quedó.",
-                "Download stopped. You can continue where it left off."
+                "En pausa. Puedes continuarla donde quedó.",
+                "Paused. You can continue where it left off."
             ),
             _ => tr!("Preparando la descarga…", "Preparing the download…"),
         };
