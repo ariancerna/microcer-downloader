@@ -651,6 +651,8 @@ impl Pedido {
                     union.into(),
                     "--remux-video".into(),
                     cambio.into(),
+                    // También guarda los capítulos.
+                    "--embed-metadata".into(),
                 ]
             }
         }

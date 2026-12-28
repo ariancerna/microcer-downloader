@@ -1,0 +1,13 @@
+Una cola que se cuida sola: espera el internet, revisa el espacio y no se apaga con trabajo a medias.
+
+- Si se va internet, las descargas esperan y siguen solas cuando vuelve.
+- Al terminar, la app no apaga ni suspende el equipo si algo falló por internet, por falta de espacio o porque el sitio pidió calma.
+- Antes de empezar comprueba que el video quepa en el disco.
+- Puedes adelantar una descarga con «Descargar primero», y «Cancelar» ahora se llama «Pausar», que es lo que hace.
+- Con la cola en pausa, «Descartar todo» la vacía de una vez.
+- Nuevo nombre de archivo: «Título - Autor».
+- Las listas muestran hasta 2000 videos y avisan si hay más.
+- Recuerda lo que descargaste aunque ya no esté en el historial. Al borrar el historial también se olvida.
+- La velocidad máxima ahora se reparte entre todas las descargas.
+- Los videos guardan sus capítulos, su título y su autor dentro del archivo.
+- El logo se ve más limpio.

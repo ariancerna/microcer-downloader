@@ -42,12 +42,13 @@ use microcer::descarga::tarea::{
 use microcer::enlaces::{self, Leidos};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas, es_diaria};
-use microcer::historial::{Entrada, Historial, identidad};
+use microcer::historial::{Entrada, Hecho, Historial, identidad};
 use microcer::horario::{self, Horario};
 use microcer::idioma::{Frase, Idioma, es_ingles};
 use microcer::proceso::{self, Cancelacion};
 use microcer::registro;
 use microcer::reintentos::Reintentos;
+use microcer::tanda::Tanda;
 use microcer::{almacen, red, sistema, texto, tr, trf};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
 use slint::{
@@ -59,7 +60,7 @@ use crate::{
     Busqueda, Carpeta, Descarga, Elemento, Estado, Fallo, Ficha, FilaCanal, Novedad, Opcion,
     Programa, Registro, Resumen, Tema, Trabajo, Ventana,
 };
-use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
+use avisos::{anotar_interrupciones, detalles, fallo};
 use busqueda::{Hallazgo, leer_miniatura, sin_adornos};
 use formatos::nombre_calidad;
 use historial::Fila;
@@ -84,8 +85,8 @@ pub struct App {
     busqueda: Mutex<Hallazgo>,
     /// Ya hay un temporizador pendiente de la hora de la cola.
     vigilando: AtomicBool,
-    /// Lo último que dejó la cola fue una descarga que acabó, no una detenida.
-    acabo_sola: AtomicBool,
+    /// La cola acabó por sí misma y descargó todo lo que se podía.
+    cumplida: AtomicBool,
     /// La ventana es la que el usuario está usando.
     en_uso: AtomicBool,
     /// Último enlace copiado que se ofreció, para no insistir con él.
@@ -113,8 +114,14 @@ impl Entorno for App {
         self.ajustes().cookies.clone()
     }
 
+    /// yt-dlp solo sabe limitar cada descarga: el total se reparte entre las
+    /// que van a coincidir.
     fn limite(&self) -> u32 {
-        self.ajustes().limite
+        let (limite, simultaneas) = {
+            let a = self.ajustes();
+            (a.limite, a.simultaneas)
+        };
+        limite.div_ceil(self.quedan().clamp(1, simultaneas.max(1)) as u32)
     }
 }
 
@@ -136,7 +143,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         revisando: AtomicBool::new(false),
         busqueda: Mutex::default(),
         vigilando: AtomicBool::new(false),
-        acabo_sola: AtomicBool::new(false),
+        cumplida: AtomicBool::new(false),
         en_uso: AtomicBool::new(false),
         ofrecido: Mutex::default(),
         tanda: Mutex::default(),
@@ -204,8 +211,10 @@ impl App {
         al!(on_quitar_repetidos, |app| app.quitar_repetidos());
         al!(on_descargar_lista, |app| app.descargar_lista(None));
         al!(on_hacer_ya, |app| app.hacer_ya());
-        al!(on_cancelar, |app, id| app.detener(|c| c.detener(&id)));
-        al!(on_cancelar_todo, |app| app.detener(Cola::detener_todo));
+        al!(on_priorizar, |app, id| app
+            .cambiar_cola(|c| c.priorizar(&id)));
+        al!(on_pausar, |app, id| app.detener(|c| c.detener(&id)));
+        al!(on_pausar_todo, |app| app.detener(Cola::detener_todo));
         al!(on_reanudar, |app, id| app.cambiar_cola(|c| c.reanudar(&id)));
         al!(on_reanudar_todo, |app| app
             .cambiar_cola(Cola::reanudar_todo));
@@ -216,6 +225,7 @@ impl App {
         al!(on_empezar_ya, |app| app.cambiar_cola(Cola::empezar));
         estado.on_decir_hora(|h, m| hora::decir(h as u32, m as u32).into());
         al!(on_descartar, |app, id| app.descartar(&id));
+        al!(on_descartar_todo, |app| app.descartar_todo());
         al!(on_quitar_completas, |app| app
             .cambiar_cola(Cola::quitar_completas));
         al!(on_abrir_descarga, |app, id| app

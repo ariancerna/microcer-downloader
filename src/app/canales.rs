@@ -208,11 +208,8 @@ impl App {
     /// los ajustes. `false` si no conviene pedir más por ahora.
     fn bajar_publicado(self: &Arc<Self>, canal: &Canal, p: &Publicado) -> bool {
         let quien = identidad(&p.url, None);
-        let ya_bajado = self
-            .historial()
-            .por_video()
-            .get(&quien)
-            .is_some_and(|e| e.archivo.is_file());
+        // Aunque ya no esté su archivo: quizá lo vio y lo borró.
+        let ya_bajado = self.historial().por_video().contains_key(&quien);
         let en_cola = || {
             let cola = self.cola();
             let mut tareas = cola.trabajos().iter().map(|t| &t.tarea);

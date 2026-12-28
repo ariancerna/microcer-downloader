@@ -20,6 +20,8 @@ struct Simulado {
     renovaciones: Cell<u32>,
     reparaciones: Cell<u32>,
     cookies: Cookies,
+    /// Cuántas veces dirá que no hay internet.
+    sin_internet: Cell<u32>,
 }
 
 impl Entorno for Simulado {
@@ -50,6 +52,12 @@ impl Entorno for Simulado {
         Ok(true)
     }
 
+    fn hay_internet(&self, _: &str, _: &Cancelacion) -> bool {
+        let faltan = self.sin_internet.get();
+        self.sin_internet.set(faltan.saturating_sub(1));
+        faltan == 0
+    }
+
     fn cookies(&self) -> Cookies {
         self.cookies.clone()
     }
@@ -71,6 +79,7 @@ impl Prueba {
                 renovaciones: Cell::new(0),
                 reparaciones: Cell::new(0),
                 cookies: Cookies::Ninguna,
+                sin_internet: Cell::new(0),
             },
             tarea: Tarea {
                 id: "1".into(),
@@ -168,6 +177,7 @@ fn nombra_el_archivo_como_se_pidio() {
     p.tarea.numero = "07".into();
     for (modelo, esperado) in [
         (Modelo::Autor, "Canal - Título de prueba.mp4"),
+        (Modelo::TituloAutor, "Título de prueba - Canal.mp4"),
         (Modelo::Fecha, "2009-10-25 - Título de prueba.mp4"),
         (Modelo::Numero, "07 - Título de prueba.mp4"),
     ] {
@@ -282,6 +292,47 @@ fn cancelar_durante_la_espera_no_se_demora() {
     let otra = cancelacion.clone();
     let r = ejecutar(&p.tarea, None, &p.entorno, &cancelacion, |e| {
         if matches!(e, Evento::Esperando { .. }) {
+            otra.cancelar();
+        }
+    });
+    assert_eq!(r.unwrap(), Final::Cancelada);
+}
+
+#[test]
+fn no_empieza_lo_que_no_cabe() {
+    let mut p = Prueba::nueva("grande");
+    p.tarea.bytes = Some(1 << 60);
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    let error = r.unwrap_err();
+    assert_eq!(error.causa, Causa::DiscoLleno);
+    assert!(error.detalles.contains("GB"), "{}", error.detalles);
+    assert!(eventos.is_empty());
+    // Una lista crea su carpeta después: se mira el disco donde estará.
+    p.tarea.destino.push("aún no/existe");
+    assert!(p.tarea.falta_espacio().is_some());
+    p.tarea.bytes = Some(1000);
+    assert!(p.tarea.falta_espacio().is_none());
+    p.tarea.destino = p.entorno.destino.clone();
+}
+
+#[test]
+fn sin_internet_espera_a_que_vuelva() {
+    let p = Prueba::nueva("vuelve");
+    p.entorno.sin_internet.set(1);
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+    assert!(eventos.contains(&Evento::SinInternet));
+    let reintentos = eventos.iter();
+    let reintentos = reintentos.filter(|e| matches!(e, Evento::Esperando { .. }));
+    assert_eq!(reintentos.count(), 0, "no gasta los reintentos");
+
+    // Y se puede pausar mientras tanto.
+    let p = Prueba::nueva("apagado");
+    p.entorno.sin_internet.set(u32::MAX);
+    let cancelacion = Cancelacion::nueva();
+    let otra = cancelacion.clone();
+    let r = ejecutar(&p.tarea, None, &p.entorno, &cancelacion, |e| {
+        if e == Evento::SinInternet {
             otra.cancelar();
         }
     });

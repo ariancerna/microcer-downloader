@@ -13,7 +13,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::formatos::Pedido;
 use super::info::{self, Hallado};
-use super::nombres::{Modelo, Partes};
+use super::nombres::{Modelo, Partes, recortar};
 use super::progreso::{
     self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_ESTADO, MARCA_PROCESO,
 };
@@ -24,12 +24,16 @@ use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::{Herramientas, Programas};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
 use crate::reintentos::Reintentos;
-use crate::tr;
+use crate::{red, sistema, texto, tr, trf};
 
 /// Carpeta oculta, junto al destino, con lo que aún no termina.
 const PARCIALES: &str = ".microcer";
 /// Casi ningún programa abre archivos de más de 260 letras, contando su carpeta.
 const CARPETA_MAXIMA: usize = 220;
+/// Espacio que se pide cuando no se sabe cuánto ocupará.
+const RESERVA: u64 = 100 * 1024 * 1024;
+/// Cada cuánto se mira si volvió internet.
+const SONDEO: Duration = Duration::from_secs(3);
 /// La barra se ve fluida con diez cambios por segundo; más solo gasta CPU.
 const REFRESCO: Duration = Duration::from_millis(100);
 
@@ -96,6 +100,8 @@ pub enum Evento {
         intento: usize,
         causa: Causa,
     },
+    /// No hay conexión con nada: espera lo que haga falta.
+    SinInternet,
     RenovandoYtdlp,
     /// Un componente no arranca y se está instalando otra vez.
     Reparando,
@@ -127,6 +133,10 @@ pub trait Entorno {
     fn reparar(&self, _desde: Instant, _cancelacion: &Cancelacion) -> Resultado<bool> {
         Ok(false)
     }
+    /// Distingue un corte de internet de un sitio que no responde.
+    fn hay_internet(&self, url: &str, cancelacion: &Cancelacion) -> bool {
+        red::hay_internet(url, cancelacion)
+    }
     fn cookies(&self) -> Cookies {
         Cookies::Ninguna
     }
@@ -156,15 +166,16 @@ impl Tarea {
         self.titulo == self.url
     }
 
-    fn nombre(&self, datos: &Datos) -> String {
+    fn nombre(&self, datos: &Datos, maximo: usize) -> String {
         let conocidos = [&datos.artist, &datos.uploader, &datos.channel];
         let autor = conocidos.into_iter().flatten().find(|a| !a.is_empty());
-        self.modelo.componer(&Partes {
+        let partes = Partes {
             titulo: &self.titulo,
             autor: autor.unwrap_or(&self.autor),
             fecha: datos.upload_date.as_deref().unwrap_or_default(),
             numero: &self.numero,
-        })
+        };
+        nombre_archivo(&self.modelo.componer(&partes, maximo), maximo)
     }
 
     pub fn completar(&mut self, datos: Datos) {
@@ -178,6 +189,16 @@ impl Tarea {
 
     fn carpeta(&self) -> PathBuf {
         self.destino.join(PARCIALES).join(&self.id)
+    }
+
+    /// Cuánto hace falta y cuánto hay, si se sabe que no cabe.
+    pub fn falta_espacio(&self) -> Option<(u64, u64)> {
+        let libre = sistema::espacio_libre(&self.destino)?;
+        // Al unir o convertir hay un momento con dos copias.
+        let hacen_falta = self.bytes.map_or(RESERVA, |total| {
+            total + total.saturating_sub(ocupado(&self.carpeta()))
+        });
+        (libre < hacen_falta).then_some((hacen_falta, libre))
     }
 
     /// Borra lo descargado a medias.
@@ -207,6 +228,16 @@ pub fn ejecutar(
 ) -> Resultado<Final> {
     let carpeta = tarea.carpeta();
     preparar_carpeta(tarea, &carpeta)?;
+    if let Some((hacen_falta, libre)) = tarea.falta_espacio() {
+        let (hacen_falta, libre) = (texto::tamano(hacen_falta), texto::tamano(libre));
+        return Err(ErrorApp::nuevo(
+            Causa::DiscoLleno,
+            trf!(
+                "Hacen falta unos {hacen_falta} y quedan {libre} libres",
+                "About {hacen_falta} are needed and {libre} are free"
+            ),
+        ));
+    }
     let consulta = carpeta.join("consulta.json");
     match json {
         Some(json) => fs::write(&consulta, json)?,
@@ -243,7 +274,7 @@ pub fn ejecutar(
                     restantes = datos.playlist_count.unwrap_or(1).saturating_sub(1);
                     tarea.completar(datos.clone());
                 }
-                let archivo = entregar(&archivo, &carpeta, &tarea, &tarea.nombre(&datos))?;
+                let archivo = entregar(&archivo, &carpeta, &tarea, &datos)?;
                 let _ = tarea.descartar();
                 return Ok(Final::Completa {
                     archivo,
@@ -285,6 +316,19 @@ pub fn ejecutar(
         }
         if !error.causa.es_pasajera() {
             return Err(error);
+        }
+        if error.causa == Causa::SinConexion && !entorno.hay_internet(&tarea.url, cancelacion) {
+            al_cambiar(Evento::SinInternet);
+            loop {
+                if !cancelacion.dormir(SONDEO) {
+                    return Ok(Final::Cancelada);
+                }
+                if entorno.hay_internet(&tarea.url, cancelacion) {
+                    break;
+                }
+            }
+            reintentos.reiniciar();
+            continue;
         }
         if ocupado(&carpeta) > antes {
             reintentos.reiniciar();
@@ -398,7 +442,7 @@ impl Intento<'_> {
             } else if let Some(paso) = l.strip_prefix(MARCA_PROCESO) {
                 match paso {
                     "Merger" => al_cambiar(Evento::Uniendo),
-                    "ExtractAudio" | "VideoRemuxer" | "ModifyChapters" => {
+                    "ExtractAudio" | "VideoRemuxer" | "ModifyChapters" | "Metadata" => {
                         al_cambiar(Evento::Convirtiendo)
                     }
                     _ => {}
@@ -541,13 +585,13 @@ fn ocupado(carpeta: &Path) -> u64 {
 }
 
 /// Lleva el archivo final a su carpeta y, si los hay, sus subtítulos al lado.
-fn entregar(origen: &Path, carpeta: &Path, tarea: &Tarea, nombre: &str) -> Resultado<PathBuf> {
+fn entregar(origen: &Path, carpeta: &Path, tarea: &Tarea, datos: &Datos) -> Resultado<PathBuf> {
     // La extensión real puede cambiar: lo que no cabe en WebM llega en MKV.
     let extension = origen
         .extension()
         .map_or(tarea.pedido.extension().into(), |e| e.to_string_lossy());
     let libre = 245usize.saturating_sub(tarea.destino.as_os_str().encode_wide().count());
-    let nombre = nombre_archivo(nombre, libre.clamp(20, 150));
+    let nombre = tarea.nombre(datos, libre.clamp(20, 150));
     let archivo = colocar(origen, &tarea.destino, &nombre, &extension)?;
 
     if tarea.subtitulos.as_ref().is_some_and(|s| s.aparte) {
@@ -633,21 +677,8 @@ pub fn nombre_archivo(titulo: &str, maximo: usize) -> String {
             c => c,
         })
         .collect();
-    let mut nombre = String::new();
-    let mut unidades = 0;
-    for c in limpio
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-    {
-        unidades += c.len_utf16();
-        if unidades > maximo {
-            break;
-        }
-        nombre.push(c);
-    }
-    let nombre = nombre.trim_matches([' ', '.']);
+    let junto = limpio.split_whitespace().collect::<Vec<_>>().join(" ");
+    let nombre = recortar(&junto, maximo).trim_matches([' ', '.']);
     let base = nombre.split('.').next().unwrap_or("").to_uppercase();
     let reservado = matches!(base.trim(), "CON" | "PRN" | "AUX" | "NUL")
         || (base.len() == 4

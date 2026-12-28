@@ -37,6 +37,8 @@ export struct Trabajo {
     avance: float,
     medida: bool,
     estado: Descarga,
+    // Espera su turno y hay otras antes
+    adelantable: bool,
 }
 
 export struct Resumen {
@@ -166,10 +168,12 @@ export global Estado {
     // Cola
     in property <[Trabajo]> cola;
     in property <Resumen> resumen;
-    callback cancelar(string);
-    callback cancelar-todo();
+    callback priorizar(string);
+    callback pausar(string);
+    callback pausar-todo();
     callback reanudar(string);
     callback reanudar-todo();
+    callback descartar-todo();
     // Al vaciarse la cola. 0: nada, 1: suspender, 2: apagar. Vale para una vez.
     in-out property <int> al-terminar;
     // Lo que está a punto de hacerse y los segundos que faltan; 0 si nada
@@ -229,7 +233,7 @@ export global Estado {
     in-out property <bool> prefiere-musica;
     in-out property <int> altura-preferida;
     in-out property <int> kbps-preferidos;
-    // Qué va antes del título: 0: nada, 1: autor, 2: fecha, 3: número
+    // 0: título, 1: autor - título, 2: título - autor, 3: fecha - título, 4: número - título
     in-out property <int> nombres;
     in-out property <bool> sin-patrocinios;
     in-out property <int> simultaneas;

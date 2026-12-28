@@ -9,6 +9,7 @@ use std::ptr::{null, null_mut};
 use std::time::Duration;
 
 use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, WAIT_OBJECT_0};
+use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_DWORD, RegGetValueW};
 use windows_sys::Win32::System::Threading::{
@@ -121,6 +122,17 @@ pub fn usa_colores_oscuros() -> bool {
         )
     };
     error == 0 && claros == 0
+}
+
+/// Bytes que se pueden escribir en una carpeta, aunque todavía no exista.
+pub fn espacio_libre(carpeta: &Path) -> Option<u64> {
+    let existe = carpeta.ancestors().find(|c| c.is_dir())?;
+    // Las carpetas de red solo valen con la barra final.
+    let ruta = ancha(existe.join(""));
+    let mut libre = 0;
+    // SAFETY: `ruta` termina en cero y `libre` vive durante la llamada.
+    let ok = unsafe { GetDiskFreeSpaceExW(ruta.as_ptr(), &mut libre, null_mut(), null_mut()) };
+    (ok != 0).then_some(libre)
 }
 
 /// Texto que el usuario tiene copiado.

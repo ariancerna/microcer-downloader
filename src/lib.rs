@@ -20,4 +20,5 @@ pub mod red;
 pub mod registro;
 pub mod reintentos;
 pub mod sistema;
+pub mod tanda;
 pub mod texto;

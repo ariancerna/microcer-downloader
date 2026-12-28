@@ -61,6 +61,26 @@ impl Causa {
         matches!(self, Self::PareceRobot | Self::DemasiadasSolicitudes)
     }
 
+    /// Es cosa de ese video: a los demás no les pasará lo mismo.
+    pub fn es_del_video(self) -> bool {
+        matches!(
+            self,
+            Self::PideIniciarSesion
+                | Self::Edad
+                | Self::Privado
+                | Self::SoloMiembros
+                | Self::NoDisponible
+                | Self::Pais
+                | Self::EnVivo
+                | Self::Protegido
+                | Self::EnlaceNoValido
+                | Self::SitioNoCompatible
+                | Self::ListaVacia
+                | Self::FormatoNoDisponible
+                | Self::SinSonido
+        )
+    }
+
     /// Título y solución que ve el usuario.
     pub fn mensaje(self) -> (&'static str, &'static str) {
         match self {
@@ -270,10 +290,13 @@ impl Causa {
                 ),
             ),
             Self::DiscoLleno => (
-                tr!("No queda espacio en el disco", "The disk is full"),
                 tr!(
-                    "Libera espacio o elige una carpeta en otro disco y continúa la descarga.",
-                    "Free up space or choose a folder on another disk and resume the download."
+                    "No hay espacio suficiente en el disco",
+                    "There is not enough disk space"
+                ),
+                tr!(
+                    "Libera espacio y reanuda la descarga, o descárgalo de nuevo en una carpeta de otro disco.",
+                    "Free up space and resume the download, or download it again to a folder on another disk."
                 ),
             ),
             Self::SinPermiso => (

@@ -46,8 +46,8 @@ msgstr "Uses the video image as the song's cover."
 msgid "Nombre de los archivos"
 msgstr "File names"
 
-msgid "Si el título ya empieza por el autor, no se repite."
-msgstr "If the title already starts with the author, it is not repeated."
+msgid "Si el título ya trae al autor, no se repite."
+msgstr "If the title already includes the author, it is not repeated."
 
 msgid "Usa la fecha de publicación: «2026-12-31 - Título»."
 msgstr "Uses the date it was published: “2026-12-31 - Title”."
@@ -55,11 +55,14 @@ msgstr "Uses the date it was published: “2026-12-31 - Title”."
 msgid "Usa su lugar en la lista: «07 - Título». Los videos sueltos van sin número."
 msgstr "Uses its place in the playlist: “07 - Title”. Single videos have no number."
 
-msgid "Puedes añadir algo delante del título para ordenarlos mejor."
-msgstr "You can add something before the title to sort them better."
+msgid "Puedes añadir el autor, la fecha o el número para ordenarlos mejor."
+msgstr "You can add the author, date or number to sort them better."
 
 msgid "Título"
 msgstr "Title"
+
+msgid "Título - Autor"
+msgstr "Title - Author"
 
 msgid "Autor - Título"
 msgstr "Author - Title"
@@ -151,8 +154,8 @@ msgstr "Set a limit if you need the internet for other things."
 msgid "Se aplica a las próximas descargas."
 msgstr "Applies to the next downloads."
 
-msgid "Es para cada descarga: con {0} a la vez, el total puede ser {0} veces mayor."
-msgstr "It is per download: with {0} at once, the total can be {0} times higher."
+msgid "Es para todas juntas: cada descarga toma su parte al empezar."
+msgstr "It is for all of them together: each download takes its share when it starts."
 
 msgid "Sin límite"
 msgstr "No limit"
@@ -334,8 +337,20 @@ msgstr "History"
 msgid "Quitar terminadas"
 msgstr "Remove finished"
 
-msgid "Cancelar todo"
-msgstr "Cancel all"
+msgid "Descargar primero"
+msgstr "Download first"
+
+msgid "Descartar todo"
+msgstr "Discard all"
+
+msgid "¿Descartar {} descargas? Se borra lo que llevaban."
+msgstr "Discard {} downloads? What they had downloaded is deleted."
+
+msgid "Sí, descartar"
+msgstr "Yes, discard"
+
+msgid "Pausar"
+msgstr "Pause"
 
 msgid "Reanudar todo"
 msgstr "Resume all"

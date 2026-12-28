@@ -31,12 +31,12 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 **Download**
 
 - Paste a link to see its thumbnail, title, duration and approximate size
-- Video as MP4, MKV or WebM, up to 4K
+- Video as MP4, MKV or WebM, up to 4K, with its chapters and details
 - Music as MP3, M4A, Opus, WAV or FLAC, with cover art
 - Subtitles as a separate `.srt` file or inside the video
 - Choose the audio language when the video is dubbed
 - Download only part of a video or song
-- Download whole playlists or only the videos you pick, each playlist in its own folder
+- Download whole playlists or only the videos you pick, up to 2000 at a time, each playlist in its own folder
 - Several links at once: paste them together, open a `.txt` file or drop it on the window
 - Optional removal of the sponsored parts of YouTube videos, with the data from [SponsorBlock](https://sponsor.ajay.app) (off by default)
 - Optional cookies for videos that need your account (off by default): read from Firefox, or from a `cookies.txt` file exported with an extension in Chrome, Edge and other browsers
@@ -45,20 +45,22 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 
 - Download queue with 1 to 4 simultaneous downloads
 - Schedule a video, a playlist or the whole queue to start at a chosen time
-- Keeps the computer awake while there are downloads and, if you ask, puts it to sleep or shuts it down when they finish
+- Keeps the computer awake while there are downloads and, if you ask, puts it to sleep or shuts it down when they finish, unless some are left unfinished because of the connection or the disk
+- Move a waiting download to the front of the queue
 - Pause, resume and pick up where you left off, even after closing the app
-- Automatic retries with growing delays when the connection drops
+- Automatic retries with growing delays when the connection drops. Without internet, downloads wait and continue by themselves when it comes back
+- Checks that there is enough disk space before downloading
 - Clear error messages with a suggested fix and technical details
 
 **Convenient**
 
 - Profiles that save the format, quality, folder and subtitles, and are applied with one click
 - Search the history by title or site, and show only videos or music
-- File names with the author, the date or the playlist number before the title
-- Optional speed limit
+- File names with the author before or after the title, the date or the playlist number
+- Optional speed limit, shared among all downloads
 - Follow YouTube channels: the app tells you about their new videos or downloads them by itself
 - Offers to search the video link you just copied; nothing is searched until you accept
-- Tells you if you already downloaded a video, and can skip the repeated ones in a playlist
+- Tells you if you already downloaded a video, even if it is no longer in the history, and can skip the repeated ones in a playlist
 - Windows notification when the queue finishes
 - Optional icon next to the clock: the app keeps downloading after you close the window (off by default)
 - Light and dark themes, or the same as Windows
@@ -81,7 +83,9 @@ The app looks for a new version once a day and shows what changed. Nothing is in
 
 ## Privacy
 
-The app has no accounts, ads or analytics. It connects only to the sites you download from and to GitHub, to get its components and updates. The error log stays on your computer and does not include links, titles or your user name.
+The app has no accounts, ads or analytics. It connects only to the sites you download from and to GitHub, to get its components and updates. If you turn on the removal of sponsored parts, it also asks [SponsorBlock](https://sponsor.ajay.app), which receives a few characters of a hash instead of the link.
+
+The app remembers what you downloaded to warn you about repeated videos. That record stays on your computer, and clearing the history deletes it too. The error log stays on your computer and does not include links, titles or your user name.
 
 ## Build
 

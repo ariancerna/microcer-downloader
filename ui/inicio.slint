@@ -291,7 +291,7 @@ component Resultado inherits Superficie {
                             wrap: word-wrap;
                             vertical-alignment: center;
                         }
-                        VerticalLayout {
+                        if Estado.ya-id != "": VerticalLayout {
                             alignment: center;
                             Boton {
                                 texto: @tr("Abrir");

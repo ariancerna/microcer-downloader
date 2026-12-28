@@ -5,7 +5,6 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use crate::almacen;
-use crate::descarga::info::servidor;
 use crate::descarga::tarea::{Datos, Tarea};
 use crate::horario::{Horario, MARGEN};
 use crate::idioma::Frase;
@@ -89,8 +88,8 @@ impl Trabajo {
         let detalle = move || match estado {
             Estado::EnEspera => tr!("En espera", "Waiting"),
             Estado::Detenida => tr!(
-                "Descarga detenida. Puedes continuarla donde quedó.",
-                "Download stopped. You can continue where it left off."
+                "En pausa. Puedes continuarla donde quedó.",
+                "Paused. You can continue where it left off."
             ),
             _ => tr!("Preparando la descarga…", "Preparing the download…"),
         };
@@ -299,6 +298,20 @@ impl Cola {
             .collect()
     }
 
+    /// Pone una que espera su turno delante de las demás que lo esperan.
+    pub fn priorizar(&mut self, id: &str) {
+        let espera = |t: &Trabajo| t.estado == Estado::EnEspera;
+        let primera = self.trabajos.iter().position(espera);
+        let elegida = self
+            .trabajos
+            .iter()
+            .position(|t| espera(t) && t.tarea.id == id);
+        if let (Some(primera), Some(elegida)) = (primera, elegida) {
+            self.trabajos[primera..=elegida].rotate_right(1);
+            self.guardar();
+        }
+    }
+
     /// Una activa pasa a detenida cuando su hilo termina, no antes.
     pub fn detener(&mut self, id: &str) {
         if let Some(t) = self.buscar(id) {
@@ -322,17 +335,14 @@ impl Cola {
         }
     }
 
-    /// Deja en pausa lo que espera del mismo sitio. Devuelve cuántas eran.
-    pub fn pausar_sitio(&mut self, url: &str, motivo: &Frase) -> usize {
-        let mut cuantas = 0;
+    /// Deja en pausa las que esperan su turno y cumplen algo.
+    pub fn pausar(&mut self, motivo: &Frase, cuales: impl Fn(&Tarea) -> bool) {
         for t in &mut self.trabajos {
-            if t.estado == Estado::EnEspera && servidor(&t.tarea.url) == servidor(url) {
+            if t.estado == Estado::EnEspera && cuales(&t.tarea) {
                 t.pasar_a(Estado::Detenida);
                 t.vista.detalle = motivo.clone();
-                cuantas += 1;
             }
         }
-        cuantas
     }
 
     pub fn reanudar(&mut self, id: &str) {
@@ -398,6 +408,16 @@ impl Cola {
         let trabajo = self.trabajos.remove(i);
         self.guardar();
         Some(trabajo)
+    }
+
+    /// Saca de la lista todo lo que está en pausa o falló.
+    pub fn quitar_detenidas(&mut self) -> Vec<Trabajo> {
+        let quitados = self
+            .trabajos
+            .extract_if(.., |t| t.se_puede_reanudar())
+            .collect();
+        self.guardar();
+        quitados
     }
 
     pub fn quitar_completas(&mut self) {
@@ -514,20 +534,50 @@ mod pruebas {
     }
 
     #[test]
+    fn se_puede_adelantar_una_que_espera() {
+        let (mut c, datos) = cola("adelantar");
+        c.tomar(1);
+        c.priorizar("d");
+        let orden = |c: &Cola| -> String { c.trabajos().iter().map(|t| &*t.tarea.id).collect() };
+        assert_eq!(orden(&c), "adbc");
+        // La activa y las que no existen se quedan donde están.
+        c.priorizar("a");
+        c.priorizar("x");
+        assert_eq!(orden(&c), "adbc");
+        assert_eq!(ids(&c.tomar(2)), ["d"]);
+        assert_eq!(orden(&Cola::abrir(&datos, 0)), "adbc");
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn descartar_todo_no_toca_lo_que_sigue() {
+        let (mut c, datos) = cola("descartar");
+        c.tomar(3);
+        c.terminar("a", Estado::Completa, None);
+        c.terminar("b", Estado::Fallida, None);
+        c.detener("d");
+        let quitados = c.quitar_detenidas();
+        let quitados: Vec<_> = quitados.iter().map(|t| &*t.tarea.id).collect();
+        assert_eq!(quitados, ["b", "d"]);
+        assert_eq!(c.trabajos().len(), 2);
+        let guardados = Cola::abrir(&datos, 0);
+        assert_eq!(guardados.trabajos().len(), 1, "solo la activa");
+        assert_eq!(guardados.trabajos()[0].tarea.id, "c");
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
     fn un_bloqueo_pausa_solo_ese_sitio() {
         let (mut c, datos) = cola("bloqueo");
-        for (t, url) in c.trabajos.iter_mut().zip([
-            "https://www.youtube.com/watch?v=1",
-            "https://youtu.be/2",
-            "https://vimeo.com/3",
-            "https://m.youtube.com/watch?v=4",
-        ]) {
+        for (t, url) in c.trabajos.iter_mut().zip(["y", "y", "otro", "y"]) {
             t.tarea.url = url.into();
         }
         c.tomar(1);
         let motivo = Frase::nueva(|| "En pausa".to_owned());
-        assert_eq!(c.pausar_sitio("https://youtube.com/watch?v=1", &motivo), 2);
-        assert_eq!(c.trabajos()[2].estado, Estado::EnEspera);
+        c.pausar(&motivo, |t| t.url == "y");
+        let estados: Vec<_> = c.trabajos().iter().map(|t| t.estado).collect();
+        use Estado::*;
+        assert_eq!(estados, [Activa, Detenida, EnEspera, Detenida]);
         assert_eq!(c.trabajos()[3].vista.detalle.leer(), "En pausa");
         std::fs::remove_dir_all(datos).unwrap();
     }

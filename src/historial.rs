@@ -12,6 +12,8 @@ use crate::enlaces::clave;
 use crate::texto::simple;
 
 const MAXIMO: usize = 500;
+/// Mucho más que el historial: cada uno ocupa muy poco.
+const MAXIMO_HECHOS: usize = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Entrada {
@@ -26,6 +28,18 @@ pub struct Entrada {
     pub calidad: String,
     pub archivo: PathBuf,
     pub bytes: u64,
+}
+
+/// Lo que se recuerda de un video cuando ya salió del historial, para avisar si
+/// se quiere descargar otra vez.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Hecho {
+    /// De la última [`Entrada`] que tuvo.
+    pub id: String,
+    pub fecha: i64,
+    pub calidad: String,
+    /// Su [`identidad`].
+    video: (String, u32),
 }
 
 /// Igual para el mismo video, aunque su enlace se haya compartido de otra forma.
@@ -61,16 +75,29 @@ pub struct Historial {
     ruta: PathBuf,
     miniaturas: PathBuf,
     entradas: Vec<Entrada>,
+    ruta_hechos: PathBuf,
+    /// Del más antiguo al más reciente, cada video una sola vez.
+    hechos: Vec<Hecho>,
 }
 
 impl Historial {
     pub fn abrir(datos: &Path) -> Self {
         let ruta = datos.join("historial.json");
-        Self {
+        let ruta_hechos = datos.join("descargados.json");
+        let mut historial = Self {
             entradas: almacen::leer(&ruta),
+            hechos: almacen::leer(&ruta_hechos),
             miniaturas: datos.join("miniaturas"),
             ruta,
+            ruta_hechos,
+        };
+        // Las versiones anteriores solo guardaban el historial.
+        if historial.hechos.is_empty() {
+            for i in (0..historial.entradas.len()).rev() {
+                historial.recordar(i);
+            }
         }
+        historial
     }
 
     /// De la más reciente a la más antigua.
@@ -79,11 +106,24 @@ impl Historial {
     }
 
     /// Lo último que se descargó de cada video, por su [`identidad`].
-    pub fn por_video(&self) -> HashMap<(String, u32), Entrada> {
-        let antiguas_primero = self.entradas.iter().rev();
-        antiguas_primero
-            .map(|e| (identidad(&e.url, e.parte), e.clone()))
-            .collect()
+    pub fn por_video(&self) -> HashMap<(String, u32), Hecho> {
+        let hechos = self.hechos.iter();
+        hechos.map(|h| (h.video.clone(), h.clone())).collect()
+    }
+
+    /// Anota una entrada como lo último que se descargó de su video.
+    fn recordar(&mut self, i: usize) {
+        let e = &self.entradas[i];
+        let hecho = Hecho {
+            id: e.id.clone(),
+            fecha: e.fecha,
+            calidad: e.calidad.clone(),
+            video: identidad(&e.url, e.parte),
+        };
+        self.hechos.retain(|h| h.video != hecho.video);
+        self.hechos.push(hecho);
+        let sobran = self.hechos.len().saturating_sub(MAXIMO_HECHOS);
+        self.hechos.drain(..sobran);
     }
 
     pub fn miniatura(&self, id: &str) -> PathBuf {
@@ -92,15 +132,25 @@ impl Historial {
 
     pub fn agregar(&mut self, entrada: Entrada) -> io::Result<()> {
         self.entradas.insert(0, entrada);
+        self.recordar(0);
         for sobrante in self.entradas.drain(MAXIMO.min(self.entradas.len())..) {
             let _ = fs::remove_file(self.miniaturas.join(format!("{}.jpg", sobrante.id)));
         }
         self.guardar()
     }
 
-    /// Quita la entrada; el archivo descargado no se toca.
+    /// Quita la entrada y olvida que se descargó; el archivo no se toca.
     pub fn quitar(&mut self, id: &str) -> io::Result<()> {
-        self.entradas.retain(|e| e.id != id);
+        if let Some(i) = self.entradas.iter().position(|e| e.id == id) {
+            let quitada = self.entradas.remove(i);
+            let video = identidad(&quitada.url, quitada.parte);
+            self.hechos.retain(|h| h.video != video);
+            // Pudo descargarse más de una vez.
+            let otra = |e: &Entrada| identidad(&e.url, e.parte) == video;
+            if let Some(i) = self.entradas.iter().position(otra) {
+                self.recordar(i);
+            }
+        }
         let _ = fs::remove_file(self.miniatura(id));
         self.guardar()
     }
@@ -109,11 +159,13 @@ impl Historial {
         for e in std::mem::take(&mut self.entradas) {
             let _ = fs::remove_file(self.miniatura(&e.id));
         }
+        self.hechos.clear();
         self.guardar()
     }
 
     fn guardar(&self) -> io::Result<()> {
-        almacen::guardar(&self.ruta, &self.entradas)
+        almacen::guardar(&self.ruta, &self.entradas)?;
+        almacen::guardar(&self.ruta_hechos, &self.hechos)
     }
 }
 
@@ -169,6 +221,45 @@ mod pruebas {
         assert_eq!(id("https://youtube.com/shorts/abc", Some(1)), Some("2"));
         assert_eq!(id("https://instagram.com/p/A/?igsh=x", Some(2)), Some("3"));
         assert_eq!(id("https://instagram.com/p/A/?igsh=x", None), None);
+
+        // Al quitar la última vale la anterior, y después ninguna.
+        let quedan = |h: &Historial| -> Vec<String> {
+            let mut ids: Vec<_> = h.por_video().into_values().map(|x| x.id).collect();
+            ids.sort();
+            ids
+        };
+        h.quitar("2").unwrap();
+        assert_eq!(quedan(&h), ["1", "3"]);
+        h.quitar("1").unwrap();
+        assert_eq!(quedan(&h), ["3"]);
+
+        // Quien viene de una versión anterior no pierde lo que tenía.
+        fs::remove_file(datos.join("descargados.json")).unwrap();
+        assert_eq!(quedan(&Historial::abrir(&datos)), ["3"]);
+        fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn recuerda_lo_que_ya_no_cabe_en_el_historial() {
+        let datos = std::env::temp_dir().join(format!("microcer-hechos-{}", std::process::id()));
+        let mut h = Historial::abrir(&datos);
+        h.entradas = (1..=MAXIMO).rev().map(entrada).collect();
+        for e in &mut h.entradas {
+            e.url = format!("https://youtu.be/v{}", e.id);
+        }
+        h.recordar(MAXIMO - 1);
+        let nueva = Entrada {
+            url: "https://youtu.be/nuevo".into(),
+            ..entrada(MAXIMO + 1)
+        };
+        h.agregar(nueva).unwrap();
+        let mut h = Historial::abrir(&datos);
+        assert_eq!(h.entradas().len(), MAXIMO);
+        assert!(h.entradas().iter().all(|e| e.id != "1"));
+        let primero = identidad("https://youtu.be/v1", None);
+        assert!(h.por_video().contains_key(&primero));
+        h.vaciar().unwrap();
+        assert!(Historial::abrir(&datos).por_video().is_empty());
         fs::remove_dir_all(datos).unwrap();
     }
 

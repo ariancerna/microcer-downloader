@@ -2,14 +2,6 @@
 
 use super::*;
 
-/// Descargas terminadas desde la última vez que la cola quedó vacía.
-#[derive(Default)]
-pub(super) struct Tanda {
-    completas: usize,
-    fallidas: usize,
-    ultima: String,
-}
-
 impl App {
     pub(super) fn mostrar_fallo(self: &Arc<Self>, error: ErrorApp) {
         self.errores.anotar("aviso", &error, &[]);
@@ -118,20 +110,14 @@ impl App {
         });
     }
 
-    /// Anota el final de una descarga y avisa cuando no queda ninguna.
-    pub(super) fn anotar_final(self: &Arc<Self>, titulo: &str, completa: bool) {
-        let mut tanda = self.tanda.lock().unwrap();
-        if completa {
-            tanda.completas += 1;
-        } else {
-            tanda.fallidas += 1;
-        }
-        titulo.clone_into(&mut tanda.ultima);
+    /// Avisa del balance cuando ya no queda ninguna.
+    pub(super) fn avisar_final(self: &Arc<Self>) {
         if self.quedan() > 0 {
             return;
         }
-        let tanda = std::mem::take(&mut *tanda);
-        if self.ajustes().avisar_al_terminar {
+        let tanda = std::mem::take(&mut *self.tanda.lock().unwrap());
+        // Si dos acaban a la vez, la primera ya avisó de ambas.
+        if !tanda.vacia() && self.ajustes().avisar_al_terminar {
             let (titulo, texto) = tanda.mensaje();
             self.notificar(titulo, texto);
         }
@@ -160,26 +146,6 @@ pub(super) fn anotar_interrupciones(errores: Arc<registro::Registro>) {
         errores.anotar_interrupcion(&interrupcion.to_string().replace('\n', " "));
         anterior(interrupcion);
     }));
-}
-
-impl Tanda {
-    fn mensaje(&self) -> (String, String) {
-        let titulo = match (self.completas, self.fallidas) {
-            (1, 0) => tr!("Descarga terminada", "Download finished").to_owned(),
-            (0, 1) => tr!("No se pudo descargar", "Download failed").to_owned(),
-            (n, 0) => trf!("{n} descargas terminadas", "{n} downloads finished"),
-            (n, f) => {
-                return (
-                    tr!("La cola terminó", "The queue finished").to_owned(),
-                    trf!(
-                        "Terminadas: {n}. Con problemas: {f}.",
-                        "Finished: {n}. With problems: {f}."
-                    ),
-                );
-            }
-        };
-        (titulo, self.ultima.clone())
-    }
 }
 
 pub(super) fn fallo(error: &ErrorApp) -> Fallo {
