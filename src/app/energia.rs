@@ -23,8 +23,9 @@ impl App {
         }
         let elegida = e.get_al_terminar();
         e.set_al_terminar(0);
-        // Si se vació porque alguien la detuvo, ese alguien está delante.
-        if self.acabo_sola.swap(false, Ordering::Relaxed) && elegida != 0 {
+        // Si alguien la detuvo, ese alguien está delante; y si quedó trabajo a
+        // medias, apagar solo retrasaría que se arregle.
+        if self.cumplida.swap(false, Ordering::Relaxed) && elegida != 0 {
             e.set_accion_final(elegida);
             e.set_cuenta_atras(AVISO);
             self.mostrar_ventana();

@@ -48,6 +48,7 @@ use microcer::idioma::{Frase, Idioma, es_ingles};
 use microcer::proceso::{self, Cancelacion};
 use microcer::registro;
 use microcer::reintentos::Reintentos;
+use microcer::tanda::Tanda;
 use microcer::{almacen, red, sistema, texto, tr, trf};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
 use slint::{
@@ -59,7 +60,7 @@ use crate::{
     Busqueda, Carpeta, Descarga, Elemento, Estado, Fallo, Ficha, FilaCanal, Novedad, Opcion,
     Programa, Registro, Resumen, Tema, Trabajo, Ventana,
 };
-use avisos::{Tanda, anotar_interrupciones, detalles, fallo};
+use avisos::{anotar_interrupciones, detalles, fallo};
 use busqueda::{Hallazgo, leer_miniatura, sin_adornos};
 use formatos::nombre_calidad;
 use historial::Fila;
@@ -84,8 +85,8 @@ pub struct App {
     busqueda: Mutex<Hallazgo>,
     /// Ya hay un temporizador pendiente de la hora de la cola.
     vigilando: AtomicBool,
-    /// Lo último que dejó la cola fue una descarga que acabó, no una detenida.
-    acabo_sola: AtomicBool,
+    /// La cola acabó por sí misma y descargó todo lo que se podía.
+    cumplida: AtomicBool,
     /// La ventana es la que el usuario está usando.
     en_uso: AtomicBool,
     /// Último enlace copiado que se ofreció, para no insistir con él.
@@ -136,7 +137,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         revisando: AtomicBool::new(false),
         busqueda: Mutex::default(),
         vigilando: AtomicBool::new(false),
-        acabo_sola: AtomicBool::new(false),
+        cumplida: AtomicBool::new(false),
         en_uso: AtomicBool::new(false),
         ofrecido: Mutex::default(),
         tanda: Mutex::default(),

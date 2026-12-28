@@ -61,6 +61,26 @@ impl Causa {
         matches!(self, Self::PareceRobot | Self::DemasiadasSolicitudes)
     }
 
+    /// Es cosa de ese video: a los demás no les pasará lo mismo.
+    pub fn es_del_video(self) -> bool {
+        matches!(
+            self,
+            Self::PideIniciarSesion
+                | Self::Edad
+                | Self::Privado
+                | Self::SoloMiembros
+                | Self::NoDisponible
+                | Self::Pais
+                | Self::EnVivo
+                | Self::Protegido
+                | Self::EnlaceNoValido
+                | Self::SitioNoCompatible
+                | Self::ListaVacia
+                | Self::FormatoNoDisponible
+                | Self::SinSonido
+        )
+    }
+
     /// Título y solución que ve el usuario.
     pub fn mensaje(self) -> (&'static str, &'static str) {
         match self {

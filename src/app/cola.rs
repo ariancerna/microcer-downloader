@@ -155,7 +155,7 @@ impl App {
 
     /// Lo que detiene el usuario, que por tanto está delante del equipo.
     pub(super) fn detener(self: &Arc<Self>, cambio: impl FnOnce(&mut Cola)) {
-        self.acabo_sola.store(false, Ordering::Relaxed);
+        self.cumplida.store(false, Ordering::Relaxed);
         self.cambiar_cola(cambio);
     }
 
@@ -275,8 +275,18 @@ impl App {
             tarea.autor.clone_from(&t.tarea.autor);
         }
         let titulo = tarea.titulo.clone();
-        let sola = !matches!(resultado, Ok(Final::Cancelada));
-        self.acabo_sola.store(sola, Ordering::Relaxed);
+        // Antes de tocar la cola: al vaciarse se decide si apagar el equipo.
+        {
+            let mut tanda = self.tanda.lock().unwrap();
+            match &resultado {
+                Ok(Final::Completa { .. }) => tanda.completa(&titulo),
+                Err(e) => tanda.fallida(&titulo, e.causa),
+                Ok(Final::Cancelada) => {}
+            }
+            let sola = !matches!(resultado, Ok(Final::Cancelada));
+            self.cumplida
+                .store(sola && tanda.cumplida(), Ordering::Relaxed);
+        }
         match resultado {
             Ok(Final::Completa {
                 archivo,
@@ -341,7 +351,7 @@ impl App {
                     c.terminar(&id, cola::Estado::Completa, Some(archivo.clone()));
                 });
                 // Con varias en cola, la carpeta se abre una sola vez, al final.
-                self.anotar_final(&titulo, true);
+                self.avisar_final();
                 if self.quedan() == 0 && self.ajustes().abrir_carpeta {
                     let _ = sistema::abrir_carpeta(&archivo);
                 }
@@ -379,7 +389,7 @@ impl App {
                         c.pausar_sitio(&tarea.url, &motivo);
                     }
                 });
-                self.anotar_final(&titulo, false);
+                self.avisar_final();
             }
         }
     }
