@@ -114,8 +114,14 @@ impl Entorno for App {
         self.ajustes().cookies.clone()
     }
 
+    /// yt-dlp solo sabe limitar cada descarga: el total se reparte entre las
+    /// que van a coincidir.
     fn limite(&self) -> u32 {
-        self.ajustes().limite
+        let (limite, simultaneas) = {
+            let a = self.ajustes();
+            (a.limite, a.simultaneas)
+        };
+        limite.div_ceil(self.quedan().clamp(1, simultaneas.max(1)) as u32)
     }
 }
 

@@ -167,7 +167,7 @@ export component Ajustes inherits ScrollView {
                 nombre: @tr("Velocidad máxima");
                 ayuda: Estado.limite == 0 ? @tr("Ponle un límite si necesitas internet para otras cosas.")
                     : Estado.simultaneas == 1 ? @tr("Se aplica a las próximas descargas.")
-                    : @tr("Es para cada descarga: con {0} a la vez, el total puede ser {0} veces mayor.", Estado.simultaneas);
+                    : @tr("Es para todas juntas: cada descarga toma su parte al empezar.");
                 ComboBox {
                     width: 190px;
                     accessible-label: @tr("Velocidad máxima");

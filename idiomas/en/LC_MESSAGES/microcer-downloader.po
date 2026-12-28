@@ -154,8 +154,8 @@ msgstr "Set a limit if you need the internet for other things."
 msgid "Se aplica a las próximas descargas."
 msgstr "Applies to the next downloads."
 
-msgid "Es para cada descarga: con {0} a la vez, el total puede ser {0} veces mayor."
-msgstr "It is per download: with {0} at once, the total can be {0} times higher."
+msgid "Es para todas juntas: cada descarga toma su parte al empezar."
+msgstr "It is for all of them together: each download takes its share when it starts."
 
 msgid "Sin límite"
 msgstr "No limit"
