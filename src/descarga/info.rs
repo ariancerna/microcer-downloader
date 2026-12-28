@@ -39,6 +39,8 @@ pub struct Lista {
     pub titulo: String,
     pub autor: String,
     pub videos: Vec<Elemento>,
+    /// Tiene más videos de los que se muestran.
+    pub hay_mas: bool,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -60,7 +62,7 @@ pub enum Hallado {
 }
 
 /// Más videos harían lenta la consulta y el sitio podría bloquearla.
-pub const MAXIMO_LISTA: usize = 500;
+pub const MAXIMO_LISTA: usize = 2000;
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -229,7 +231,9 @@ pub fn consultar(
     cancelacion: &Cancelacion,
 ) -> Resultado<Option<Hallado>> {
     let url = validar_enlace(url)?;
-    match con_certificados(|| pedir(&url, MAXIMO_LISTA, programas, cookies, cancelacion))? {
+    // Uno de más, para saber si la lista sigue.
+    let cuantos = MAXIMO_LISTA + 1;
+    match con_certificados(|| pedir(&url, cuantos, programas, cookies, cancelacion))? {
         Some(json) => interpretar(url, json).map(Some),
         None => Ok(None),
     }
@@ -331,10 +335,11 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
         let con_video = completos.partition_point(|(_, e)| e["formats"][0].is_object());
         let &[(n, video), ..] = completos.as_slice() else {
             let mut videos = Vec::new();
-            juntar(entradas, &mut videos);
+            let mut hay_mas = juntar(entradas, &mut videos);
             if videos.is_empty() {
                 return Err(ErrorApp::nuevo(Causa::ListaVacia, url));
             }
+            hay_mas |= videos.len() > MAXIMO_LISTA;
             videos.truncate(MAXIMO_LISTA);
             return Ok(Hallado::Lista(Lista {
                 titulo: crudo
@@ -342,6 +347,7 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
                     .unwrap_or_else(|| tr!("Lista", "Playlist").into()),
                 autor: crudo.uploader.or(crudo.channel).unwrap_or_default(),
                 videos,
+                hay_mas,
             }));
         };
         if con_video > 1 {
@@ -351,6 +357,7 @@ fn interpretar(url: String, mut json: String) -> Resultado<Hallado> {
                     .unwrap_or_else(|| tr!("Lista", "Playlist").into()),
                 autor: crudo.uploader.or(crudo.channel).unwrap_or_default(),
                 videos: repartir(&url, &completos[..con_video]),
+                hay_mas: entradas.len() > MAXIMO_LISTA,
             }));
         }
         parte = Some(n).filter(|n| *n > 1);
@@ -412,11 +419,13 @@ fn repartir(url: &str, videos: &[(u32, &Value)]) -> Vec<Elemento> {
         .collect()
 }
 
-/// Reúne los videos, también los de las secciones de un canal.
-fn juntar(entradas: Vec<Value>, videos: &mut Vec<Elemento>) {
+/// Reúne los videos, también los de las secciones de un canal. `true` si alguna
+/// lista llegó cortada.
+fn juntar(entradas: Vec<Value>, videos: &mut Vec<Elemento>) -> bool {
+    let mut hay_mas = entradas.len() > MAXIMO_LISTA;
     for mut e in entradas {
         if let Some(Value::Array(internas)) = e.get_mut("entries").map(Value::take) {
-            juntar(internas, videos);
+            hay_mas |= juntar(internas, videos);
             continue;
         }
         let texto = |clave: &str| e.get(clave).and_then(Value::as_str);
@@ -451,6 +460,7 @@ fn juntar(entradas: Vec<Value>, videos: &mut Vec<Elemento>) {
             ..Default::default()
         });
     }
+    hay_mas
 }
 
 #[cfg(test)]
@@ -551,6 +561,18 @@ mod pruebas {
             "",
         ] {
             assert_eq!(enlace_copiado(no), None, "{no}");
+        }
+    }
+
+    #[test]
+    fn dice_si_la_lista_sigue() {
+        for (cuantos, hay_mas) in [(MAXIMO_LISTA, false), (MAXIMO_LISTA + 1, true)] {
+            let videos = vec![r#"{"_type":"url","url":"https://a","title":"x"}"#; cuantos];
+            let json = format!(r#"{{"_type":"playlist","entries":[{}]}}"#, videos.join(","));
+            let Hallado::Lista(l) = interpretar("https://x.com/1".into(), json).unwrap() else {
+                panic!("debía ser una lista")
+            };
+            assert_eq!((l.videos.len(), l.hay_mas), (MAXIMO_LISTA, hay_mas));
         }
     }
 

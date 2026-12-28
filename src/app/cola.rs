@@ -242,6 +242,27 @@ impl App {
         });
     }
 
+    /// Cambia una sola fila: repasar una cola larga con cada avance se notaría.
+    fn pintar_trabajo(self: &Arc<Self>, id: String) {
+        self.pintar(move |app, v| {
+            let filas = v.global::<Estado>().get_cola();
+            let hallada = {
+                let cola = app.cola();
+                let mut trabajos = cola.trabajos().iter().enumerate();
+                let hallado = trabajos.find(|(_, t)| t.tarea.id == id);
+                hallado.map(|(i, t)| (i, fila_de_cola(t, "")))
+            };
+            // Si no coincide, es que la cola cambió y ya se va a pintar entera.
+            if let Some((i, fila)) = hallada
+                && let Some(actual) = filas.row_data(i)
+                && actual.id == fila.id
+                && actual != fila
+            {
+                filas.set_row_data(i, fila);
+            }
+        });
+    }
+
     pub(super) fn mostrar_evento(self: &Arc<Self>, id: &str, evento: Evento) {
         if let Evento::Datos(datos) = evento {
             let completa = self.cola().completar(id, datos);
@@ -264,7 +285,7 @@ impl App {
                 vista.avance = avance;
             }
         });
-        self.pintar_cola();
+        self.pintar_trabajo(id.to_owned());
     }
 
     pub(super) fn terminar(self: &Arc<Self>, mut tarea: Tarea, resultado: Resultado<Final>) {

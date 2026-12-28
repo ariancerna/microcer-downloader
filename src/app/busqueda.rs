@@ -265,6 +265,7 @@ impl App {
             titulo: String::new(),
             autor: String::new(),
             videos: videos.collect(),
+            hay_mas: false,
         };
         self.busqueda().varios = Some(leidos);
         self.mostrar_lista(lista, cancelacion);
@@ -279,7 +280,7 @@ impl App {
                 contar(leidos),
                 problemas(leidos),
             ),
-            None => (lista.titulo.clone(), detalle_de(lista), String::new()),
+            None => (lista.titulo.clone(), detalle_de(lista), cortada(lista)),
         };
         e.set_varios(b.varios.is_some());
         e.set_lista_titulo(titulo.into());
@@ -456,16 +457,23 @@ pub(super) fn leer_miniatura(url: &str) -> Option<RgbImage> {
 
 fn detalle_de(lista: &Lista) -> String {
     let n = lista.videos.len();
-    let cuantos = if n == info::MAXIMO_LISTA {
-        trf!("Primeros {n} videos", "First {n} videos")
-    } else {
-        trf!("{n} videos", "{n} videos")
-    };
+    let cuantos = trf!("{n} videos", "{n} videos");
     if lista.autor.is_empty() {
         cuantos
     } else {
         format!("{} · {cuantos}", lista.autor)
     }
+}
+
+fn cortada(lista: &Lista) -> String {
+    if !lista.hay_mas {
+        return String::new();
+    }
+    let n = lista.videos.len();
+    trf!(
+        "La lista es más larga: solo se muestran los primeros {n} videos.",
+        "The playlist is longer: only the first {n} videos are shown."
+    )
 }
 
 /// Un enlace se reconoce mejor sin lo que todos tienen en común.
