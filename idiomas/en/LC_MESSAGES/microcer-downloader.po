@@ -337,6 +337,9 @@ msgstr "History"
 msgid "Quitar terminadas"
 msgstr "Remove finished"
 
+msgid "Descargar primero"
+msgstr "Download first"
+
 msgid "Pausar"
 msgstr "Pause"
 

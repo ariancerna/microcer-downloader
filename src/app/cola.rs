@@ -204,7 +204,7 @@ impl App {
     pub(super) fn pintar_cola(self: &Arc<Self>) {
         self.pintar(|app, v| {
             let e = v.global::<Estado>();
-            let (filas, resumen): (Vec<Trabajo>, _) = {
+            let (mut filas, resumen): (Vec<Trabajo>, _) = {
                 let cola = app.cola();
                 let ahora = chrono::Local::now();
                 let (espera, perdida) = match cola.horario() {
@@ -222,6 +222,8 @@ impl App {
                 e.set_hora_perdida(perdida.into());
                 (filas, resumen)
             };
+            let esperan = filas.iter_mut().filter(|f| f.estado == Descarga::Espera);
+            esperan.skip(1).for_each(|f| f.adelantable = true);
             bandeja::mostrar_resumen(&resumen);
             let antes = e.get_resumen().en_curso;
             let ahora = resumen.en_curso;
@@ -495,6 +497,7 @@ fn fila_de_cola(t: &cola::Trabajo, hora: &str) -> Trabajo {
             cola::Estado::Fallida => Descarga::Fallida,
             cola::Estado::Completa => Descarga::Completa,
         },
+        adelantable: false,
     }
 }
 

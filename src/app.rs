@@ -205,6 +205,8 @@ impl App {
         al!(on_quitar_repetidos, |app| app.quitar_repetidos());
         al!(on_descargar_lista, |app| app.descargar_lista(None));
         al!(on_hacer_ya, |app| app.hacer_ya());
+        al!(on_priorizar, |app, id| app
+            .cambiar_cola(|c| c.priorizar(&id)));
         al!(on_pausar, |app, id| app.detener(|c| c.detener(&id)));
         al!(on_pausar_todo, |app| app.detener(Cola::detener_todo));
         al!(on_reanudar, |app, id| app.cambiar_cola(|c| c.reanudar(&id)));

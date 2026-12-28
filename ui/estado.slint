@@ -37,6 +37,8 @@ export struct Trabajo {
     avance: float,
     medida: bool,
     estado: Descarga,
+    // Espera su turno y hay otras antes
+    adelantable: bool,
 }
 
 export struct Resumen {
@@ -166,6 +168,7 @@ export global Estado {
     // Cola
     in property <[Trabajo]> cola;
     in property <Resumen> resumen;
+    callback priorizar(string);
     callback pausar(string);
     callback pausar-todo();
     callback reanudar(string);

@@ -298,6 +298,20 @@ impl Cola {
             .collect()
     }
 
+    /// Pone una que espera su turno delante de las demás que lo esperan.
+    pub fn priorizar(&mut self, id: &str) {
+        let espera = |t: &Trabajo| t.estado == Estado::EnEspera;
+        let primera = self.trabajos.iter().position(espera);
+        let elegida = self
+            .trabajos
+            .iter()
+            .position(|t| espera(t) && t.tarea.id == id);
+        if let (Some(primera), Some(elegida)) = (primera, elegida) {
+            self.trabajos[primera..=elegida].rotate_right(1);
+            self.guardar();
+        }
+    }
+
     /// Una activa pasa a detenida cuando su hilo termina, no antes.
     pub fn detener(&mut self, id: &str) {
         if let Some(t) = self.buscar(id) {
@@ -506,6 +520,22 @@ mod pruebas {
         let titulos: Vec<_> = otra.trabajos().iter().map(|t| &t.tarea.id).collect();
         assert_eq!(titulos, ["b", "c"]);
         assert_eq!(otra.cuantos(Estado::Detenida), 2);
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn se_puede_adelantar_una_que_espera() {
+        let (mut c, datos) = cola("adelantar");
+        c.tomar(1);
+        c.priorizar("d");
+        let orden = |c: &Cola| -> String { c.trabajos().iter().map(|t| &*t.tarea.id).collect() };
+        assert_eq!(orden(&c), "adbc");
+        // La activa y las que no existen se quedan donde están.
+        c.priorizar("a");
+        c.priorizar("x");
+        assert_eq!(orden(&c), "adbc");
+        assert_eq!(ids(&c.tomar(2)), ["d"]);
+        assert_eq!(orden(&Cola::abrir(&datos, 0)), "adbc");
         std::fs::remove_dir_all(datos).unwrap();
     }
 
