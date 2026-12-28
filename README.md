@@ -47,7 +47,7 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 - Schedule a video, a playlist or the whole queue to start at a chosen time
 - Keeps the computer awake while there are downloads and, if you ask, puts it to sleep or shuts it down when they finish, unless some are left unfinished because of the connection or the disk
 - Move a waiting download to the front of the queue
-- Pause, resume and pick up where you left off, even after closing the app
+- Pause, resume and pick up where you left off, even after closing the app. A paused queue can be discarded at once
 - Automatic retries with growing delays when the connection drops. Without internet, downloads wait and continue by themselves when it comes back
 - Checks that there is enough disk space before downloading
 - Clear error messages with a suggested fix and technical details
@@ -76,6 +76,8 @@ On first launch the app downloads yt-dlp, ffmpeg and Deno (about 100 MB) and ver
 | Installer | 8 MB, plus 100 MB of components on first launch | 131 MB |
 
 Measured on the same Windows 11 computer, with the median of 7 launches. YT Downloader is the previous version of this project.
+
+While downloading, the app itself stays under 20 MB, even with 2000 videos in the queue. The tools it runs use more: yt-dlp takes about 100 MB, and Deno up to 270 MB for a few seconds when it looks up a YouTube video. They close when the download ends.
 
 ## Updates
 
