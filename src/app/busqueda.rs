@@ -200,7 +200,7 @@ impl App {
         self.revisar_repetidos();
     }
 
-    /// Señala lo que ya se descargó y sigue en su sitio.
+    /// Señala lo que ya se descargó, aunque el archivo ya no esté en su sitio.
     pub(super) fn revisar_repetidos(self: &Arc<Self>) {
         let app = self.clone();
         // Aparte: hay que mirar en el disco, y uno de red puede tardar.
@@ -218,34 +218,56 @@ impl App {
                 (videos, b.cancelacion.clone())
             };
             let hechos = app.historial().por_video();
-            let hallados: Vec<Option<Entrada>> = videos
-                .iter()
-                .map(|v| hechos.get(v).filter(|e| e.archivo.is_file()).cloned())
-                .collect();
+            let hallados: Vec<Option<&Hecho>> = videos.iter().map(|v| hechos.get(v)).collect();
+            let repetidos: Vec<bool> = hallados.iter().map(Option::is_some).collect();
+            let (texto, id) = match hallados[..] {
+                [Some(hecho)] => app.ya_descargado(hecho),
+                _ => Default::default(),
+            };
             app.pintar(move |app, v| {
                 if cancelacion.cancelada() {
                     return;
                 }
                 let e = v.global::<Estado>();
                 if app.busqueda().lista.is_none() {
-                    let hallado = hallados.into_iter().next().flatten();
-                    let texto = hallado.as_ref().map(ya_descargado).unwrap_or_default();
                     e.set_ya_descargado(texto.into());
-                    e.set_ya_id(hallado.map(|h| h.id).unwrap_or_default().into());
+                    e.set_ya_id(id.into());
                     return;
                 }
                 let lista = e.get_lista();
-                for (i, hallado) in hallados.iter().enumerate() {
+                for (i, repetido) in repetidos.into_iter().enumerate() {
                     if let Some(mut x) = lista.row_data(i)
-                        && x.repetido != hallado.is_some()
+                        && x.repetido != repetido
                     {
-                        x.repetido = hallado.is_some();
+                        x.repetido = repetido;
                         lista.set_row_data(i, x);
                     }
                 }
                 contar_elegidos(&e);
             });
         });
+    }
+
+    /// Qué decir de un video repetido y cuál es en el historial, si se puede abrir.
+    fn ya_descargado(&self, hecho: &Hecho) -> (String, String) {
+        let archivo = {
+            let historial = self.historial();
+            let entrada = historial.entradas().iter().find(|e| e.id == hecho.id);
+            entrada.map(|e| e.archivo.clone())
+        };
+        let (fecha, calidad) = (texto::fecha(hecho.fecha), &hecho.calidad);
+        let mut texto = trf!(
+            "Ya lo descargaste\n{fecha} · {calidad}",
+            "You already downloaded it\n{fecha} · {calidad}"
+        );
+        if archivo.is_some_and(|a| a.is_file()) {
+            return (texto, hecho.id.clone());
+        }
+        texto.push_str(tr!(
+            "\nEl archivo ya no está donde se guardó.",
+            "\nThe file is no longer where it was saved."
+        ));
+        (texto, String::new())
     }
 
     /// Deja sin marcar lo que ya se descargó.
@@ -436,14 +458,6 @@ fn contar_elegidos(e: &Estado) {
     let elegidos: Vec<_> = e.get_lista().iter().filter(|x| x.elegido).collect();
     e.set_elegidos(elegidos.len() as i32);
     e.set_repetidos(elegidos.iter().filter(|x| x.repetido).count() as i32);
-}
-
-fn ya_descargado(entrada: &Entrada) -> String {
-    let (fecha, calidad) = (texto::fecha(entrada.fecha), &entrada.calidad);
-    trf!(
-        "Ya lo descargaste\n{fecha} · {calidad}",
-        "You already downloaded it\n{fecha} · {calidad}"
-    )
 }
 
 pub(super) fn leer_miniatura(url: &str) -> Option<RgbImage> {

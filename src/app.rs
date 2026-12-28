@@ -42,7 +42,7 @@ use microcer::descarga::tarea::{
 use microcer::enlaces::{self, Leidos};
 use microcer::errores::{Causa, ErrorApp, Resultado};
 use microcer::herramientas::{Actualizacion, Herramientas, Programas, es_diaria};
-use microcer::historial::{Entrada, Historial, identidad};
+use microcer::historial::{Entrada, Hecho, Historial, identidad};
 use microcer::horario::{self, Horario};
 use microcer::idioma::{Frase, Idioma, es_ingles};
 use microcer::proceso::{self, Cancelacion};
