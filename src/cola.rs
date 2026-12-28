@@ -410,6 +410,16 @@ impl Cola {
         Some(trabajo)
     }
 
+    /// Saca de la lista todo lo que está en pausa o falló.
+    pub fn quitar_detenidas(&mut self) -> Vec<Trabajo> {
+        let quitados = self
+            .trabajos
+            .extract_if(.., |t| t.se_puede_reanudar())
+            .collect();
+        self.guardar();
+        quitados
+    }
+
     pub fn quitar_completas(&mut self) {
         self.trabajos.retain(|t| t.estado != Estado::Completa);
     }
@@ -536,6 +546,23 @@ mod pruebas {
         assert_eq!(orden(&c), "adbc");
         assert_eq!(ids(&c.tomar(2)), ["d"]);
         assert_eq!(orden(&Cola::abrir(&datos, 0)), "adbc");
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn descartar_todo_no_toca_lo_que_sigue() {
+        let (mut c, datos) = cola("descartar");
+        c.tomar(3);
+        c.terminar("a", Estado::Completa, None);
+        c.terminar("b", Estado::Fallida, None);
+        c.detener("d");
+        let quitados = c.quitar_detenidas();
+        let quitados: Vec<_> = quitados.iter().map(|t| &*t.tarea.id).collect();
+        assert_eq!(quitados, ["b", "d"]);
+        assert_eq!(c.trabajos().len(), 2);
+        let guardados = Cola::abrir(&datos, 0);
+        assert_eq!(guardados.trabajos().len(), 1, "solo la activa");
+        assert_eq!(guardados.trabajos()[0].tarea.id, "c");
         std::fs::remove_dir_all(datos).unwrap();
     }
 

@@ -457,6 +457,21 @@ impl App {
         thread::spawn(move || trabajo.tarea.descartar());
     }
 
+    /// Quita todo lo que está en pausa o falló y borra lo que había bajado.
+    pub(super) fn descartar_todo(self: &Arc<Self>) {
+        let mut quitados = Vec::new();
+        self.detener(|c| quitados = c.quitar_detenidas());
+        let app = self.clone();
+        // Aparte: pueden ser miles de carpetas.
+        thread::spawn(move || {
+            for t in quitados {
+                let miniatura = app.historial().miniatura(&t.tarea.id);
+                let _ = std::fs::remove_file(miniatura);
+                let _ = t.tarea.descartar();
+            }
+        });
+    }
+
     pub(super) fn abrir_de_la_cola(
         self: &Arc<Self>,
         id: &str,

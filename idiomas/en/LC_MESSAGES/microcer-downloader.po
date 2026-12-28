@@ -340,6 +340,15 @@ msgstr "Remove finished"
 msgid "Descargar primero"
 msgstr "Download first"
 
+msgid "Descartar todo"
+msgstr "Discard all"
+
+msgid "¿Descartar {} descargas? Se borra lo que llevaban."
+msgstr "Discard {} downloads? What they had downloaded is deleted."
+
+msgid "Sí, descartar"
+msgstr "Yes, discard"
+
 msgid "Pausar"
 msgstr "Pause"
 

@@ -225,6 +225,7 @@ impl App {
         al!(on_empezar_ya, |app| app.cambiar_cola(Cola::empezar));
         estado.on_decir_hora(|h, m| hora::decir(h as u32, m as u32).into());
         al!(on_descartar, |app, id| app.descartar(&id));
+        al!(on_descartar_todo, |app| app.descartar_todo());
         al!(on_quitar_completas, |app| app
             .cambiar_cola(Cola::quitar_completas));
         al!(on_abrir_descarga, |app, id| app

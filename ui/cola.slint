@@ -6,6 +6,13 @@ import { HoraPuesta } from "programar.slint";
 import { Estado, Descarga, Programa } from "estado.slint";
 
 export component Cola inherits Rectangle {
+    // Con algo en marcha, «todo» no sería verdad
+    property <bool> descartable: Estado.resumen.en-curso == 0 && Estado.resumen.por-reanudar > 1;
+    property <bool> preguntando;
+    property <bool> confirmando: root.preguntando && root.descartable;
+
+    changed descartable => { root.preguntando = false; }
+
     VerticalLayout {
         padding: Tema.margen;
         padding-right: Tema.margen - 14px;
@@ -23,23 +30,44 @@ export component Cola inherits Rectangle {
                 alignment: center;
                 HorizontalLayout {
                     spacing: 8px;
-                    if Estado.resumen.completas > 0: Boton {
+                    if !root.confirmando && Estado.resumen.completas > 0: Boton {
                         tipo: TipoBoton.texto;
                         texto: @tr("Quitar terminadas");
                         pulsado => { Estado.quitar-completas(); }
                     }
-                    if Estado.resumen.en-curso - Estado.resumen.programadas + Estado.resumen.por-reanudar > 0: Boton {
+                    if !root.confirmando && Estado.resumen.en-curso - Estado.resumen.programadas + Estado.resumen.por-reanudar > 0: Boton {
                         texto: @tr("Programar");
                         pulsado => { Estado.elegir-hora(Programa.cola); }
                     }
-                    if Estado.resumen.en-curso > 0: Boton {
+                    if !root.confirmando && Estado.resumen.en-curso > 0: Boton {
                         texto: @tr("Pausar todo");
                         pulsado => { Estado.pausar-todo(); }
                     }
-                    if Estado.resumen.por-reanudar > 0: Boton {
+                    if !root.confirmando && root.descartable: Boton {
+                        tipo: TipoBoton.peligro;
+                        texto: @tr("Descartar todo");
+                        pulsado => { root.preguntando = true; }
+                    }
+                    if !root.confirmando && Estado.resumen.por-reanudar > 0: Boton {
                         tipo: TipoBoton.principal;
                         texto: @tr("Reanudar todo");
                         pulsado => { Estado.reanudar-todo(); }
+                    }
+                    if root.confirmando: Nota {
+                        text: @tr("¿Descartar {} descargas? Se borra lo que llevaban.", Estado.resumen.por-reanudar);
+                        vertical-alignment: center;
+                    }
+                    if root.confirmando: Boton {
+                        texto: @tr("No");
+                        pulsado => { root.preguntando = false; }
+                    }
+                    if root.confirmando: Boton {
+                        tipo: TipoBoton.peligro;
+                        texto: @tr("Sí, descartar");
+                        pulsado => {
+                            root.preguntando = false;
+                            Estado.descartar-todo();
+                        }
                     }
                 }
             }
