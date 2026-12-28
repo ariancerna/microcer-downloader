@@ -13,7 +13,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::formatos::Pedido;
 use super::info::{self, Hallado};
-use super::nombres::{Modelo, Partes};
+use super::nombres::{Modelo, Partes, recortar};
 use super::progreso::{
     self, Avance, Contador, MARCA_ARCHIVO, MARCA_AVANCE, MARCA_DATOS, MARCA_ESTADO, MARCA_PROCESO,
 };
@@ -166,15 +166,16 @@ impl Tarea {
         self.titulo == self.url
     }
 
-    fn nombre(&self, datos: &Datos) -> String {
+    fn nombre(&self, datos: &Datos, maximo: usize) -> String {
         let conocidos = [&datos.artist, &datos.uploader, &datos.channel];
         let autor = conocidos.into_iter().flatten().find(|a| !a.is_empty());
-        self.modelo.componer(&Partes {
+        let partes = Partes {
             titulo: &self.titulo,
             autor: autor.unwrap_or(&self.autor),
             fecha: datos.upload_date.as_deref().unwrap_or_default(),
             numero: &self.numero,
-        })
+        };
+        nombre_archivo(&self.modelo.componer(&partes, maximo), maximo)
     }
 
     pub fn completar(&mut self, datos: Datos) {
@@ -273,7 +274,7 @@ pub fn ejecutar(
                     restantes = datos.playlist_count.unwrap_or(1).saturating_sub(1);
                     tarea.completar(datos.clone());
                 }
-                let archivo = entregar(&archivo, &carpeta, &tarea, &tarea.nombre(&datos))?;
+                let archivo = entregar(&archivo, &carpeta, &tarea, &datos)?;
                 let _ = tarea.descartar();
                 return Ok(Final::Completa {
                     archivo,
@@ -584,13 +585,13 @@ fn ocupado(carpeta: &Path) -> u64 {
 }
 
 /// Lleva el archivo final a su carpeta y, si los hay, sus subtítulos al lado.
-fn entregar(origen: &Path, carpeta: &Path, tarea: &Tarea, nombre: &str) -> Resultado<PathBuf> {
+fn entregar(origen: &Path, carpeta: &Path, tarea: &Tarea, datos: &Datos) -> Resultado<PathBuf> {
     // La extensión real puede cambiar: lo que no cabe en WebM llega en MKV.
     let extension = origen
         .extension()
         .map_or(tarea.pedido.extension().into(), |e| e.to_string_lossy());
     let libre = 245usize.saturating_sub(tarea.destino.as_os_str().encode_wide().count());
-    let nombre = nombre_archivo(nombre, libre.clamp(20, 150));
+    let nombre = tarea.nombre(datos, libre.clamp(20, 150));
     let archivo = colocar(origen, &tarea.destino, &nombre, &extension)?;
 
     if tarea.subtitulos.as_ref().is_some_and(|s| s.aparte) {
@@ -676,21 +677,8 @@ pub fn nombre_archivo(titulo: &str, maximo: usize) -> String {
             c => c,
         })
         .collect();
-    let mut nombre = String::new();
-    let mut unidades = 0;
-    for c in limpio
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .chars()
-    {
-        unidades += c.len_utf16();
-        if unidades > maximo {
-            break;
-        }
-        nombre.push(c);
-    }
-    let nombre = nombre.trim_matches([' ', '.']);
+    let junto = limpio.split_whitespace().collect::<Vec<_>>().join(" ");
+    let nombre = recortar(&junto, maximo).trim_matches([' ', '.']);
     let base = nombre.split('.').next().unwrap_or("").to_uppercase();
     let reservado = matches!(base.trim(), "CON" | "PRN" | "AUX" | "NUL")
         || (base.len() == 4

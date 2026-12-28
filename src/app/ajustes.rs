@@ -54,8 +54,9 @@ impl App {
             a.caratula = e.get_caratula();
             a.nombres = match e.get_nombres() {
                 1 => Modelo::Autor,
-                2 => Modelo::Fecha,
-                3 => Modelo::Numero,
+                2 => Modelo::TituloAutor,
+                3 => Modelo::Fecha,
+                4 => Modelo::Numero,
                 _ => Modelo::Titulo,
             };
             a.sin_patrocinios = e.get_sin_patrocinios();

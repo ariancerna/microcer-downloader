@@ -177,6 +177,7 @@ fn nombra_el_archivo_como_se_pidio() {
     p.tarea.numero = "07".into();
     for (modelo, esperado) in [
         (Modelo::Autor, "Canal - Título de prueba.mp4"),
+        (Modelo::TituloAutor, "Título de prueba - Canal.mp4"),
         (Modelo::Fecha, "2009-10-25 - Título de prueba.mp4"),
         (Modelo::Numero, "07 - Título de prueba.mp4"),
     ] {
