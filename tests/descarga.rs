@@ -298,6 +298,23 @@ fn cancelar_durante_la_espera_no_se_demora() {
 }
 
 #[test]
+fn no_empieza_lo_que_no_cabe() {
+    let mut p = Prueba::nueva("grande");
+    p.tarea.bytes = Some(1 << 60);
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    let error = r.unwrap_err();
+    assert_eq!(error.causa, Causa::DiscoLleno);
+    assert!(error.detalles.contains("GB"), "{}", error.detalles);
+    assert!(eventos.is_empty());
+    // Una lista crea su carpeta después: se mira el disco donde estará.
+    p.tarea.destino.push("aún no/existe");
+    assert!(p.tarea.falta_espacio().is_some());
+    p.tarea.bytes = Some(1000);
+    assert!(p.tarea.falta_espacio().is_none());
+    p.tarea.destino = p.entorno.destino.clone();
+}
+
+#[test]
 fn sin_internet_espera_a_que_vuelva() {
     let p = Prueba::nueva("vuelve");
     p.entorno.sin_internet.set(1);

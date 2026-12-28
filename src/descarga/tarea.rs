@@ -24,12 +24,14 @@ use crate::errores::{Causa, ErrorApp, Resultado};
 use crate::herramientas::{Herramientas, Programas};
 use crate::proceso::{self, Cancelacion, Fin, Linea};
 use crate::reintentos::Reintentos;
-use crate::{red, tr};
+use crate::{red, sistema, texto, tr, trf};
 
 /// Carpeta oculta, junto al destino, con lo que aún no termina.
 const PARCIALES: &str = ".microcer";
 /// Casi ningún programa abre archivos de más de 260 letras, contando su carpeta.
 const CARPETA_MAXIMA: usize = 220;
+/// Espacio que se pide cuando no se sabe cuánto ocupará.
+const RESERVA: u64 = 100 * 1024 * 1024;
 /// Cada cuánto se mira si volvió internet.
 const SONDEO: Duration = Duration::from_secs(3);
 /// La barra se ve fluida con diez cambios por segundo; más solo gasta CPU.
@@ -188,6 +190,16 @@ impl Tarea {
         self.destino.join(PARCIALES).join(&self.id)
     }
 
+    /// Cuánto hace falta y cuánto hay, si se sabe que no cabe.
+    pub fn falta_espacio(&self) -> Option<(u64, u64)> {
+        let libre = sistema::espacio_libre(&self.destino)?;
+        // Al unir o convertir hay un momento con dos copias.
+        let hacen_falta = self.bytes.map_or(RESERVA, |total| {
+            total + total.saturating_sub(ocupado(&self.carpeta()))
+        });
+        (libre < hacen_falta).then_some((hacen_falta, libre))
+    }
+
     /// Borra lo descargado a medias.
     pub fn descartar(&self) -> io::Result<()> {
         match fs::remove_dir_all(self.carpeta()) {
@@ -215,6 +227,16 @@ pub fn ejecutar(
 ) -> Resultado<Final> {
     let carpeta = tarea.carpeta();
     preparar_carpeta(tarea, &carpeta)?;
+    if let Some((hacen_falta, libre)) = tarea.falta_espacio() {
+        let (hacen_falta, libre) = (texto::tamano(hacen_falta), texto::tamano(libre));
+        return Err(ErrorApp::nuevo(
+            Causa::DiscoLleno,
+            trf!(
+                "Hacen falta unos {hacen_falta} y quedan {libre} libres",
+                "About {hacen_falta} are needed and {libre} are free"
+            ),
+        ));
+    }
     let consulta = carpeta.join("consulta.json");
     match json {
         Some(json) => fs::write(&consulta, json)?,

@@ -369,6 +369,11 @@ impl App {
                     &error,
                     &[&tarea.titulo, &tarea.autor, &tarea.url],
                 );
+                let sin_sitio = if error.causa == Causa::DiscoLleno {
+                    self.no_caben()
+                } else {
+                    Vec::new()
+                };
                 self.cambiar_cola(|c| {
                     c.mostrar(&id, |v| {
                         let (e, otro) = (error.clone(), error.clone());
@@ -386,12 +391,36 @@ impl App {
                             )
                             .to_owned()
                         });
-                        c.pausar_sitio(&tarea.url, &motivo);
+                        let sitio = info::servidor(&tarea.url);
+                        c.pausar(&motivo, |t| info::servidor(&t.url) == sitio);
+                    }
+                    if !sin_sitio.is_empty() {
+                        let motivo = Frase::nueva(|| {
+                            tr!(
+                                "En pausa: no cabe en el disco. Libera espacio y reanúdala.",
+                                "Paused: it does not fit on the disk. Free up space and resume it."
+                            )
+                            .to_owned()
+                        });
+                        c.pausar(&motivo, |t| sin_sitio.contains(&t.id));
                     }
                 });
                 self.avisar_final();
             }
         }
+    }
+
+    /// Las que esperan su turno y ya no caben. Las más pequeñas quizá sí.
+    fn no_caben(&self) -> Vec<String> {
+        // Fuera del candado: un disco de red puede tardar en responder.
+        let esperan: Vec<Tarea> = {
+            let cola = self.cola();
+            let trabajos = cola.trabajos().iter();
+            let trabajos = trabajos.filter(|t| t.estado == cola::Estado::EnEspera);
+            trabajos.map(|t| t.tarea.clone()).collect()
+        };
+        let llenas = esperan.into_iter().filter(|t| t.falta_espacio().is_some());
+        llenas.map(|t| t.id).collect()
     }
 
     /// Quita una descarga; si no terminó, borra lo que había bajado.

@@ -290,10 +290,13 @@ impl Causa {
                 ),
             ),
             Self::DiscoLleno => (
-                tr!("No queda espacio en el disco", "The disk is full"),
                 tr!(
-                    "Libera espacio o elige una carpeta en otro disco y continúa la descarga.",
-                    "Free up space or choose a folder on another disk and resume the download."
+                    "No hay espacio suficiente en el disco",
+                    "There is not enough disk space"
+                ),
+                tr!(
+                    "Libera espacio y reanuda la descarga, o descárgalo de nuevo en una carpeta de otro disco.",
+                    "Free up space and resume the download, or download it again to a folder on another disk."
                 ),
             ),
             Self::SinPermiso => (
