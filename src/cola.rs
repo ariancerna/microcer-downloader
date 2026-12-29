@@ -341,14 +341,17 @@ impl Cola {
         }
     }
 
-    /// Deja en pausa las que esperan su turno y cumplen algo.
-    pub fn pausar(&mut self, motivo: &Frase, cuales: impl Fn(&Tarea) -> bool) {
+    /// Deja en pausa las que esperan su turno y cumplen algo. Dice cuáles eran.
+    pub fn pausar(&mut self, motivo: &Frase, cuales: impl Fn(&Tarea) -> bool) -> Vec<String> {
+        let mut pausadas = Vec::new();
         for t in &mut self.trabajos {
             if t.estado == Estado::EnEspera && cuales(&t.tarea) {
                 t.pasar_a(Estado::Detenida);
                 t.vista.detalle = motivo.clone();
+                pausadas.push(t.tarea.id.clone());
             }
         }
+        pausadas
     }
 
     pub fn reanudar(&mut self, id: &str) {
@@ -591,7 +594,7 @@ mod pruebas {
         }
         c.tomar(1);
         let motivo = Frase::nueva(|| "En pausa".to_owned());
-        c.pausar(&motivo, |t| t.url == "y");
+        assert_eq!(c.pausar(&motivo, |t| t.url == "y"), ["b", "d"]);
         let estados: Vec<_> = c.trabajos().iter().map(|t| t.estado).collect();
         use Estado::*;
         assert_eq!(estados, [Activa, Detenida, EnEspera, Detenida]);

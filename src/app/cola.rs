@@ -148,6 +148,7 @@ impl App {
         };
         self.pintar_cola();
         for arranque in arranques {
+            self.tanda.lock().unwrap().olvidar(&arranque.tarea.id);
             let app = self.clone();
             thread::spawn(move || app.correr(arranque));
         }
@@ -308,7 +309,7 @@ impl App {
             let mut tanda = self.tanda.lock().unwrap();
             match &resultado {
                 Ok(Final::Completa { .. }) => tanda.completa(&titulo),
-                Err(e) => tanda.fallida(&titulo, e.causa),
+                Err(e) => tanda.fallida(&id, &titulo, e.causa),
                 Ok(Final::Cancelada) => {}
             }
             let sola = !matches!(resultado, Ok(Final::Cancelada));
@@ -402,6 +403,7 @@ impl App {
                 } else {
                     Vec::new()
                 };
+                let mut pausadas = Vec::new();
                 self.cambiar_cola(|c| {
                     c.mostrar(&id, |v| {
                         let (e, otro) = (error.clone(), error.clone());
@@ -420,7 +422,7 @@ impl App {
                             .to_owned()
                         });
                         let sitio = info::servidor(&tarea.url);
-                        c.pausar(&motivo, |t| info::servidor(&t.url) == sitio);
+                        pausadas = c.pausar(&motivo, |t| info::servidor(&t.url) == sitio);
                     }
                     if !sin_sitio.is_empty() {
                         let motivo = Frase::nueva(|| {
@@ -430,9 +432,10 @@ impl App {
                             )
                             .to_owned()
                         });
-                        c.pausar(&motivo, |t| sin_sitio.contains(&t.id));
+                        pausadas = c.pausar(&motivo, |t| sin_sitio.contains(&t.id));
                     }
                 });
+                self.tanda.lock().unwrap().en_pausa(pausadas);
                 self.avisar_final();
             }
         }
@@ -455,6 +458,7 @@ impl App {
     pub(super) fn descartar(self: &Arc<Self>, id: &str) {
         let mut quitado = None;
         self.detener(|c| quitado = c.quitar(id));
+        self.tanda.lock().unwrap().olvidar(id);
         let Some(trabajo) = quitado.filter(|t| t.estado != cola::Estado::Completa) else {
             return;
         };
@@ -466,6 +470,9 @@ impl App {
     pub(super) fn descartar_todo(self: &Arc<Self>) {
         let mut quitados = Vec::new();
         self.detener(|c| quitados = c.quitar_detenidas());
+        for t in &quitados {
+            self.tanda.lock().unwrap().olvidar(&t.tarea.id);
+        }
         let app = self.clone();
         // Aparte: pueden ser miles de carpetas.
         thread::spawn(move || {
