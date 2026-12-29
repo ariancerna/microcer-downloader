@@ -138,6 +138,15 @@ impl App {
         c.cuantos(cola::Estado::Activa) + c.cuantos(cola::Estado::EnEspera)
     }
 
+    /// El balance de lo descargado, si ya no queda ninguna por hacer ahora.
+    pub(super) fn cerrar_tanda(&self) -> Option<Tanda> {
+        if self.quedan() > 0 {
+            return None;
+        }
+        let programadas = self.cola().cuantos(cola::Estado::Programada) > 0;
+        Some(self.tanda.lock().unwrap().cerrar(programadas))
+    }
+
     /// Cambia la cola, arranca lo que ahora quepa y lo muestra.
     pub(super) fn cambiar_cola(self: &Arc<Self>, cambio: impl FnOnce(&mut Cola)) {
         let simultaneas = self.ajustes().simultaneas;
@@ -158,6 +167,8 @@ impl App {
     pub(super) fn detener(self: &Arc<Self>, cambio: impl FnOnce(&mut Cola)) {
         self.cumplida.store(false, Ordering::Relaxed);
         self.cambiar_cola(cambio);
+        // Sin nada por hacer, lo que falló antes ya no cuenta para la próxima vez.
+        self.cerrar_tanda();
     }
 
     pub(super) fn correr(self: &Arc<Self>, arranque: Arranque) {
@@ -182,6 +193,7 @@ impl App {
             &cancelacion,
             |evento| self.mostrar_evento(&tarea.id, evento),
         );
+        self.reservas.soltar(&tarea.id);
         self.terminar(tarea, r);
     }
 
@@ -393,9 +405,7 @@ impl App {
             Ok(Final::Cancelada) => {
                 self.cambiar_cola(|c| c.terminar(&id, cola::Estado::Detenida, None));
                 // Quien acaba de detenerla está mirando la app: no hace falta avisar.
-                if self.quedan() == 0 {
-                    *self.tanda.lock().unwrap() = Tanda::default();
-                }
+                self.cerrar_tanda();
             }
             Err(error) => {
                 self.errores.anotar(
@@ -449,15 +459,11 @@ impl App {
     /// Las que esperan su turno y ya no caben. Las más pequeñas quizá sí.
     fn no_caben(&self, fallida: &Tarea) -> Vec<String> {
         // Fuera del candado: un disco de red puede tardar en responder.
-        let (esperan, mut en_curso) = {
-            let cola = self.cola();
-            let tareas = |estado| cola.tareas(estado);
-            (tareas(cola::Estado::EnEspera), tareas(cola::Estado::Activa))
-        };
-        en_curso.retain(|t| t.id != fallida.id);
+        let esperan = self.cola().tareas(cola::Estado::EnEspera);
+        let reservadas = self.reservas.todas();
         let llenas = esperan
             .into_iter()
-            .filter(|t| t.tampoco_cabe(fallida, &en_curso));
+            .filter(|t| t.tampoco_cabe(fallida, &reservadas));
         llenas.map(|t| t.id).collect()
     }
 

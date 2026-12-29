@@ -9,11 +9,13 @@ use std::time::{Duration, Instant};
 use microcer::cookies::Cookies;
 use microcer::descarga::formatos::Pedido;
 use microcer::descarga::nombres::Modelo;
+use microcer::descarga::reservas::Reservas;
 use microcer::descarga::subtitulos::Eleccion;
-use microcer::descarga::tarea::{Entorno, Evento, Final, RENOVACIONES, Tarea, ejecutar};
+use microcer::descarga::tarea::{Entorno, Evento, Falta, Final, RENOVACIONES, Tarea, ejecutar};
 use microcer::errores::{Causa, Resultado};
 use microcer::herramientas::Programas;
 use microcer::proceso::Cancelacion;
+use microcer::sistema;
 
 struct Simulado {
     destino: PathBuf,
@@ -22,7 +24,7 @@ struct Simulado {
     cookies: Cookies,
     /// Cuántas veces dirá que no hay internet.
     sin_internet: Cell<u32>,
-    en_curso: Vec<Tarea>,
+    reservas: Reservas,
 }
 
 impl Entorno for Simulado {
@@ -59,8 +61,8 @@ impl Entorno for Simulado {
         faltan == 0
     }
 
-    fn en_curso(&self) -> Vec<Tarea> {
-        self.en_curso.clone()
+    fn apartar(&self, tarea: &Tarea) -> Option<Falta> {
+        self.reservas.apartar(tarea)
     }
 
     fn cookies(&self) -> Cookies {
@@ -85,7 +87,7 @@ impl Prueba {
                 reparaciones: Cell::new(0),
                 cookies: Cookies::Ninguna,
                 sin_internet: Cell::new(0),
-                en_curso: Vec::new(),
+                reservas: Reservas::default(),
             },
             tarea: Tarea {
                 id: "1".into(),
@@ -334,23 +336,74 @@ fn para_al_saber_que_no_cabe() {
 #[test]
 fn cuenta_con_lo_que_ocuparan_las_otras() {
     let mut p = Prueba::nueva("acompañada");
-    let otra = |id: &str, destino: PathBuf| Tarea {
+    let libre = sistema::espacio_libre(&p.tarea.destino).unwrap();
+    let otra = |id: &str, bytes, destino: &Path| Tarea {
         id: id.into(),
-        bytes: Some(1 << 60),
-        destino,
+        bytes: Some(bytes),
+        destino: destino.into(),
         ..p.tarea.clone()
     };
-    // Ni ella misma ni las de otro disco le quitan sitio.
     let aqui = p.tarea.destino.clone();
-    p.entorno.en_curso = vec![otra("1", aqui.clone()), otra("2", "Q:/x".into())];
-    let otra = otra("3", aqui);
+    let (lejos, cerca) = (
+        otra("2", 1 << 60, Path::new("Q:/x")),
+        otra("3", libre / 5 * 2, &aqui),
+    );
+    p.tarea.bytes = Some(libre / 5 * 2);
+    // Las de otro disco no le quitan sitio.
+    assert_eq!(p.entorno.apartar(&lejos), None);
     let (r, _) = p.correr(&Cancelacion::nueva());
     assert!(matches!(r.unwrap(), Final::Completa { .. }));
 
-    p.entorno.en_curso.push(otra);
+    p.entorno.reservas.soltar("1");
+    assert_eq!(p.entorno.apartar(&cerca), None);
     let error = p.correr(&Cancelacion::nueva()).0.unwrap_err();
     assert_eq!(error.causa, Causa::DiscoLleno);
     assert!(error.detalles.contains("otras"), "{}", error.detalles);
+}
+
+#[test]
+fn si_dos_empiezan_a_la_vez_una_se_queda_con_el_sitio() {
+    let p = Prueba::nueva("a la vez");
+    let libre = sistema::espacio_libre(&p.tarea.destino).unwrap();
+    let de = |id: usize, bytes| Tarea {
+        id: id.to_string(),
+        bytes,
+        ..p.tarea.clone()
+    };
+    // Como dos videos de 5 GB con 12 GB libres: cabe cualquiera, pero solo uno.
+    let grande = Some(libre / 12 * 5);
+    let reservas = Reservas::default();
+    let salida = std::sync::Barrier::new(8);
+    let caben: Vec<usize> = std::thread::scope(|s| {
+        let hilos: Vec<_> = (0..8)
+            .map(|i| {
+                let (tarea, reservas, salida) = (de(i, grande), &reservas, &salida);
+                s.spawn(move || {
+                    salida.wait();
+                    reservas.apartar(&tarea).is_none().then_some(i)
+                })
+            })
+            .collect();
+        hilos
+            .into_iter()
+            .filter_map(|h| h.join().unwrap())
+            .collect()
+    });
+    assert_eq!(caben.len(), 1, "{caben:?}");
+
+    // Una pequeña cabe a su lado, y no le quita el sitio si vuelve a mirarlo
+    // después de un corte.
+    let primera = de(caben[0], grande);
+    assert_eq!(reservas.apartar(&de(10, Some(libre / 12 * 3))), None);
+    assert_eq!(reservas.apartar(&primera), None);
+    // Hasta saber cuánto ocupa no guarda turno.
+    assert_eq!(reservas.apartar(&de(11, None)), None);
+    assert!(reservas.apartar(&de(11, grande)).is_some());
+    assert_eq!(reservas.todas().len(), 2);
+
+    reservas.soltar(&primera.id);
+    reservas.soltar("10");
+    assert_eq!(reservas.apartar(&de(11, grande)), None);
 }
 
 #[test]

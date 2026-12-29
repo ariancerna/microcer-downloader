@@ -65,7 +65,13 @@ impl App {
         slint::Timer::single_shot(Duration::from_secs(falta as u64), move || {
             app.vigilando.store(false, Ordering::Relaxed);
             let mut perdida = false;
-            app.cambiar_cola(|c| perdida = c.mirar_reloj(Local::now().timestamp()));
+            app.cambiar_cola(|c| {
+                perdida = c.mirar_reloj(Local::now().timestamp());
+                if perdida {
+                    // Aunque lo anterior acabara bien, esto se quedó sin hacer.
+                    app.cumplida.store(false, Ordering::Relaxed);
+                }
+            });
             if perdida {
                 app.notificar(
                     tr!(

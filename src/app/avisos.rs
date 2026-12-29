@@ -112,10 +112,9 @@ impl App {
 
     /// Avisa del balance cuando ya no queda ninguna.
     pub(super) fn avisar_final(self: &Arc<Self>) {
-        if self.quedan() > 0 {
+        let Some(tanda) = self.cerrar_tanda() else {
             return;
-        }
-        let tanda = std::mem::take(&mut *self.tanda.lock().unwrap());
+        };
         // Si dos acaban a la vez, la primera ya avisó de ambas.
         if !tanda.vacia() && self.ajustes().avisar_al_terminar {
             let (titulo, texto) = tanda.mensaje();

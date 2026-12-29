@@ -1,0 +1,5 @@
+Fixes for the disk space and for shutting down the computer.
+
+- If two downloads start at the same time and only one fits, that one is downloaded; before, both could fail.
+- The computer no longer shuts down or suspends when the scheduled downloads finish but a failed one can still be resumed.
+- It does not shut down either if the scheduled downloads missed their time.

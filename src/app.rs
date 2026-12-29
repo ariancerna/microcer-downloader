@@ -35,9 +35,10 @@ use microcer::descarga::formatos::{
 use microcer::descarga::info::{self, Hallado, Lista, Video};
 use microcer::descarga::nombres::Modelo;
 use microcer::descarga::recorte::Recorte;
+use microcer::descarga::reservas::Reservas;
 use microcer::descarga::subtitulos::{self, Eleccion};
 use microcer::descarga::tarea::{
-    self, Entorno, Evento, Final, RENOVACIONES, Tarea, nombre_archivo,
+    self, Entorno, Evento, Falta, Final, RENOVACIONES, Tarea, nombre_archivo,
 };
 use microcer::enlaces::{self, Leidos};
 use microcer::errores::{Causa, ErrorApp, Resultado};
@@ -79,6 +80,7 @@ pub struct App {
     /// El historial listo para la pantalla, sin filtrar.
     filas: Mutex<Vec<Fila>>,
     cola: Mutex<Cola>,
+    reservas: Reservas,
     canales: Mutex<Canales>,
     /// Hay una revisión de los canales en marcha.
     revisando: AtomicBool,
@@ -110,8 +112,8 @@ impl Entorno for App {
         self.herramientas.reparar(desde, cancelacion)
     }
 
-    fn en_curso(&self) -> Vec<Tarea> {
-        self.cola().tareas(microcer::cola::Estado::Activa)
+    fn apartar(&self, tarea: &Tarea) -> Option<Falta> {
+        self.reservas.apartar(tarea)
     }
 
     fn cookies(&self) -> Cookies {
@@ -143,6 +145,7 @@ pub fn iniciar(ventana: &Ventana, llamadas: sistema::Llamadas) {
         historial: Mutex::new(Historial::abrir(&datos)),
         filas: Mutex::default(),
         cola: Mutex::new(Cola::abrir(&datos, chrono::Utc::now().timestamp())),
+        reservas: Reservas::default(),
         canales: Mutex::new(Canales::abrir(&datos)),
         revisando: AtomicBool::new(false),
         busqueda: Mutex::default(),
