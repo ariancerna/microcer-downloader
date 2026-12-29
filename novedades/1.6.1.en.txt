@@ -1,0 +1,7 @@
+Fixes for the queue, the notices and the disk space.
+
+- The bar at the bottom moves again when there are several downloads.
+- It no longer says that a file is gone when it is still in its place, and you can open it even if it is no longer in the history.
+- The app shuts down or suspends the computer again if you solved the problem and everything finished well.
+- The disk space is also checked in playlists, and takes into account what the other downloads will use.
+- Long playlists are no longer cut off if your internet is slow.

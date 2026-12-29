@@ -1,0 +1,7 @@
+Arreglos en la cola, los avisos y el espacio en disco.
+
+- La barra de abajo vuelve a avanzar cuando hay varias descargas.
+- Ya no dice que un archivo desapareció si sigue en su sitio, y puedes abrirlo aunque haya salido del historial.
+- La app vuelve a apagar o suspender el equipo si resolviste el fallo y todo terminó bien.
+- El espacio en disco se comprueba también en las listas, y cuenta con lo que ocuparán las otras descargas.
+- Las listas largas ya no se cortan si tu internet es lento.
