@@ -182,6 +182,7 @@ impl App {
             &cancelacion,
             |evento| self.mostrar_evento(&tarea.id, evento),
         );
+        self.reservas.soltar(&tarea.id);
         self.terminar(tarea, r);
     }
 
@@ -449,15 +450,11 @@ impl App {
     /// Las que esperan su turno y ya no caben. Las más pequeñas quizá sí.
     fn no_caben(&self, fallida: &Tarea) -> Vec<String> {
         // Fuera del candado: un disco de red puede tardar en responder.
-        let (esperan, mut en_curso) = {
-            let cola = self.cola();
-            let tareas = |estado| cola.tareas(estado);
-            (tareas(cola::Estado::EnEspera), tareas(cola::Estado::Activa))
-        };
-        en_curso.retain(|t| t.id != fallida.id);
+        let esperan = self.cola().tareas(cola::Estado::EnEspera);
+        let reservadas = self.reservas.todas();
         let llenas = esperan
             .into_iter()
-            .filter(|t| t.tampoco_cabe(fallida, &en_curso));
+            .filter(|t| t.tampoco_cabe(fallida, &reservadas));
         llenas.map(|t| t.id).collect()
     }
 

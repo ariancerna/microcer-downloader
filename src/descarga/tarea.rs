@@ -176,9 +176,9 @@ pub trait Entorno {
     fn hay_internet(&self, url: &str, cancelacion: &Cancelacion) -> bool {
         red::hay_internet(url, cancelacion)
     }
-    /// Las que se están descargando a la vez: también van a ocupar espacio.
-    fn en_curso(&self) -> Vec<Tarea> {
-        Vec::new()
+    /// Aparta sitio en el disco para una descarga, o dice cuánto falta.
+    fn apartar(&self, tarea: &Tarea) -> Option<Falta> {
+        tarea.falta_espacio(&[])
     }
     fn cookies(&self) -> Cookies {
         Cookies::Ninguna
@@ -308,7 +308,7 @@ pub fn ejecutar(
 ) -> Resultado<Final> {
     let carpeta = tarea.carpeta();
     preparar_carpeta(tarea, &carpeta)?;
-    if let Some(falta) = tarea.falta_espacio(&entorno.en_curso()) {
+    if let Some(falta) = entorno.apartar(tarea) {
         return Err(falta.into());
     }
     let consulta = carpeta.join("consulta.json");
@@ -532,7 +532,7 @@ impl Intento<'_> {
                             bytes: Some(bytes),
                             ..self.tarea.clone()
                         };
-                        falta = tarea.falta_espacio(&self.entorno.en_curso());
+                        falta = self.entorno.apartar(&tarea);
                         if falta.is_some() {
                             self.cancelacion.cerrar_programa();
                         }
