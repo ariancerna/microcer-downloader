@@ -382,6 +382,19 @@ impl Cola {
         Some(tarea)
     }
 
+    /// Guarda lo que ocupará una descarga, si no se sabía.
+    pub fn anotar_tamano(&mut self, id: &str, bytes: u64) {
+        if let Some(t) = self.buscar(id) {
+            t.tarea.bytes.get_or_insert(bytes);
+        }
+    }
+
+    /// Las tareas que están en un estado.
+    pub fn tareas(&self, estado: Estado) -> Vec<Tarea> {
+        let trabajos = self.trabajos.iter().filter(|t| t.estado == estado);
+        trabajos.map(|t| t.tarea.clone()).collect()
+    }
+
     pub fn mostrar(&mut self, id: &str, cambio: impl FnOnce(&mut Vista)) {
         if let Some(t) = self.buscar(id) {
             cambio(&mut t.vista);

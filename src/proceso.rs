@@ -137,6 +137,13 @@ impl Cancelacion {
         self.0.1.notify_all();
     }
 
+    /// Cierra el programa en curso sin dar la operación por cancelada.
+    pub fn cerrar_programa(&self) {
+        if let Some(trabajo) = self.0.0.lock().unwrap().trabajo.take() {
+            trabajo.terminar();
+        }
+    }
+
     pub fn cancelada(&self) -> bool {
         self.0.0.lock().unwrap().cancelada
     }

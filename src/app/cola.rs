@@ -279,6 +279,9 @@ impl App {
             }
             return self.pintar_cola();
         }
+        if let Evento::Tamano(bytes) = evento {
+            return self.cola().anotar_tamano(id, bytes);
+        }
         let (avance, medida) = match &evento {
             Evento::Uniendo | Evento::Convirtiendo => (Some(1.0), false),
             Evento::Esperando { .. } | Evento::SinInternet => (None, true),
@@ -302,6 +305,8 @@ impl App {
         if let Some(t) = self.cola().trabajos().iter().find(|t| t.tarea.id == id) {
             tarea.titulo.clone_from(&t.tarea.titulo);
             tarea.autor.clone_from(&t.tarea.autor);
+            tarea.duracion = t.tarea.duracion;
+            tarea.bytes = t.tarea.bytes;
         }
         let titulo = tarea.titulo.clone();
         // Antes de tocar la cola: al vaciarse se decide si apagar el equipo.
@@ -399,7 +404,7 @@ impl App {
                     &[&tarea.titulo, &tarea.autor, &tarea.url],
                 );
                 let sin_sitio = if error.causa == Causa::DiscoLleno {
-                    self.no_caben()
+                    self.no_caben(&tarea)
                 } else {
                     Vec::new()
                 };
@@ -427,8 +432,8 @@ impl App {
                     if !sin_sitio.is_empty() {
                         let motivo = Frase::nueva(|| {
                             tr!(
-                                "En pausa: no cabe en el disco. Libera espacio y reanúdala.",
-                                "Paused: it does not fit on the disk. Free up space and resume it."
+                                "En pausa: queda poco espacio en el disco. Libera espacio y reanúdala.",
+                                "Paused: the disk is almost full. Free up space and resume it."
                             )
                             .to_owned()
                         });
@@ -442,15 +447,17 @@ impl App {
     }
 
     /// Las que esperan su turno y ya no caben. Las más pequeñas quizá sí.
-    fn no_caben(&self) -> Vec<String> {
+    fn no_caben(&self, fallida: &Tarea) -> Vec<String> {
         // Fuera del candado: un disco de red puede tardar en responder.
-        let esperan: Vec<Tarea> = {
+        let (esperan, mut en_curso) = {
             let cola = self.cola();
-            let trabajos = cola.trabajos().iter();
-            let trabajos = trabajos.filter(|t| t.estado == cola::Estado::EnEspera);
-            trabajos.map(|t| t.tarea.clone()).collect()
+            let tareas = |estado| cola.tareas(estado);
+            (tareas(cola::Estado::EnEspera), tareas(cola::Estado::Activa))
         };
-        let llenas = esperan.into_iter().filter(|t| t.falta_espacio().is_some());
+        en_curso.retain(|t| t.id != fallida.id);
+        let llenas = esperan
+            .into_iter()
+            .filter(|t| t.tampoco_cabe(fallida, &en_curso));
         llenas.map(|t| t.id).collect()
     }
 
@@ -530,7 +537,9 @@ fn fila_de_cola(t: &cola::Trabajo, hora: &str) -> Trabajo {
 
 pub(super) fn describir(evento: &Evento) -> String {
     let fijo = match evento {
-        Evento::Preparando | Evento::Datos(_) => tr!("Conectando…", "Connecting…"),
+        Evento::Preparando | Evento::Datos(_) | Evento::Tamano(_) => {
+            tr!("Conectando…", "Connecting…")
+        }
         Evento::Recortando => tr!(
             "Descargando la parte elegida…",
             "Downloading the chosen part…"

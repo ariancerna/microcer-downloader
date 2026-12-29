@@ -110,6 +110,10 @@ impl Entorno for App {
         self.herramientas.reparar(desde, cancelacion)
     }
 
+    fn en_curso(&self) -> Vec<Tarea> {
+        self.cola().tareas(microcer::cola::Estado::Activa)
+    }
+
     fn cookies(&self) -> Cookies {
         self.ajustes().cookies.clone()
     }

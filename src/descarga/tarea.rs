@@ -84,12 +84,51 @@ pub struct Datos {
     thumbnail: Option<String>,
     /// Cuántos videos trae el enlace, si son varios.
     playlist_count: Option<usize>,
+    /// Lo que ocupan todas sus pistas.
+    filesize: Option<f64>,
+    filesize_approx: Option<f64>,
+}
+
+impl Datos {
+    fn bytes(&self) -> Option<u64> {
+        let bytes = self.filesize.or(self.filesize_approx)?;
+        (bytes > 0.0).then_some(bytes as u64)
+    }
+}
+
+/// Por qué no cabe una descarga, en bytes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Falta {
+    pub hacen_falta: u64,
+    pub libre: u64,
+    /// Lo que todavía van a ocupar las que se están descargando.
+    pub reservado: u64,
+}
+
+impl From<Falta> for ErrorApp {
+    fn from(f: Falta) -> Self {
+        let (hacen_falta, libre) = (texto::tamano(f.hacen_falta), texto::tamano(f.libre));
+        let mut detalles = trf!(
+            "Hacen falta unos {hacen_falta} y quedan {libre} libres",
+            "About {hacen_falta} are needed and {libre} are free"
+        );
+        if f.reservado > 0 {
+            let reservado = texto::tamano(f.reservado);
+            detalles.push_str(&trf!(
+                ", pero las otras descargas ocuparán {reservado}",
+                ", but the other downloads will take {reservado}"
+            ));
+        }
+        ErrorApp::nuevo(Causa::DiscoLleno, detalles)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Evento {
     Preparando,
     Datos(Datos),
+    /// Cuántos bytes ocupará lo que se va a descargar.
+    Tamano(u64),
     /// Baja solo una parte; ffmpeg no informa cuánto lleva.
     Recortando,
     Avance(Avance),
@@ -136,6 +175,10 @@ pub trait Entorno {
     /// Distingue un corte de internet de un sitio que no responde.
     fn hay_internet(&self, url: &str, cancelacion: &Cancelacion) -> bool {
         red::hay_internet(url, cancelacion)
+    }
+    /// Las que se están descargando a la vez: también van a ocupar espacio.
+    fn en_curso(&self) -> Vec<Tarea> {
+        Vec::new()
     }
     fn cookies(&self) -> Cookies {
         Cookies::Ninguna
@@ -191,14 +234,51 @@ impl Tarea {
         self.destino.join(PARCIALES).join(&self.id)
     }
 
-    /// Cuánto hace falta y cuánto hay, si se sabe que no cabe.
-    pub fn falta_espacio(&self) -> Option<(u64, u64)> {
+    /// Dice cuánto falta si se sabe que no cabe, contando con las otras.
+    pub fn falta_espacio(&self, otras: &[Self]) -> Option<Falta> {
         let libre = sistema::espacio_libre(&self.destino)?;
         // Al unir o convertir hay un momento con dos copias.
-        let hacen_falta = self.bytes.map_or(RESERVA, |total| {
-            total + total.saturating_sub(ocupado(&self.carpeta()))
-        });
-        (libre < hacen_falta).then_some((hacen_falta, libre))
+        let hacen_falta = self
+            .bytes
+            .map_or(RESERVA, |total| total + self.por_bajar(total));
+        let otras = otras
+            .iter()
+            .filter(|t| t.id != self.id && self.comparte_disco(t));
+        let reservado = otras.filter_map(|t| Some(t.por_bajar(t.bytes?))).sum();
+        (libre < hacen_falta + reservado).then_some(Falta {
+            hacen_falta,
+            libre,
+            reservado,
+        })
+    }
+
+    fn por_bajar(&self, total: u64) -> u64 {
+        total.saturating_sub(ocupado(&self.carpeta()))
+    }
+
+    fn comparte_disco(&self, otra: &Self) -> bool {
+        let disco = |t: &Self| {
+            let unidad = t.destino.components().next();
+            unidad.map(|c| c.as_os_str().to_ascii_uppercase())
+        };
+        disco(self) == disco(otra)
+    }
+
+    /// Otra no cupo en el disco. Si no se sabe lo que ocupa esta, se calcula por
+    /// su duración: las de una misma lista suelen parecerse.
+    pub fn tampoco_cabe(&self, fallida: &Self, otras: &[Self]) -> bool {
+        if !self.comparte_disco(fallida) {
+            return false;
+        }
+        let parecido = || {
+            let (bytes, segundos) = (fallida.bytes?, fallida.duracion.filter(|s| *s > 0.0)?);
+            Some((bytes as f64 / segundos * self.duracion?) as u64)
+        };
+        let esta = Self {
+            bytes: self.bytes.or_else(parecido),
+            ..self.clone()
+        };
+        esta.bytes.is_none() || esta.falta_espacio(otras).is_some()
     }
 
     /// Borra lo descargado a medias.
@@ -228,15 +308,8 @@ pub fn ejecutar(
 ) -> Resultado<Final> {
     let carpeta = tarea.carpeta();
     preparar_carpeta(tarea, &carpeta)?;
-    if let Some((hacen_falta, libre)) = tarea.falta_espacio() {
-        let (hacen_falta, libre) = (texto::tamano(hacen_falta), texto::tamano(libre));
-        return Err(ErrorApp::nuevo(
-            Causa::DiscoLleno,
-            trf!(
-                "Hacen falta unos {hacen_falta} y quedan {libre} libres",
-                "About {hacen_falta} are needed and {libre} are free"
-            ),
-        ));
+    if let Some(falta) = tarea.falta_espacio(&entorno.en_curso()) {
+        return Err(falta.into());
     }
     let consulta = carpeta.join("consulta.json");
     match json {
@@ -393,7 +466,7 @@ impl Intento<'_> {
             .arg(sin_limite(self.carpeta))
             .arg("--print")
             .arg(format!(
-                "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,artist,upload_date,duration,thumbnail,playlist_count}})j"
+                "before_dl:{MARCA_DATOS}%(.{{title,uploader,channel,artist,upload_date,duration,thumbnail,playlist_count,filesize,filesize_approx}})j"
             ));
         match self.entorno.limite() {
             0 => comando.args(["--concurrent-fragments", "4"]),
@@ -426,6 +499,7 @@ impl Intento<'_> {
         let mut ultimo: Option<Instant> = None;
         let mut errores = String::new();
         let mut en_vivo = false;
+        let mut falta = None;
         let contador = &mut self.contador;
         let recibidos = &mut self.datos;
         let sin_titulo = self.tarea.sin_titulo();
@@ -450,6 +524,19 @@ impl Intento<'_> {
             } else if let Some(datos) = l.strip_prefix(MARCA_DATOS) {
                 if let Ok(datos) = serde_json::from_str::<Datos>(datos) {
                     *recibidos = Some(datos.clone());
+                    // De los videos de una lista no se sabe hasta ahora. Al recortar,
+                    // el tamaño es el del video entero.
+                    if let Some(bytes) = datos.bytes().filter(|_| self.tarea.recorte.is_none()) {
+                        al_cambiar(Evento::Tamano(bytes));
+                        let tarea = Tarea {
+                            bytes: Some(bytes),
+                            ..self.tarea.clone()
+                        };
+                        falta = tarea.falta_espacio(&self.entorno.en_curso());
+                        if falta.is_some() {
+                            self.cancelacion.cerrar_programa();
+                        }
+                    }
                     if sin_titulo {
                         al_cambiar(Evento::Datos(datos));
                     }
@@ -465,6 +552,11 @@ impl Intento<'_> {
         })
         .map_err(|e| ErrorApp::nuevo(Causa::HerramientaFalla, e.to_string()))?;
 
+        if let Some(falta) = falta
+            && !matches!(fin, Fin::Cancelado)
+        {
+            return Err(falta.into());
+        }
         match (fin, archivo) {
             (Fin::Cancelado, _) => Ok(None),
             (Fin::Terminado(estado), Some(archivo)) if estado.success() && archivo.is_file() => {
