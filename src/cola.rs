@@ -264,6 +264,12 @@ impl Cola {
         &self.trabajos
     }
 
+    /// Cuánto va de toda la cola, de 0 a 1.
+    pub fn avance(&self) -> f32 {
+        let suma: f32 = self.trabajos.iter().map(|t| t.vista.avance).sum();
+        suma / self.trabajos.len().max(1) as f32
+    }
+
     pub fn cuantos(&self, estado: Estado) -> usize {
         self.trabajos.iter().filter(|t| t.estado == estado).count()
     }
@@ -530,6 +536,17 @@ mod pruebas {
         let titulos: Vec<_> = otra.trabajos().iter().map(|t| &t.tarea.id).collect();
         assert_eq!(titulos, ["b", "c"]);
         assert_eq!(otra.cuantos(Estado::Detenida), 2);
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
+    fn el_avance_total_sigue_a_cada_descarga() {
+        let (mut c, datos) = cola("avance");
+        assert_eq!(c.avance(), 0.0);
+        c.mostrar("a", |v| v.avance = 1.0);
+        c.mostrar("b", |v| v.avance = 0.5);
+        assert_eq!(c.avance(), 0.375);
+        assert_eq!(Cola::abrir(&datos.join("otra"), 0).avance(), 0.0);
         std::fs::remove_dir_all(datos).unwrap();
     }
 

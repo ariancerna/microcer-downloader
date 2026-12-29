@@ -217,7 +217,7 @@ impl App {
                     .iter()
                     .map(|t| fila_de_cola(t, &espera))
                     .collect();
-                let resumen = resumen(&filas);
+                let resumen = resumen(&filas, cola.avance());
                 e.set_hora_puesta(espera.into());
                 e.set_hora_perdida(perdida.into());
                 (filas, resumen)
@@ -244,16 +244,21 @@ impl App {
         });
     }
 
-    /// Cambia una sola fila: repasar una cola larga con cada avance se notaría.
+    /// Cambia una sola fila y el avance total: repasar una cola larga con cada
+    /// avance se notaría.
     fn pintar_trabajo(self: &Arc<Self>, id: String) {
         self.pintar(move |app, v| {
-            let filas = v.global::<Estado>().get_cola();
+            let e = v.global::<Estado>();
+            let filas = e.get_cola();
+            let mut resumen = e.get_resumen();
             let hallada = {
                 let cola = app.cola();
+                resumen.avance = cola.avance();
                 let mut trabajos = cola.trabajos().iter().enumerate();
                 let hallado = trabajos.find(|(_, t)| t.tarea.id == id);
                 hallado.map(|(i, t)| (i, fila_de_cola(t, "")))
             };
+            e.set_resumen(resumen);
             // Si no coincide, es que la cola cambió y ya se va a pintar entera.
             if let Some((i, fila)) = hallada
                 && let Some(actual) = filas.row_data(i)
@@ -568,7 +573,7 @@ pub(super) fn describir(evento: &Evento) -> String {
     fijo.to_owned()
 }
 
-fn resumen(filas: &[Trabajo]) -> Resumen {
+fn resumen(filas: &[Trabajo], avance: f32) -> Resumen {
     let contar = |estado| filas.iter().filter(|f| f.estado == estado).count();
     let activas = contar(Descarga::Activa);
     let en_espera = contar(Descarga::Espera);
@@ -607,10 +612,9 @@ fn resumen(filas: &[Trabajo]) -> Resumen {
     .filter(|(n, _)| *n > 0)
     .map(|(n, que)| format!("{n} {que}"))
     .collect();
-    let suma: f32 = filas.iter().map(|f| f.avance).sum();
     Resumen {
         texto: partes.join(" · ").into(),
-        avance: suma / filas.len().max(1) as f32,
+        avance,
         en_curso: (activas + en_espera + programadas) as i32,
         programadas: programadas as i32,
         por_reanudar: por_reanudar as i32,
