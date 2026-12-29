@@ -34,9 +34,14 @@ fn main() {
     let hecho = fs::metadata(&parcial).map_or(0, |m| m.len());
 
     if args.iter().any(|a| a.starts_with("before_dl:[mc-datos]")) {
+        let bytes = if caso == "enorme" { "1e18" } else { "1000" };
         println!(
-            r#"[mc-datos]{{"title": "Hallado: ñ", "channel": "Canal", "upload_date": "20091025", "duration": 9, "playlist_count": 3}}"#
+            r#"[mc-datos]{{"title": "Hallado: ñ", "channel": "Canal", "upload_date": "20091025", "duration": 9, "playlist_count": 3, "filesize": null, "filesize_approx": {bytes}}}"#
         );
+    }
+    if caso == "enorme" {
+        // Quien lo pidió debe cerrarlo antes de que baje nada.
+        std::thread::sleep(std::time::Duration::from_secs(20));
     }
 
     // Los directos se filtran antes de empezar, sin ningún error.

@@ -221,7 +221,7 @@ impl App {
             let hallados: Vec<Option<&Hecho>> = videos.iter().map(|v| hechos.get(v)).collect();
             let repetidos: Vec<bool> = hallados.iter().map(Option::is_some).collect();
             let (texto, id) = match hallados[..] {
-                [Some(hecho)] => app.ya_descargado(hecho),
+                [Some(hecho)] => ya_descargado(hecho),
                 _ => Default::default(),
             };
             app.pintar(move |app, v| {
@@ -246,28 +246,6 @@ impl App {
                 contar_elegidos(&e);
             });
         });
-    }
-
-    /// Qué decir de un video repetido y cuál es en el historial, si se puede abrir.
-    fn ya_descargado(&self, hecho: &Hecho) -> (String, String) {
-        let archivo = {
-            let historial = self.historial();
-            let entrada = historial.entradas().iter().find(|e| e.id == hecho.id);
-            entrada.map(|e| e.archivo.clone())
-        };
-        let (fecha, calidad) = (texto::fecha(hecho.fecha), &hecho.calidad);
-        let mut texto = trf!(
-            "Ya lo descargaste\n{fecha} · {calidad}",
-            "You already downloaded it\n{fecha} · {calidad}"
-        );
-        if archivo.is_some_and(|a| a.is_file()) {
-            return (texto, hecho.id.clone());
-        }
-        texto.push_str(tr!(
-            "\nEl archivo ya no está donde se guardó.",
-            "\nThe file is no longer where it was saved."
-        ));
-        (texto, String::new())
     }
 
     /// Deja sin marcar lo que ya se descargó.
@@ -458,6 +436,26 @@ fn contar_elegidos(e: &Estado) {
     let elegidos: Vec<_> = e.get_lista().iter().filter(|x| x.elegido).collect();
     e.set_elegidos(elegidos.len() as i32);
     e.set_repetidos(elegidos.iter().filter(|x| x.repetido).count() as i32);
+}
+
+/// Qué decir de un video repetido y cuál es en el historial, si se puede abrir.
+fn ya_descargado(hecho: &Hecho) -> (String, String) {
+    let (fecha, calidad) = (texto::fecha(hecho.fecha), &hecho.calidad);
+    let mut texto = trf!(
+        "Ya lo descargaste\n{fecha} · {calidad}",
+        "You already downloaded it\n{fecha} · {calidad}"
+    );
+    if hecho.archivo.is_file() {
+        return (texto, hecho.id.clone());
+    }
+    // Si no se sabe dónde quedó, no se puede decir que falte.
+    if !hecho.archivo.as_os_str().is_empty() {
+        texto.push_str(tr!(
+            "\nEl archivo ya no está donde se guardó.",
+            "\nThe file is no longer where it was saved."
+        ));
+    }
+    (texto, String::new())
 }
 
 pub(super) fn leer_miniatura(url: &str) -> Option<RgbImage> {

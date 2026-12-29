@@ -70,12 +70,7 @@ impl App {
         id: &str,
         abrir: fn(&std::path::Path) -> Resultado<()>,
     ) {
-        let archivo = self
-            .historial()
-            .entradas()
-            .iter()
-            .find(|e| e.id == id)
-            .map(|e| e.archivo.clone());
+        let archivo = self.historial().archivo(id).map(PathBuf::from);
         if let Some(archivo) = archivo {
             self.abrir(archivo, abrir);
         }

@@ -264,6 +264,12 @@ impl Cola {
         &self.trabajos
     }
 
+    /// Cuánto va de toda la cola, de 0 a 1.
+    pub fn avance(&self) -> f32 {
+        let suma: f32 = self.trabajos.iter().map(|t| t.vista.avance).sum();
+        suma / self.trabajos.len().max(1) as f32
+    }
+
     pub fn cuantos(&self, estado: Estado) -> usize {
         self.trabajos.iter().filter(|t| t.estado == estado).count()
     }
@@ -335,14 +341,17 @@ impl Cola {
         }
     }
 
-    /// Deja en pausa las que esperan su turno y cumplen algo.
-    pub fn pausar(&mut self, motivo: &Frase, cuales: impl Fn(&Tarea) -> bool) {
+    /// Deja en pausa las que esperan su turno y cumplen algo. Dice cuáles eran.
+    pub fn pausar(&mut self, motivo: &Frase, cuales: impl Fn(&Tarea) -> bool) -> Vec<String> {
+        let mut pausadas = Vec::new();
         for t in &mut self.trabajos {
             if t.estado == Estado::EnEspera && cuales(&t.tarea) {
                 t.pasar_a(Estado::Detenida);
                 t.vista.detalle = motivo.clone();
+                pausadas.push(t.tarea.id.clone());
             }
         }
+        pausadas
     }
 
     pub fn reanudar(&mut self, id: &str) {
@@ -371,6 +380,19 @@ impl Cola {
         let tarea = t.tarea.clone();
         self.guardar();
         Some(tarea)
+    }
+
+    /// Guarda lo que ocupará una descarga, si no se sabía.
+    pub fn anotar_tamano(&mut self, id: &str, bytes: u64) {
+        if let Some(t) = self.buscar(id) {
+            t.tarea.bytes.get_or_insert(bytes);
+        }
+    }
+
+    /// Las tareas que están en un estado.
+    pub fn tareas(&self, estado: Estado) -> Vec<Tarea> {
+        let trabajos = self.trabajos.iter().filter(|t| t.estado == estado);
+        trabajos.map(|t| t.tarea.clone()).collect()
     }
 
     pub fn mostrar(&mut self, id: &str, cambio: impl FnOnce(&mut Vista)) {
@@ -534,6 +556,17 @@ mod pruebas {
     }
 
     #[test]
+    fn el_avance_total_sigue_a_cada_descarga() {
+        let (mut c, datos) = cola("avance");
+        assert_eq!(c.avance(), 0.0);
+        c.mostrar("a", |v| v.avance = 1.0);
+        c.mostrar("b", |v| v.avance = 0.5);
+        assert_eq!(c.avance(), 0.375);
+        assert_eq!(Cola::abrir(&datos.join("otra"), 0).avance(), 0.0);
+        std::fs::remove_dir_all(datos).unwrap();
+    }
+
+    #[test]
     fn se_puede_adelantar_una_que_espera() {
         let (mut c, datos) = cola("adelantar");
         c.tomar(1);
@@ -574,7 +607,7 @@ mod pruebas {
         }
         c.tomar(1);
         let motivo = Frase::nueva(|| "En pausa".to_owned());
-        c.pausar(&motivo, |t| t.url == "y");
+        assert_eq!(c.pausar(&motivo, |t| t.url == "y"), ["b", "d"]);
         let estados: Vec<_> = c.trabajos().iter().map(|t| t.estado).collect();
         use Estado::*;
         assert_eq!(estados, [Activa, Detenida, EnEspera, Detenida]);

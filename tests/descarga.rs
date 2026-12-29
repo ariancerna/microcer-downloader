@@ -22,6 +22,7 @@ struct Simulado {
     cookies: Cookies,
     /// Cuántas veces dirá que no hay internet.
     sin_internet: Cell<u32>,
+    en_curso: Vec<Tarea>,
 }
 
 impl Entorno for Simulado {
@@ -58,6 +59,10 @@ impl Entorno for Simulado {
         faltan == 0
     }
 
+    fn en_curso(&self) -> Vec<Tarea> {
+        self.en_curso.clone()
+    }
+
     fn cookies(&self) -> Cookies {
         self.cookies.clone()
     }
@@ -80,6 +85,7 @@ impl Prueba {
                 reparaciones: Cell::new(0),
                 cookies: Cookies::Ninguna,
                 sin_internet: Cell::new(0),
+                en_curso: Vec::new(),
             },
             tarea: Tarea {
                 id: "1".into(),
@@ -309,10 +315,62 @@ fn no_empieza_lo_que_no_cabe() {
     assert!(eventos.is_empty());
     // Una lista crea su carpeta después: se mira el disco donde estará.
     p.tarea.destino.push("aún no/existe");
-    assert!(p.tarea.falta_espacio().is_some());
+    assert!(p.tarea.falta_espacio(&[]).is_some());
     p.tarea.bytes = Some(1000);
-    assert!(p.tarea.falta_espacio().is_none());
+    assert!(p.tarea.falta_espacio(&[]).is_none());
     p.tarea.destino = p.entorno.destino.clone();
+}
+
+#[test]
+fn para_al_saber_que_no_cabe() {
+    let p = Prueba::nueva("enorme");
+    let inicio = Instant::now();
+    let (r, eventos) = p.correr(&Cancelacion::nueva());
+    assert_eq!(r.unwrap_err().causa, Causa::DiscoLleno);
+    assert!(eventos.contains(&Evento::Tamano(1_000_000_000_000_000_000)));
+    assert!(inicio.elapsed() < Duration::from_secs(10), "debe cerrarlo");
+}
+
+#[test]
+fn cuenta_con_lo_que_ocuparan_las_otras() {
+    let mut p = Prueba::nueva("acompañada");
+    let otra = |id: &str, destino: PathBuf| Tarea {
+        id: id.into(),
+        bytes: Some(1 << 60),
+        destino,
+        ..p.tarea.clone()
+    };
+    // Ni ella misma ni las de otro disco le quitan sitio.
+    let aqui = p.tarea.destino.clone();
+    p.entorno.en_curso = vec![otra("1", aqui.clone()), otra("2", "Q:/x".into())];
+    let otra = otra("3", aqui);
+    let (r, _) = p.correr(&Cancelacion::nueva());
+    assert!(matches!(r.unwrap(), Final::Completa { .. }));
+
+    p.entorno.en_curso.push(otra);
+    let error = p.correr(&Cancelacion::nueva()).0.unwrap_err();
+    assert_eq!(error.causa, Causa::DiscoLleno);
+    assert!(error.detalles.contains("otras"), "{}", error.detalles);
+}
+
+#[test]
+fn si_una_no_cabe_se_calculan_las_demas() {
+    let p = Prueba::nueva("parecidas");
+    let con = |segundos, bytes| Tarea {
+        duracion: segundos,
+        bytes,
+        ..p.tarea.clone()
+    };
+    let enorme = con(Some(10_000.0), Some(1 << 60));
+    let corta = con(Some(1.0), None);
+    assert!(con(Some(9000.0), None).tampoco_cabe(&enorme, &[]));
+    assert!(con(None, None).tampoco_cabe(&enorme, &[]), "no se sabe");
+    assert!(!con(None, Some(1000)).tampoco_cabe(&enorme, &[]));
+    let larga = con(Some(10_000.0), Some(1_000_000));
+    assert!(!corta.tampoco_cabe(&larga, &[]));
+    let mut otro_disco = con(None, None);
+    otro_disco.destino = "Q:/x".into();
+    assert!(!otro_disco.tampoco_cabe(&enorme, &[]));
 }
 
 #[test]
@@ -344,7 +402,7 @@ fn no_insiste_si_no_tiene_arreglo() {
     let p = Prueba::nueva("privado");
     let (r, eventos) = p.correr(&Cancelacion::nueva());
     assert_eq!(r.unwrap_err().causa, Causa::Privado);
-    assert_eq!(eventos, [Evento::Preparando]);
+    assert_eq!(eventos, [Evento::Preparando, Evento::Tamano(1000)]);
 }
 
 #[test]

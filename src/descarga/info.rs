@@ -275,12 +275,15 @@ fn pedir(
     let fin = proceso::ejecutar(
         comando(programas, &cookies)
             .args(["--playlist-items", &format!("1:{cuantos}")])
-            .args(["--flat-playlist", "--dump-single-json", "--"])
+            // Avisa de cada página que lee: una lista larga con internet lento no
+            // debe parecer un programa colgado.
+            .args(["--flat-playlist", "--no-quiet", "--dump-single-json", "--"])
             .arg(url),
         cancelacion,
         Some(Duration::from_secs(90)),
         |linea| match linea {
-            Linea::Salida(l) => json = l,
+            Linea::Salida(l) if l.starts_with('{') => json = l,
+            Linea::Salida(_) => {}
             Linea::Error(l) => {
                 errores.push_str(&l);
                 errores.push('\n');

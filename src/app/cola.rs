@@ -148,6 +148,7 @@ impl App {
         };
         self.pintar_cola();
         for arranque in arranques {
+            self.tanda.lock().unwrap().olvidar(&arranque.tarea.id);
             let app = self.clone();
             thread::spawn(move || app.correr(arranque));
         }
@@ -217,7 +218,7 @@ impl App {
                     .iter()
                     .map(|t| fila_de_cola(t, &espera))
                     .collect();
-                let resumen = resumen(&filas);
+                let resumen = resumen(&filas, cola.avance());
                 e.set_hora_puesta(espera.into());
                 e.set_hora_perdida(perdida.into());
                 (filas, resumen)
@@ -244,16 +245,21 @@ impl App {
         });
     }
 
-    /// Cambia una sola fila: repasar una cola larga con cada avance se notaría.
+    /// Cambia una sola fila y el avance total: repasar una cola larga con cada
+    /// avance se notaría.
     fn pintar_trabajo(self: &Arc<Self>, id: String) {
         self.pintar(move |app, v| {
-            let filas = v.global::<Estado>().get_cola();
+            let e = v.global::<Estado>();
+            let filas = e.get_cola();
+            let mut resumen = e.get_resumen();
             let hallada = {
                 let cola = app.cola();
+                resumen.avance = cola.avance();
                 let mut trabajos = cola.trabajos().iter().enumerate();
                 let hallado = trabajos.find(|(_, t)| t.tarea.id == id);
                 hallado.map(|(i, t)| (i, fila_de_cola(t, "")))
             };
+            e.set_resumen(resumen);
             // Si no coincide, es que la cola cambió y ya se va a pintar entera.
             if let Some((i, fila)) = hallada
                 && let Some(actual) = filas.row_data(i)
@@ -272,6 +278,9 @@ impl App {
                 self.guardar_miniatura(&tarea);
             }
             return self.pintar_cola();
+        }
+        if let Evento::Tamano(bytes) = evento {
+            return self.cola().anotar_tamano(id, bytes);
         }
         let (avance, medida) = match &evento {
             Evento::Uniendo | Evento::Convirtiendo => (Some(1.0), false),
@@ -296,6 +305,8 @@ impl App {
         if let Some(t) = self.cola().trabajos().iter().find(|t| t.tarea.id == id) {
             tarea.titulo.clone_from(&t.tarea.titulo);
             tarea.autor.clone_from(&t.tarea.autor);
+            tarea.duracion = t.tarea.duracion;
+            tarea.bytes = t.tarea.bytes;
         }
         let titulo = tarea.titulo.clone();
         // Antes de tocar la cola: al vaciarse se decide si apagar el equipo.
@@ -303,7 +314,7 @@ impl App {
             let mut tanda = self.tanda.lock().unwrap();
             match &resultado {
                 Ok(Final::Completa { .. }) => tanda.completa(&titulo),
-                Err(e) => tanda.fallida(&titulo, e.causa),
+                Err(e) => tanda.fallida(&id, &titulo, e.causa),
                 Ok(Final::Cancelada) => {}
             }
             let sola = !matches!(resultado, Ok(Final::Cancelada));
@@ -393,10 +404,11 @@ impl App {
                     &[&tarea.titulo, &tarea.autor, &tarea.url],
                 );
                 let sin_sitio = if error.causa == Causa::DiscoLleno {
-                    self.no_caben()
+                    self.no_caben(&tarea)
                 } else {
                     Vec::new()
                 };
+                let mut pausadas = Vec::new();
                 self.cambiar_cola(|c| {
                     c.mostrar(&id, |v| {
                         let (e, otro) = (error.clone(), error.clone());
@@ -415,34 +427,37 @@ impl App {
                             .to_owned()
                         });
                         let sitio = info::servidor(&tarea.url);
-                        c.pausar(&motivo, |t| info::servidor(&t.url) == sitio);
+                        pausadas = c.pausar(&motivo, |t| info::servidor(&t.url) == sitio);
                     }
                     if !sin_sitio.is_empty() {
                         let motivo = Frase::nueva(|| {
                             tr!(
-                                "En pausa: no cabe en el disco. Libera espacio y reanúdala.",
-                                "Paused: it does not fit on the disk. Free up space and resume it."
+                                "En pausa: queda poco espacio en el disco. Libera espacio y reanúdala.",
+                                "Paused: the disk is almost full. Free up space and resume it."
                             )
                             .to_owned()
                         });
-                        c.pausar(&motivo, |t| sin_sitio.contains(&t.id));
+                        pausadas = c.pausar(&motivo, |t| sin_sitio.contains(&t.id));
                     }
                 });
+                self.tanda.lock().unwrap().en_pausa(pausadas);
                 self.avisar_final();
             }
         }
     }
 
     /// Las que esperan su turno y ya no caben. Las más pequeñas quizá sí.
-    fn no_caben(&self) -> Vec<String> {
+    fn no_caben(&self, fallida: &Tarea) -> Vec<String> {
         // Fuera del candado: un disco de red puede tardar en responder.
-        let esperan: Vec<Tarea> = {
+        let (esperan, mut en_curso) = {
             let cola = self.cola();
-            let trabajos = cola.trabajos().iter();
-            let trabajos = trabajos.filter(|t| t.estado == cola::Estado::EnEspera);
-            trabajos.map(|t| t.tarea.clone()).collect()
+            let tareas = |estado| cola.tareas(estado);
+            (tareas(cola::Estado::EnEspera), tareas(cola::Estado::Activa))
         };
-        let llenas = esperan.into_iter().filter(|t| t.falta_espacio().is_some());
+        en_curso.retain(|t| t.id != fallida.id);
+        let llenas = esperan
+            .into_iter()
+            .filter(|t| t.tampoco_cabe(fallida, &en_curso));
         llenas.map(|t| t.id).collect()
     }
 
@@ -450,6 +465,7 @@ impl App {
     pub(super) fn descartar(self: &Arc<Self>, id: &str) {
         let mut quitado = None;
         self.detener(|c| quitado = c.quitar(id));
+        self.tanda.lock().unwrap().olvidar(id);
         let Some(trabajo) = quitado.filter(|t| t.estado != cola::Estado::Completa) else {
             return;
         };
@@ -461,6 +477,9 @@ impl App {
     pub(super) fn descartar_todo(self: &Arc<Self>) {
         let mut quitados = Vec::new();
         self.detener(|c| quitados = c.quitar_detenidas());
+        for t in &quitados {
+            self.tanda.lock().unwrap().olvidar(&t.tarea.id);
+        }
         let app = self.clone();
         // Aparte: pueden ser miles de carpetas.
         thread::spawn(move || {
@@ -518,7 +537,9 @@ fn fila_de_cola(t: &cola::Trabajo, hora: &str) -> Trabajo {
 
 pub(super) fn describir(evento: &Evento) -> String {
     let fijo = match evento {
-        Evento::Preparando | Evento::Datos(_) => tr!("Conectando…", "Connecting…"),
+        Evento::Preparando | Evento::Datos(_) | Evento::Tamano(_) => {
+            tr!("Conectando…", "Connecting…")
+        }
         Evento::Recortando => tr!(
             "Descargando la parte elegida…",
             "Downloading the chosen part…"
@@ -568,7 +589,7 @@ pub(super) fn describir(evento: &Evento) -> String {
     fijo.to_owned()
 }
 
-fn resumen(filas: &[Trabajo]) -> Resumen {
+fn resumen(filas: &[Trabajo], avance: f32) -> Resumen {
     let contar = |estado| filas.iter().filter(|f| f.estado == estado).count();
     let activas = contar(Descarga::Activa);
     let en_espera = contar(Descarga::Espera);
@@ -607,10 +628,9 @@ fn resumen(filas: &[Trabajo]) -> Resumen {
     .filter(|(n, _)| *n > 0)
     .map(|(n, que)| format!("{n} {que}"))
     .collect();
-    let suma: f32 = filas.iter().map(|f| f.avance).sum();
     Resumen {
         texto: partes.join(" · ").into(),
-        avance: suma / filas.len().max(1) as f32,
+        avance,
         en_curso: (activas + en_espera + programadas) as i32,
         programadas: programadas as i32,
         por_reanudar: por_reanudar as i32,
