@@ -38,6 +38,10 @@ pub struct Hecho {
     pub id: String,
     pub fecha: i64,
     pub calidad: String,
+    /// Vacío si se anotó en la 1.6.0, que no lo guardaba, y ya no está en el
+    /// historial.
+    #[serde(default)]
+    pub archivo: PathBuf,
     /// Su [`identidad`].
     video: (String, u32),
 }
@@ -97,6 +101,13 @@ impl Historial {
                 historial.recordar(i);
             }
         }
+        for h in &mut historial.hechos {
+            if h.archivo.as_os_str().is_empty()
+                && let Some(e) = historial.entradas.iter().find(|e| e.id == h.id)
+            {
+                h.archivo.clone_from(&e.archivo);
+            }
+        }
         historial
     }
 
@@ -111,6 +122,16 @@ impl Historial {
         hechos.map(|h| (h.video.clone(), h.clone())).collect()
     }
 
+    /// Dónde se guardó una descarga, aunque ya no quepa en el historial.
+    pub fn archivo(&self, id: &str) -> Option<&Path> {
+        let entrada = self.entradas.iter().find(|e| e.id == id);
+        let hecho = || self.hechos.iter().find(|h| h.id == id);
+        entrada
+            .map(|e| &e.archivo)
+            .or_else(|| hecho().map(|h| &h.archivo))
+            .map(PathBuf::as_path)
+    }
+
     /// Anota una entrada como lo último que se descargó de su video.
     fn recordar(&mut self, i: usize) {
         let e = &self.entradas[i];
@@ -118,6 +139,7 @@ impl Historial {
             id: e.id.clone(),
             fecha: e.fecha,
             calidad: e.calidad.clone(),
+            archivo: e.archivo.clone(),
             video: identidad(&e.url, e.parte),
         };
         self.hechos.retain(|h| h.video != hecho.video);
@@ -246,6 +268,7 @@ mod pruebas {
         h.entradas = (1..=MAXIMO).rev().map(entrada).collect();
         for e in &mut h.entradas {
             e.url = format!("https://youtu.be/v{}", e.id);
+            e.archivo = format!("C:/{}.mp4", e.id).into();
         }
         h.recordar(MAXIMO - 1);
         let nueva = Entrada {
@@ -258,6 +281,24 @@ mod pruebas {
         assert!(h.entradas().iter().all(|e| e.id != "1"));
         let primero = identidad("https://youtu.be/v1", None);
         assert!(h.por_video().contains_key(&primero));
+        assert_eq!(h.archivo("1"), Some(Path::new("C:/1.mp4")));
+        assert_eq!(h.archivo("x"), None);
+
+        // La 1.6.0 no guardaba la ruta: se recupera si sigue en el historial.
+        h.recordar(MAXIMO - 1);
+        for hecho in &mut h.hechos {
+            hecho.archivo = PathBuf::new();
+        }
+        h.guardar().unwrap();
+        let ruta = datos.join("descargados.json");
+        let sin_ruta = fs::read_to_string(&ruta).unwrap();
+        let sin_ruta = sin_ruta.replace("\"archivo\": \"\",", "");
+        assert!(!sin_ruta.contains("\"archivo\": \"\""));
+        fs::write(&ruta, sin_ruta).unwrap();
+        let mut h = Historial::abrir(&datos);
+        assert_eq!(h.archivo("1"), Some(Path::new("")));
+        let segundo = identidad("https://youtu.be/v2", None);
+        assert_eq!(h.por_video()[&segundo].archivo, Path::new("C:/2.mp4"));
         h.vaciar().unwrap();
         assert!(Historial::abrir(&datos).por_video().is_empty());
         fs::remove_dir_all(datos).unwrap();
