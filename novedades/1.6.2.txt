@@ -1,0 +1,5 @@
+Arreglos en el espacio en disco y en el apagado del equipo.
+
+- Si dos descargas empiezan a la vez y solo cabe una, esa se descarga; antes podían fallar las dos.
+- El equipo ya no se apaga ni se suspende si termina lo programado pero queda una descarga que falló y se puede continuar.
+- Tampoco se apaga si a lo programado se le pasó la hora sin empezar.
