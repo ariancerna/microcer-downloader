@@ -1,6 +1,7 @@
 //! Balance de las descargas desde la última vez que la cola quedó vacía.
 
 use std::collections::HashSet;
+use std::mem;
 
 use crate::errores::Causa;
 use crate::{tr, trf};
@@ -39,6 +40,18 @@ impl Tanda {
     pub fn olvidar(&mut self, id: &str) {
         self.fallidas.remove(id);
         self.a_medias.remove(id);
+    }
+
+    /// Entrega el balance y empieza otro.
+    ///
+    /// Si aún hay descargas programadas, lo que quedó a medias sigue pendiente:
+    /// que terminen ellas no significa que ya esté todo.
+    pub fn cerrar(&mut self, programadas: bool) -> Self {
+        let mut siguiente = Self::default();
+        if programadas {
+            siguiente.a_medias.clone_from(&self.a_medias);
+        }
+        mem::replace(self, siguiente)
     }
 
     pub fn vacia(&self) -> bool {
@@ -103,5 +116,28 @@ mod pruebas {
         t.completa("a");
         assert!(t.cumplida());
         assert_eq!(t.mensaje().0, "2 descargas terminadas");
+    }
+
+    #[test]
+    fn lo_pendiente_no_se_olvida_si_queda_algo_programado() {
+        let mut t = Tanda::default();
+        t.fallida("1", "a", Causa::DiscoLleno);
+        assert_eq!(t.cerrar(true).mensaje().0, "No se pudo descargar");
+        assert!(t.vacia(), "de ese fallo ya se avisó");
+        t.completa("b");
+        assert!(!t.cumplida(), "la primera sigue sin descargarse");
+        assert_eq!(t.cerrar(true).mensaje().0, "Descarga terminada");
+
+        // Se resolvió antes de la hora.
+        t.olvidar("1");
+        t.completa("a");
+        assert!(t.cerrar(true).cumplida());
+        t.completa("b");
+        assert!(t.cumplida());
+
+        t.fallida("1", "a", Causa::DiscoLleno);
+        t.cerrar(false);
+        t.completa("b");
+        assert!(t.cumplida(), "sin nada programado, cada tanda va aparte");
     }
 }
